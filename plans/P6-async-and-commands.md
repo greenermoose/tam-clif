@@ -15,13 +15,30 @@ Make `tam-clif` responsive under background sync and fully scriptable.
     filters).
   - `:` ex-command parser with tab-completion and history (`:check-mail`,
     `:cf`, `:filter`, `:pipe`, `:save`, `:compose`, account switching).
+  - Uniform verb/object/flag command grammar for ex-commands and any
+    scripting surface. (Himalaya #1)
   - Context-aware keybinding engine loaded from `binds.ini` (`[default]`,
     `[messages]`, `[view]`, `[compose]`).
+  - Intent-based actions and context guards: one dispatch table for
+    keybindings and ex-commands, guarded by the active context.
+    (omamail #3)
+  - On-screen help bar listing available commands on every screen.
+    (alpine #1)
+  - Multi-account tabs and per-account isolation. (aerc, meli, NeoMutt
+    sidebar)
+  - Terminal parity: `NO_COLOR`, ASCII-only rendering, synchronized
+    output, and OSC-8 hyperlinks only where the terminal supports them;
+    no inline image rendering. (meli #1)
+  - External hook table: named, documented actions and commands rather
+    than an embedded scripting runtime. (alot #3, NeoMutt #3, considered)
 
 ## Acceptance
 
-- Background workers never block keystrokes or redraws; ex-command and
-  keybind tests pass under ASan/UBSan.
+- Background workers never block keystrokes or redraws.
+- Ex-command and keybind tests pass under ASan/UBSan.
+- Context guards prevent actions from running in the wrong mode.
+- Help bar is visible and accurate on every screen.
+- No Meta bindings or kernel VT collisions are introduced.
 
 ## Dependencies
 
@@ -32,7 +49,26 @@ process.
 
 - Child-process pipe deadlocks or zombie processes; handle `SIGCHLD` and
   bounded pipe buffers cleanly.
+- Hook and override semantics can sprawl; keep them documented and small.
+- The survey notes are starter notes; verify adopted ideas against source
+  before code lands.
 
 ## Open points
 
-- None.
+- External hook table format and events. (alot #3, NeoMutt #3)
+- Per-account and per-mailbox config override semantics. (meli #2,
+  Himalaya #4)
+- OSC-8 and DEC 2026 behavior on `TERM=linux`. (meli #1)
+- Provider presets and example `accounts.ini` snippets. (Matcha #1,
+  nmail #1, Himalaya #4)
+- Sidebar and virtual mailbox integration with P4. (NeoMutt #1/#2)
+
+## Ideas applied
+
+- aerc #2 (Vim-like modal ergonomics and `:` ex-command bar)
+- aerc #3 (context-aware keybindings)
+- alpine #1 (always-visible command list)
+- Himalaya #1 (uniform command surface)
+- meli #1 (terminal parity features)
+- omamail #3 (action-oriented keyboard architecture and context guards)
+- omamail #4 (explicit state ownership and stable identity)

@@ -8,7 +8,7 @@ their version numbers, and each plan says how to reach them.
 NAMING
 
   P<n>-<name>.md, numbered in the order the phases run, for example
-  P1-foundation.md for 0.0.x. IN THIS REPOSITORY, below, lists the
+  P1-foundation.md for 0.1.0. IN THIS REPOSITORY, below, lists the
   plans with their version ranges.
 
   Numbers are never reused. A new phase gets the next number, even when
@@ -24,9 +24,14 @@ WHAT A PLAN HOLDS
   Versions      each version in the phase with its work items
   Acceptance    the checks that say a version is done
   Dependencies  what the phase adds or removes (keep
-                arch/dependencies.md in step)
+                arch/dependencies.md in step when it exists; it is
+                added with the first code in P1)
   Risks         what could go wrong, and what we do about it
   Open points   questions for Fred, which stay open until he decides
+  Ideas applied optional: adopted ideas from ideas/ with their
+                idea-file references. `consider` verdicts belong in
+                Open points; `reject` verdicts belong in ROADMAP.md's
+                Out of scope section, not in a plan.
 
 
 KEEPING PLANS CURRENT
@@ -38,6 +43,8 @@ KEEPING PLANS CURRENT
     date. Until then, a remark from Fred is context, not a decision.
   - Bugs found while working on a phase go in bugs/, linked from the
     plan.
+  - When an idea moves from `consider` to `adopt`, update the idea file's
+    verdict and this plan in the same change.
 
 
 IN THIS REPOSITORY

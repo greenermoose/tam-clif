@@ -16,12 +16,25 @@ Read complex multipart emails cleanly and safely.
   - `aerc`-style `[filters]` pipeline using timeout-bounded `tam_exec`
     (e.g., `text/html` through `w3m`/`lynx`, `text/patch` through a diff
     colorizer).
-  - Attachment listing and atomic extraction via `tam_fs_write_atomic`.
+  - Safe external command quoting: `%1`-style placeholders for filter
+    and viewer commands, with the file path escaped so spaces and shell
+    metacharacters cannot inject commands. (nmail #2)
+  - Attachment listing and atomic extraction via `tam_fs_write_atomic`,
+    with sanitized filenames and path validation. (omamail #1)
+  - Raw-source caching and bounded parsing: retain raw sender bytes, enforce
+    `MAX_TREE_DEPTH` and size limits, and never treat derived filter
+    output as authoritative. (omamail #2)
+  - No built-in HTML engine is assumed; `[filters]` remains the primary
+    rendering path.
 
 ## Acceptance
 
-- Multipart/nested MIME fixtures render cleanly; filter timeouts do not
-  freeze the UI; attachment extraction preserves safe filenames.
+- Multipart/nested MIME fixtures render cleanly.
+- Filter timeouts do not freeze the UI.
+- A fixture with spaces and shell metacharacters in an attachment path
+  cannot inject a command through a filter.
+- Attachment extraction preserves safe filenames.
+- Derived render output is not cached as authoritative.
 
 ## Dependencies
 
@@ -32,7 +45,21 @@ Read complex multipart emails cleanly and safely.
 
 - Deeply nested MIME or malicious attachment filenames; bound recursion
   depth and sanitize output paths.
+- External filters can hang or produce unbounded output; enforce deadlines
+  and byte caps.
+- The survey notes are starter notes; verify adopted ideas against source
+  before code lands.
 
 ## Open points
 
-- None.
+- Minimal built-in HTML-to-text fallback for `TERM=linux` when no filter
+  is installed. (alpine #3, nmail #4)
+- Markdown compose and HTML-to-Markdown rendering. (nmail #4)
+- Exact `%1` quoting and escaping semantics. (nmail #2)
+
+## Ideas applied
+
+- aerc #4 (external `[filters]` MIME pipeline)
+- nmail #2 (quoted `%1`-style external command arguments)
+- omamail #1 (security boundaries for untrusted mail bytes)
+- omamail #2 (bounded parsing and raw-source caching)
