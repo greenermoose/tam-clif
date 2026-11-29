@@ -15,6 +15,8 @@ GUIDANCE
   own code to download email or rely on a third-party tool? If the
   latter, which one?"
 
+  Fred: "tam-ring should store app passwords"
+
 DONE
 
   - Decided, with Fred's approval of the plan: existing tools move the
@@ -22,8 +24,8 @@ DONE
     access supplies credentials, and a systemd user timer runs
     mbsync -a. Recorded in ROADMAP.md "Decided" and in the new
     arch/accounts-and-sync.md, with notes per provider.
-  - P1 notes that libtam has no tam_ini yet; P2 and P6 point to the new
-    arch file.
+  - P1 says the config loader uses libtam's tam_ini with a strict
+    handler; P2 and P6 point to the new arch file.
   - keys/keybindings.md: account tabs move from Alt+[ / Alt+] to
     Alt+P / Alt+N, and Alt+[ / Alt+] are never bound (they send the
     bytes that start CSI and OSC sequences).
@@ -31,14 +33,17 @@ DONE
     browser sign-in). ideas/README-ideas: sources lists omamail too.
   - Outside this repository, in the same session: tam-keys PH03 now
     includes tam-clif, a shared binds.ini format and live binding
-    records; tam-ring P04 has an open point on storing app passwords.
+    records. tam-ring P04 plans password accounts (0.4.1), as Fred
+    decided; arch/accounts-and-sync.md says so.
 
 FAILED
 
-  - Nothing.
+  - The first pass said libtam has no tam_ini. It does (src/tam_ini.c,
+    declared in tam.h, used by tam-ring); a search cut off after five
+    matches missed it. P1, WHATNOW and tam-keys P03 were corrected in
+    the same session.
 
 HANDOFF
 
-  - Fred decides whether tam-ring stores app passwords.
-  - tam_ini must exist in libtam before P1's config loader.
-  - Then P1 (0.1.0) as WHATNOW describes.
+  - P1 (0.1.0) as WHATNOW describes.
+  - Password accounts arrive in tam-ring 0.4.1.

@@ -45,11 +45,11 @@ foundations borrowed from the mail-client survey.
 `libtam` (static) and POSIX libc only. Optional external indexers remain
 outside the core binary.
 
-`tam_ini` does not exist yet (libtam 0.19.1 has `tam_xdg_path`, `tam_fs`
-and `tam_exec`, but no INI reader). Before the config loader lands, add a
-strict INI reader to libtam, based on tam-ring's `src/config.c` rules
-(unknown or repeated keys are errors). tam-keys PH03 needs the same
-reader for `binds.ini` files.
+libtam's `tam_ini` is a callback parser (`tam_ini_parse_file`,
+`tam_ini_parse_string`). Strictness lives in tam-clif's handler: an
+unknown or repeated key is an error, as in tam-ring's `src/config.c`.
+tam-ring's B1 (the parse copy is not wiped) does not matter here,
+because tam-clif's config holds no secrets.
 
 ## Risks
 

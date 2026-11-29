@@ -16,30 +16,25 @@ STATE
   first-draft keybindings (W4).
 
   How mail moves is decided (W6): mbsync syncs, msmtp sends, tam-ring
-  supplies credentials, and a systemd user timer runs the sync. tam-clif
-  itself never opens a network connection. See
-  arch/accounts-and-sync.md.
+  supplies credentials (OAuth2 tokens and, by Fred's decision, app
+  passwords), and a systemd user timer runs the sync. tam-clif itself
+  never opens a network connection. See arch/accounts-and-sync.md.
 
 
 NEXT
 
-  1. Get a strict INI reader into libtam (tam_ini), based on tam-ring's
-     src/config.c rules. P1's config loader and tam-keys PH03's
-     binds.ini reader both need it. This is libtam work: claim it there.
-  2. The 0.1.0 skeleton from plans/P1-foundation.md: Makefile with
+  1. The 0.1.0 skeleton from plans/P1-foundation.md: Makefile with
      strict C17 flags, make test under ASan and UBSan, src/ and tests/,
      tam-clif --version printing VERSION. Bump VERSION in the first code
      commit. Confirm the default tam-clif.ini schema with Fred first
-     (P1 open point).
-  3. Before acting on aerc ideas in code, run tools/pull-references to
+     (P1 open point). The config loader uses libtam's tam_ini with a
+     strict handler, as tam-ring's src/config.c does.
+  2. Before acting on aerc ideas in code, run tools/pull-references to
      clone aerc and check the notes against its source.
 
 
 WAITING FOR FRED
 
-  - Whether tam-ring stores app passwords as well as OAuth2 tokens
-    (tam-ring plans/P04-access-and-renewal.md, open points). Yahoo, Zoho
-    and most providers other than Google and Microsoft need one.
   - The default tam-clif.ini schema (P1 open point).
 
 

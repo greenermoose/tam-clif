@@ -72,13 +72,18 @@ mbsync  (.mbsyncrc):    PassCmd "tam-ring access <account>"
 msmtp   (msmtprc):      passwordeval "tam-ring access <account>"
 ```
 
-tam-ring today handles OAuth2 only (google and microsoft presets,
-tam-ring PH04). Most other providers use an app password: a separate
-password made in the provider's security settings for one mail program.
-tam-ring P04 carries the open point of storing app passwords too, so
-`tam-ring access` covers every account. Until that is decided, an app
-password can come from any command that prints it, such as
-`gpg --decrypt` on an encrypted file.
+tam-ring handles two kinds of account (decided 2026-11-29):
+
+- **OAuth2** (google and microsoft presets, tam-ring PH04): signed in
+  once with `tam-ring authorize <account>`; `access` prints a fresh
+  token.
+- **App password** (`kind = password`, tam-ring 0.4.1): most other
+  providers use an app password, a separate password made in the
+  provider's security settings for one mail program. It is stored once
+  with `tam-ring password <account>`, kept gpg-encrypted, and printed by
+  `access`.
+
+So `mbsync` and `msmtp` use the same command for every account.
 
 ## Providers
 
