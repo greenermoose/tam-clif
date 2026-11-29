@@ -55,7 +55,24 @@ IN THIS REPOSITORY
   against the Tamlinux philosophy: pure C17, minimal dependencies,
   libtam-only linkage, and first-class Linux virtual console support.
 
-    aerc.md   aerc, the terminal mail client tam-clif starts from
+    synthesis.md   cross-project synthesis; start here
+    aerc.md       aerc, the terminal mail client tam-clif starts from
+    mblaze.md     mblaze, composable Maildir utilities in C
+    neomutt.md    NeoMutt, the maintained Mutt fork
+    mutt.md       Mutt, the original text MUA
+    meli.md       meli, a modern Rust terminal MUA
+    alpine.md     Alpine, the menu-driven Pine successor
+    himalaya.md   Himalaya, a scriptable CLI MUA
+    nmail.md      nmail, an Alpine-like single-account TUI
+    notmuch.md    notmuch, the C search/tag indexer
+    alot.md       alot, a notmuch front end in Python
+    sup.md        Sup, a Ruby thread/label MUA
+    nmh.md        nmh, the MH command family
+    s-nail.md     S-nail, a POSIX mailx implementation
+    matcha.md     Matcha, a modern Go terminal MUA
+
+  omamail.md is a desktop/AI client, not a CLI client, and stays.
 
   sources lists aerc; nothing is cloned until someone runs
-  tools/pull-references.
+  tools/pull-references. The other entries above are starter notes from
+  public docs and manpages.
