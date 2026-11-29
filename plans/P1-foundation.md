@@ -15,7 +15,8 @@ foundations borrowed from the mail-client survey.
   - `Makefile` with strict C17 flags (`-std=c17 -Wall -Wextra -Werror`)
     and `make test` under ASan/UBSan.
   - Config loader using `tam_ini` and `tam_xdg_path` (`tam-clif.ini`,
-    `accounts.ini`, `binds.ini`).
+    `accounts.ini`, `binds.ini`), following "Configuration" below. In
+    0.1.0 it accepts only the `[ui]` keys.
   - Multi-pane screen compositor built on `tam_tty`, `tam_key`, and
     `tam_uni`: top account tab bar, left folder list, main message
     list/viewer pane, and bottom status / `:` ex-command line.
@@ -33,12 +34,67 @@ foundations borrowed from the mail-client survey.
     explicit: no `notmuch`, Xapian, or SQLite hard dependency. (mblaze #5,
     notmuch #3)
 
+## Configuration (decided 2026-11-29)
+
+Fred accepted these rules:
+
+1. **Built-in defaults.** tam-clif runs with no config file at all. The
+   file holds only what the user changes; no long default file is
+   installed.
+2. **Each phase adds its own section.** A version accepts only the keys
+   it actually uses: 0.1.0 has `[ui]` only, and later phases add their
+   sections when their code lands.
+3. **Strict checking.** An unknown, misspelled or repeated key, or a bad
+   value, stops tam-clif with an error naming the file and line, as
+   tam-ring does. Error messages name keys, never values.
+4. **Three files.** `tam-clif.ini` (settings), `accounts.ini`
+   (accounts) and `binds.ini` (keybindings), all under
+   `$XDG_CONFIG_HOME/tamlinux/tam-clif/`. tam-keys can then rewrite
+   `binds.ini` without touching the others.
+
+Starting layout of `tam-clif.ini`. Each phase's plan confirms its own
+section's keys before its code lands:
+
+```ini
+[ui]                      # P1
+help_bar = yes            # list of commands always shown (Alpine #1)
+sidebar_width = 24
+date_format = %Y-%m-%d %H:%M
+ascii = auto              # auto: plain ASCII on TERM=linux or NO_COLOR
+
+[messages]                # P2, P4
+sort = date-newest
+threads = yes
+threads_collapsed = no
+mark_read_on_open = yes
+
+[view]                    # P3
+headers = From To Cc Date Subject
+wrap = 80
+
+[compose]                 # P5
+editor =                  # empty: $EDITOR, then tam-edit
+quote_prefix = "> "
+signature_file =
+templates_dir =           # empty: built-in reply and forward templates
+
+[filters]                 # P3: MIME type = command, part on stdin
+text/html = w3m -T text/html -dump
+text/x-diff = colordiff
+timeout = 5s
+```
+
+Never in `tam-clif.ini`: sync timing (the systemd timer owns it) and
+secrets (tam-ring holds them).
+
 ## Acceptance
 
 - `make` and `make test` pass cleanly under ASan/UBSan.
 - `tam-clif --version` prints `VERSION`; `readelf -d` lists libc only.
 - `TERM=linux` smoke test covers the `NO_COLOR`/ASCII fallback path.
 - Config and logging contain no secrets; the secret source is documented.
+- With no config file, tam-clif starts on built-in defaults. An unknown
+  key, a repeated key and a bad value each fail with the file and line.
 
 ## Dependencies
 
@@ -62,7 +118,6 @@ because tam-clif's config holds no secrets.
 
 ## Open points
 
-- Confirm initial default `tam-clif.ini` schema with Fred before coding.
 - Per-account and per-mailbox override semantics. (meli #2, Himalaya #4)
 - First-run setup wizard/helper scope. (nmail #1, alpine #2, Himalaya #4,
   Matcha #1)

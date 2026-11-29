@@ -17,6 +17,8 @@ GUIDANCE
 
   Fred: "tam-ring should store app passwords"
 
+  Fred: "I accept your recommendations" (the tam-clif.ini rules)
+
 DONE
 
   - Decided, with Fred's approval of the plan: existing tools move the
@@ -35,6 +37,10 @@ DONE
     includes tam-clif, a shared binds.ini format and live binding
     records. tam-ring P04 plans password accounts (0.4.1), as Fred
     decided; arch/accounts-and-sync.md says so.
+  - P1 "Configuration": Fred's four rules (built-in defaults, a section
+    per phase, strict errors, three files) and the starting layout of
+    tam-clif.ini; ROADMAP.md "Decided" points to it. P1 has no open
+    point left that blocks code.
 
 FAILED
 
@@ -45,5 +51,5 @@ FAILED
 
 HANDOFF
 
-  - P1 (0.1.0) as WHATNOW describes.
+  - P1 (0.1.0) can start: nothing waits for Fred.
   - Password accounts arrive in tam-ring 0.4.1.

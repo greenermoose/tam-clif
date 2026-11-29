@@ -26,16 +26,17 @@ NEXT
   1. The 0.1.0 skeleton from plans/P1-foundation.md: Makefile with
      strict C17 flags, make test under ASan and UBSan, src/ and tests/,
      tam-clif --version printing VERSION. Bump VERSION in the first code
-     commit. Confirm the default tam-clif.ini schema with Fred first
-     (P1 open point). The config loader uses libtam's tam_ini with a
-     strict handler, as tam-ring's src/config.c does.
+     commit. The config loader follows P1's Configuration section
+     (decided): built-in defaults, [ui] keys only in 0.1.0, and strict
+     errors with file and line through libtam's tam_ini, as tam-ring's
+     src/config.c does.
   2. Before acting on aerc ideas in code, run tools/pull-references to
      clone aerc and check the notes against its source.
 
 
 WAITING FOR FRED
 
-  - The default tam-clif.ini schema (P1 open point).
+  - Nothing.
 
 
 WATCH OUT

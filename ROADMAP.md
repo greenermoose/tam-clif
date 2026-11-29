@@ -48,6 +48,11 @@ bare Linux virtual consoles (`TERM=linux`).
   Rejected: our own IMAP code, OfflineIMAP, and download-only
   getmail/fetchmail. Design and provider notes:
   [arch/accounts-and-sync.md](arch/accounts-and-sync.md).
+- **Configuration (2026-11-29):** built-in defaults, so no file is
+  needed; each phase adds only the keys it uses; unknown or repeated keys
+  are errors naming file and line; three files (`tam-clif.ini`,
+  `accounts.ini`, `binds.ini`). Layout in
+  [P1-foundation.md](plans/P1-foundation.md).
 - **Untrusted mail bytes are bounded:** strip CR, LF, and NUL from
   outgoing header values, validate filenames and paths before atomic
   writes, keep credentials and OAuth tokens out of `argv`, logs, and
