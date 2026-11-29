@@ -116,9 +116,11 @@ place to start when looking for things to borrow.
   AUR. tam-clif depends on ecosystem packages only where it must, and
   prefers delegation to tools already in the base install (mbsync, msmtp,
   gpg, w3m).
-- **OAuth2 friction.** None of these clients offer click-through Google
-  sign-in; all use app passwords or external token helpers. This is a
-  permanent constraint for any terminal MUA.
+- **OAuth2 friction.** Most of these clients leave Google and Microsoft
+  sign-in to app passwords or an external token helper. tam-clif does the
+  same on purpose: `tam-ring authorize` does the browser sign-in once,
+  and `tam-ring access` hands tokens to `mbsync` and `msmtp`. See
+  `arch/accounts-and-sync.md`.
 
 ## Per-project files
 

@@ -41,6 +41,13 @@ bare Linux virtual consoles (`TERM=linux`).
 - **Local-first, no in-process network:** read local Maildir/Maildir++
   stores directly and let sync, send, OAuth2, and indexing stay outside
   the core binary.
+- **Existing tools move the mail (2026-11-29):** `mbsync` (Arch `isync`)
+  downloads and syncs both ways, `msmtp` sends, and `tam-ring access`
+  supplies every credential. A systemd user timer runs `mbsync -a`, and
+  `Ctrl+U` syncs the current account on demand. No IMAP IDLE daemon.
+  Rejected: our own IMAP code, OfflineIMAP, and download-only
+  getmail/fetchmail. Design and provider notes:
+  [arch/accounts-and-sync.md](arch/accounts-and-sync.md).
 - **Untrusted mail bytes are bounded:** strip CR, LF, and NUL from
   outgoing header values, validate filenames and paths before atomic
   writes, keep credentials and OAuth tokens out of `argv`, logs, and

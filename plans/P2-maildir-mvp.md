@@ -45,6 +45,10 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
 `libtam` (static) and POSIX libc only. Optional external indexers remain
 outside the core binary.
 
+Maildirs are filled by `mbsync`, never by tam-clif
+([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)). Tests use
+made-up Maildir stores only.
+
 ## Risks
 
 - Malformed RFC 5322 headers or non-UTF-8 charsets; fuzz header parser

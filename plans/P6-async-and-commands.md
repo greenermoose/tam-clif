@@ -43,7 +43,10 @@ Make `tam-clif` responsive under background sync and fully scriptable.
 ## Dependencies
 
 `libtam` (static); external `mbsync` invoked via non-blocking child
-process.
+process. `Ctrl+U` runs `mbsync <account>` with a deadline; scheduled
+sync is a systemd user timer that tam-clif ships but does not run itself
+([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)). tam-clif
+reports temporary failures and credential failures differently.
 
 ## Risks
 
@@ -59,8 +62,9 @@ process.
 - Per-account and per-mailbox config override semantics. (meli #2,
   Himalaya #4)
 - OSC-8 and DEC 2026 behavior on `TERM=linux`. (meli #1)
-- Provider presets and example `accounts.ini` snippets. (Matcha #1,
-  nmail #1, Himalaya #4)
+- Provider presets and example `accounts.ini`, `.mbsyncrc` and
+  `msmtprc` snippets; the provider table is in
+  `arch/accounts-and-sync.md`. (Matcha #1, nmail #1, Himalaya #4)
 - Sidebar and virtual mailbox integration with P4. (NeoMutt #1/#2)
 
 ## Ideas applied

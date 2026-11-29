@@ -1,0 +1,44 @@
+W6 MAIL TRANSFER, PROVIDERS AND SHARED KEYBINDINGS
+
+Date: 2026-11-29
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Take a look at tam-clif/ideas/ and ROADMAP.md. Does this make
+  sense? How will we get email from Google, Yahoo, Zoho, and other
+  places that we have accounts? What needs to be done with tam-keys to
+  make this all work well together?"
+
+  Fred: "Be more explicit about the mail transfer. Should we write our
+  own code to download email or rely on a third-party tool? If the
+  latter, which one?"
+
+DONE
+
+  - Decided, with Fred's approval of the plan: existing tools move the
+    mail. mbsync (Arch isync) syncs both ways, msmtp sends, tam-ring
+    access supplies credentials, and a systemd user timer runs
+    mbsync -a. Recorded in ROADMAP.md "Decided" and in the new
+    arch/accounts-and-sync.md, with notes per provider.
+  - P1 notes that libtam has no tam_ini yet; P2 and P6 point to the new
+    arch file.
+  - keys/keybindings.md: account tabs move from Alt+[ / Alt+] to
+    Alt+P / Alt+N, and Alt+[ / Alt+] are never bound (they send the
+    bytes that start CSI and OSC sequences).
+  - ideas/synthesis.md: corrected the OAuth2 caution (tam-ring does the
+    browser sign-in). ideas/README-ideas: sources lists omamail too.
+  - Outside this repository, in the same session: tam-keys PH03 now
+    includes tam-clif, a shared binds.ini format and live binding
+    records; tam-ring P04 has an open point on storing app passwords.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Fred decides whether tam-ring stores app passwords.
+  - tam_ini must exist in libtam before P1's config loader.
+  - Then P1 (0.1.0) as WHATNOW describes.

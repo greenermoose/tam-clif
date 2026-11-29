@@ -19,7 +19,9 @@ terminals (`tam-last`) and the Linux console (`TERM=linux`).
   and `Alt+F1`–`Alt+F12` are never bound (captured by the Linux kernel VT
   driver on `TERM=linux`). `Ctrl+H` (`Backspace`), `Ctrl+I` (`Tab`),
   `Ctrl+J` / `Ctrl+M` (`Enter`), and `Ctrl+[` (`Escape`) are never
-  assigned separately.
+  assigned separately. `Alt+[` and `Alt+]` are never bound: they send
+  `ESC [` and `ESC ]`, the bytes that start CSI and OSC escape
+  sequences, so a terminal cannot tell them from real sequences.
 - **Three-physical-key ceiling.** No default chord uses more than two
   modifiers plus one primary key.
 - **Physical key names and canonical widgets.** Documentation and
@@ -83,7 +85,7 @@ Tamlinux standard verbatim:
 | `:` | `:` | `command-prompt` | Open the `:` ex-command bar |
 | `Tab` / `Shift+Tab` | `Tab` / `Alt+I` | `focus-next` / `focus-prev` | Cycle focus across folder sidebar, message list, and active pane |
 | `Alt+1`–`Alt+9`, `Alt+0` | `Alt+1`–`Alt+9`, `Alt+0` | `tab-1`..`tab-9`, `tab-0` | Switch directly to account tab 1–10 |
-| `Alt+[` / `Alt+]` | `Alt+[` / `Alt+]` | `tab-prev` / `tab-next` | Switch to previous / next account tab |
+| `Alt+P` / `Alt+N` | `Alt+P` / `Alt+N` | `tab-prev` / `tab-next` | Switch to previous / next account tab |
 | `Escape` | `Escape` | `cancel-mode` | Close overlay/prompt or clear active search highlight |
 
 ### `[messages]` (folder sidebar and message list)
@@ -161,8 +163,8 @@ rejected on load:
 
 ```ini
 [default]
-Alt+P = tab-prev
-Alt+N = tab-next
+Ctrl+PageUp = tab-prev
+Ctrl+PageDown = tab-next
 
 [messages]
 F5 = update

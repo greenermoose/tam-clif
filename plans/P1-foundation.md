@@ -45,6 +45,12 @@ foundations borrowed from the mail-client survey.
 `libtam` (static) and POSIX libc only. Optional external indexers remain
 outside the core binary.
 
+`tam_ini` does not exist yet (libtam 0.19.1 has `tam_xdg_path`, `tam_fs`
+and `tam_exec`, but no INI reader). Before the config loader lands, add a
+strict INI reader to libtam, based on tam-ring's `src/config.c` rules
+(unknown or repeated keys are errors). tam-keys PH03 needs the same
+reader for `binds.ini` files.
+
 ## Risks
 
 - Layout differences between `TERM=linux` and modern terminals; test both

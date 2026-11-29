@@ -73,6 +73,6 @@ IN THIS REPOSITORY
 
   omamail.md is a desktop/AI client, not a CLI client, and stays.
 
-  sources lists aerc; nothing is cloned until someone runs
+  sources lists aerc and omamail; nothing is cloned until someone runs
   tools/pull-references. The other entries above are starter notes from
   public docs and manpages.

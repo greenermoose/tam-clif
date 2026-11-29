@@ -3,44 +3,52 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-26, with W5
+Updated: 2026-11-29, with W6
 
 
 STATE
 
   Version 0.0.0 on branch dev: planning only, no code. README and
-  ROADMAP.md describe a pure C11 terminal mail client on libtam,
-  inspired by aerc; ideas/aerc.md, ideas/omamail.md and arch/aerc.md
-  hold what was learned from aerc and omamail. The repository follows the
-  tam-idol 0.2.0 standard (W1). The repository and remote were renamed
-  from tam-mail to tam-clif on 2026-11-25 (W2); docs use the new name
-  and config paths. keys/ holds the first-draft keybindings spec (W4).
+  ROADMAP.md describe a pure C17 terminal mail client on libtam,
+  inspired by aerc. plans/P1-foundation.md to plans/P7-hardening.md
+  hold one plan per phase. ideas/ holds starter notes on 15 mail
+  clients; ideas/synthesis.md is where to start. keys/ holds the
+  first-draft keybindings (W4).
+
+  How mail moves is decided (W6): mbsync syncs, msmtp sends, tam-ring
+  supplies credentials, and a systemd user timer runs the sync. tam-clif
+  itself never opens a network connection. See
+  arch/accounts-and-sync.md.
 
 
 NEXT
 
-  1. Write plans/P1-foundation.md from ROADMAP.md's Phase 0 (0.1.0):
-     the Makefile with strict C11 flags and make test under ASan and
-     UBSan, the INI configuration loader (tam_ini, tam_xdg_path), and
-     the multi-pane screen on tam_tty, tam_key and tam_uni. Follow
-     plans/README-plans for what a plan holds; list its open points for
-     Fred. Done when Fred has read it.
-  2. Then the 0.1.0 skeleton: Makefile, src/, tests/, with
-     tam-clif --version printing VERSION. Bump VERSION in the first
-     code commit.
+  1. Get a strict INI reader into libtam (tam_ini), based on tam-ring's
+     src/config.c rules. P1's config loader and tam-keys PH03's
+     binds.ini reader both need it. This is libtam work: claim it there.
+  2. The 0.1.0 skeleton from plans/P1-foundation.md: Makefile with
+     strict C17 flags, make test under ASan and UBSan, src/ and tests/,
+     tam-clif --version printing VERSION. Bump VERSION in the first code
+     commit. Confirm the default tam-clif.ini schema with Fred first
+     (P1 open point).
   3. Before acting on aerc ideas in code, run tools/pull-references to
      clone aerc and check the notes against its source.
 
 
 WAITING FOR FRED
 
-  - Nothing.
+  - Whether tam-ring stores app passwords as well as OAuth2 tokens
+    (tam-ring plans/P04-access-and-renewal.md, open points). Yahoo, Zoho
+    and most providers other than Google and Microsoft need one.
+  - The default tam-clif.ini schema (P1 open point).
 
 
 WATCH OUT
 
-  - ROADMAP.md numbers its phases from 0 (Phase 0 is 0.1.0); plans
-    count from P1, so P1 is Phase 0.
-  - Agents never read, write or set up access to Fred's own mail.
-    Test with made-up Maildir stores under tests/.
+  - Agents never read, write or set up access to Fred's own mail. Test
+    with made-up Maildir stores and fake mbsync, msmtp and tam-ring
+    scripts under tests/.
+  - Phases are numbered P1 to P7 in both ROADMAP.md and plans/.
+  - Never bind Alt+Left, Alt+Right, Alt+F1 to Alt+F12, Alt+[ or Alt+]
+    (keys/keybindings.md, Principles).
   - Every code change bumps VERSION in the same commit.

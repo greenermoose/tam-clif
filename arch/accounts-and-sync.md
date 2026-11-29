@@ -1,0 +1,107 @@
+# Accounts, mail transfer, and credentials
+
+How mail gets from a provider into a Maildir that tam-clif reads, and
+back out again. tam-clif itself never opens a network connection; this
+document names the tools that do and how they fit together.
+
+Status: design, no code yet. Provider facts were noted on 2026-11-29 and
+must be checked against each provider's own help pages when an account
+is set up.
+
+## Decision: existing tools move the mail
+
+tam-clif does not download or send mail. Three separate programs do,
+each run only when needed:
+
+| Job | Tool | Arch package | Why this one |
+| --- | --- | --- | --- |
+| Download and two-way sync | `mbsync` | `isync` (extra) | C, small, mature; writes Maildir directly; syncs both ways, so flags, deletions and moves made in tam-clif reach the server and changes made elsewhere come back; runs once and exits |
+| Send | `msmtp` | `msmtp` (extra) | C; sendmail-compatible; OAuth2 (`xoauth2`, `oauthbearer`) built in |
+| Credentials | `tam-ring` | Tamlinux | prints a fresh OAuth2 token or stored password on stdout; no daemon |
+
+OAuth2 sign-in through `mbsync` also needs the Cyrus SASL `XOAUTH2`
+plugin (`cyrus-sasl-xoauth2`, AUR). It is installed only from a reviewed
+recipe. Accounts that use an app password do not need it.
+
+Rejected:
+
+- **Our own IMAP and SMTP code.** It needs TLS (OpenSSL or similar,
+  against the libtam-only rule) and a large parser for untrusted server
+  input, and it would redo what `mbsync` and `msmtp` already do well.
+  ROADMAP.md already decides "no in-process network".
+- **OfflineIMAP.** Python, and slow on large folders.
+- **getmail, fetchmail.** Download only: flags and deletions never go
+  back to the server, so the phone and webmail drift out of step.
+- **An IMAP IDLE daemon (goimapnotify and similar).** A process awake
+  all day for every account costs power. A timer is enough.
+
+## The pipeline
+
+```
+provider IMAP  --mbsync-->  Maildir per account  --reads-->  tam-clif
+tam-clif  --sendmail interface-->  msmtp  -->  provider SMTP
+mbsync PassCmd and msmtp passwordeval  -->  tam-ring access <account>
+```
+
+- **Maildir layout.** One Maildir++ tree per account, for example
+  `~/Mail/<account>/`. `accounts.ini` names the tree; tam-clif reads it
+  and never writes outside it except through atomic flag renames and
+  moves.
+- **When sync runs.** A systemd user timer runs `mbsync -a` every 10 to
+  15 minutes. `Ctrl+U` in tam-clif runs `mbsync <account>` for the
+  current account at once, as a background child (P6), with a deadline.
+  tam-clif rescans after a sync and keeps cursor and marks through stable
+  identity (P2).
+- **Sent mail.** Some providers save a copy of mail sent through SMTP
+  and some do not. `accounts.ini` says which (`copy_to_sent`). When
+  tam-clif copies, it writes to the account's Sent Maildir and the next
+  sync uploads it.
+- **Errors.** tam-clif reads `mbsync`'s and `msmtp`'s exit status and a
+  bounded slice of stderr, and shows one line per failed account. Two
+  cases differ: a temporary failure (network down) retries next time; a
+  credential failure (`tam-ring` asks for a new sign-in) tells the user
+  to run `tam-ring authorize <account>`.
+
+## Credentials
+
+Every tool gets its secret from one command, never from a file it reads
+itself and never on a command line:
+
+```
+mbsync  (.mbsyncrc):    PassCmd "tam-ring access <account>"
+msmtp   (msmtprc):      passwordeval "tam-ring access <account>"
+```
+
+tam-ring today handles OAuth2 only (google and microsoft presets,
+tam-ring PH04). Most other providers use an app password: a separate
+password made in the provider's security settings for one mail program.
+tam-ring P04 carries the open point of storing app passwords too, so
+`tam-ring access` covers every account. Until that is decided, an app
+password can come from any command that prints it, such as
+`gpg --decrypt` on an encrypted file.
+
+## Providers
+
+Check each row against the provider's help pages when setting it up.
+
+| Provider | Sign-in | Notes |
+| --- | --- | --- |
+| Gmail | OAuth2 (tam-ring google preset), or an app password (needs 2-Step Verification) | OAuth2 needs your own Google Cloud OAuth client. Set its publishing status to "In production" (unverified is fine for personal use). Otherwise refresh tokens expire after 7 days. Exclude `[Gmail]/All Mail` from sync (it repeats every labelled message). Gmail saves sent mail itself (`copy_to_sent = no`). |
+| Outlook.com, Hotmail | OAuth2 only (tam-ring microsoft preset) | Password sign-in is turned off for these accounts. Needs the SASL plugin. |
+| Yahoo | App password | Yahoo's IMAP OAuth2 is limited to approved apps, so use an app password. |
+| Zoho | App-specific password (when two-factor sign-in is on) | IMAP must be turned on in Zoho Mail settings, and some plans do not include IMAP. Host names depend on the data centre (`imap.zoho.com`, `imap.zoho.eu`, `imap.zoho.in`, and so on). |
+| Fastmail, iCloud and most others | App password | |
+| Proton | Needs Proton Mail Bridge | Out of scope. |
+
+## What tam-clif ships for this
+
+- Template `.mbsyncrc`, `msmtprc` and `accounts.ini` blocks per provider,
+  with placeholders and no real addresses (P6 open point "provider
+  presets").
+- The systemd user timer and service units for `mbsync -a`.
+- Handling of `mbsync` and `msmtp` exit status and errors (P5, P6).
+- Possibly later, a `tam-clif setup` helper that writes those templates
+  for a known provider (P5 open point "first-run setup wizard").
+
+Tests use made-up Maildir stores and fake `mbsync`, `msmtp` and
+`tam-ring` scripts. No test or agent ever touches a real account.
