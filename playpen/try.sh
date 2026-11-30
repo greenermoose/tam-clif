@@ -10,7 +10,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 bin="$here/build/tam-clif"
-[ -x "$bin" ] || make -C "$here" >/dev/null
+make -C "$here" >/dev/null
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/tam-clif-try.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
@@ -19,10 +19,12 @@ mailbox() {
 	mkdir -p "$1/cur" "$1/new" "$1/tmp"
 }
 
-# message DIR NUMBER SUBJECT [FLAGS]: one synthetic message. Without
-# FLAGS it goes in new/, otherwise in cur/ with ":2,FLAGS".
+# message DIR NUMBER SUBJECT [FLAGS]: one synthetic message, sent the
+# day before it was delivered. Without FLAGS it goes in new/, otherwise
+# in cur/ with ":2,FLAGS".
 message() {
-	name="$((1764400000 + $2 * 3600)).M$2P4242.playpen"
+	when=$((1764400000 + $2 * 3600))
+	name="$when.M$2P4242.playpen"
 	if [ $# -ge 4 ]; then
 		file="$1/cur/$name:2,$4"
 	else
@@ -32,6 +34,7 @@ message() {
 		printf 'From: Sender %s <sender%s@example.org>\n' "$2" "$2"
 		printf 'To: you@example.org\n'
 		printf 'Subject: %s\n' "$3"
+		printf 'Date: %s\n' "$(LC_ALL=C date -u -d "@$((when - 86400))" -R)"
 		printf 'Message-ID: <%s.playpen@example.org>\n' "$2"
 		printf '\n'
 		printf 'Synthetic message %s for trying tam-clif.\n' "$2"
@@ -66,6 +69,28 @@ while [ "$i" -le 40 ]; do
 	message "$one" "$i" "Just arrived, number $i"
 	i=$((i + 1))
 done
+# headers NUMBER LINE...: a new message with exactly these header lines,
+# for encoded words and odd cases.
+headers() {
+	file="$one/new/$((1764400000 + $1 * 3600)).M$1P4242.playpen"
+	shift
+	{ printf '%s\n' "$@"; printf '\nSynthetic.\n'; } > "$file"
+}
+headers 41 'From: =?utf-8?b?Wm/DqyDDhW5nc3Ryw7Zt?= <zoe@example.org>' \
+	'Subject: =?utf-8?q?Caf=C3=A9_menu_=E2=98=95?=' \
+	'Date: Sun, 30 Nov 2025 08:30:00 +0100'
+headers 42 'From: =?iso-8859-1?q?Fran=E7ois?= <francois@example.org>' \
+	'Subject: =?iso-8859-1?q?R=E9union?= =?iso-8859-1?q?_demain?=' \
+	'Date: 30 Nov 25 09:00 EST'
+headers 43 'From: "Koi, Eight" <koi@example.org>' \
+	'Subject: =?koi8-r?B?8NLJ18XU?= (an unknown charset stays as written)' \
+	'Date: Sun, 30 Nov 2025 15:00:00 +0000'
+headers 44 'From: nobody@example.org' \
+	'X-Note: no Subject and no Date, so the delivery date shows'
+headers 45 'From: Escape Artist <esc@example.org>' \
+	'Subject: =?utf-8?q?=1B[31mnot_red=1B[0m?= (escapes become marks)' \
+	'Date: Sun, 30 Nov 2025 16:00:00 +0000'
+
 message "$one/.Lists.Tamlinux" 1 "Only INBOX is listed until 0.2.5"
 message "$two" 1 "Only the first account is listed until 0.2.5"
 

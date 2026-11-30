@@ -385,7 +385,7 @@ static bool run_pty_linux(const char *bin)
 		if (!first || !second || first >= second || !inbox || !nested ||
 		    inbox >= nested || !strstr(out, "Caf?") || !strstr(out, "Bad?Name") ||
 		    strstr(out, "SecondOnly") ||
-		    !strstr(out, "N   10B  fixture-message") ||
+		    !strstr(out, "N 2026-01-01  Fixture Sender        Fixture") ||
 		    strstr(out, "second-account-message") ||
 		    strstr(out, "Welcome to tam-clif"))
 			goto cleanup;

@@ -1,0 +1,49 @@
+W14 HEADER PARSER AND MESSAGE LABELS
+
+Date: 2026-11-30
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+Continues: W13
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-clif"
+  Fred chose two things for 0.2.3: INBOX labels show date, sender and
+  subject now ("Show them now"), and charsets are built in ("Built-in
+  four": UTF-8, US-ASCII, ISO-8859-1, Windows-1252; no iconv).
+
+DONE
+
+  - src/raw.c: clif_raw_field's cap is the caller's buffer, up to
+    CLIF_UNFOLDED_MAX (16 KiB), so long folded References, To and Cc
+    can be read. It measures first, so out is untouched on error.
+  - src/text.c: RFC 2047 decoding with built-in charsets (Latin-1 read
+    as Windows-1252), adjacent words joined, split characters put back
+    together, unknown or bad words left as written. Afterwards C0, C1,
+    DEL and bidi controls become U+FFFD and tab a space.
+  - src/header.c: struct clif_header (fixed buffers, reused) with
+    Subject, From, To, Cc (groups, routes, comments, legacy
+    "addr (Name)"), Date (RFC 5322 plus obsolete forms), Message-ID,
+    In-Reply-To and References (root plus newest kept when they do not
+    fit). Never fails; each field sets its own problem bit.
+  - src/maildir.c: clif_maildir_scan takes CLIF_SCAN_DESCRIBE; INBOX
+    labels read "N 2026-11-29  <sender, 20 cells>  <subject>". No Date:
+    the delivery time from the Maildir name. Unreadable: the old label.
+  - tests/test_text.c, tests/test_header.c (adversarial corpus) and a
+    describe case in tests/test_maildir.c (TZ=UTC). make test passed
+    plain and with ASan/UBSan (libtam 0.20.8).
+  - playpen/try.sh now always runs make, adds Date headers and five
+    odd messages (encoded words, unknown charset, no Subject, hidden
+    escapes). Checked in tmux at 120x30 and with TERM=linux.
+
+FAILED
+
+  - A legacy "addr (Name (nested))" comment first went through the
+    phrase reader, which dropped the nested comment; comments now keep
+    their text as written.
+  - Hand-counted file sizes in the new maildir test were wrong twice.
+
+HANDOFF
+
+  - 0.2.3 waits for Fred to try sh playpen/try.sh. Then 0.2.4: Maildir
+    flags and atomic Seen/Flagged renames.

@@ -168,16 +168,43 @@ static void test_bounds(void)
 	CHECK(raw.flags == 0 && raw.len == 4096 && raw.body_offset == 4096);
 	clif_raw_free(&raw);
 
-	/* A field value over the RFC 5322 line limit. */
+	/* A value over the RFC 5322 line limit fits only a bigger buffer. */
 	memset(buf, 'd', big);
 	memcpy(buf, "Message-ID: ", 12);
 	memcpy(buf + 12 + CLIF_FIELD_MAX + 1, "\n\n", 2);
 	put("wide", buf, 12 + CLIF_FIELD_MAX + 3);
 	CHECK(clif_raw_load(dir, "wide", 0, &raw) == 0);
 	errno = 0;
-	CHECK(clif_raw_field(&raw, "Message-ID", id, sizeof id) == -1 &&
+	CHECK(clif_raw_field(&raw, "Message-ID", id, CLIF_FIELD_MAX + 1) == -1 &&
+	      errno == ERANGE);
+	CHECK(clif_raw_field(&raw, "Message-ID", id, sizeof id) == 0);
+	CHECK(strlen(id) == CLIF_FIELD_MAX + 1);
+	clif_raw_free(&raw);
+
+	/* A long folded References fits; one over CLIF_UNFOLDED_MAX never does,
+	 * however big the buffer. */
+	char *wide = malloc(CLIF_UNFOLDED_MAX + 64);
+	CHECK(wide != NULL);
+	size_t at = 0;
+	at += (size_t)sprintf(buf, "References:");
+	while (at < CLIF_UNFOLDED_MAX + 2000)
+		at += (size_t)sprintf(buf + at, "\n <%05zu@example.org>", at);
+	memcpy(buf + at, "\n\n", 2);
+	put("refs", buf, at + 2);
+	CHECK(clif_raw_load(dir, "refs", 0, &raw) == 0);
+	errno = 0;
+	CHECK(wide && clif_raw_field(&raw, "References", wide,
+	                             CLIF_UNFOLDED_MAX + 64) == -1 &&
 	      errno == ERANGE);
 	clif_raw_free(&raw);
+	memcpy(buf + 3998, "\n\n", 2);
+	put("refs", buf, 4000);
+	CHECK(clif_raw_load(dir, "refs", 0, &raw) == 0);
+	CHECK(wide && clif_raw_field(&raw, "References", wide,
+	                             CLIF_UNFOLDED_MAX + 64) == 0);
+	CHECK(wide && strlen(wide) > CLIF_FIELD_MAX && wide[0] == '<');
+	clif_raw_free(&raw);
+	free(wide);
 	free(buf);
 
 	/* Header-only and empty messages. */

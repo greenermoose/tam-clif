@@ -159,12 +159,56 @@ static size_t match_name(const char *line, size_t len, const char *field,
 	return i < len && line[i] == ':' ? i + 1 : 0;
 }
 
+/* Unfold the value that starts at `p`: drop folding line breaks and the
+ * white space around the value. With out NULL only measure. The length, or
+ * -1 with errno EINVAL (control byte) or ERANGE (longer than cap). */
+static long unfold(const char *b, size_t p, size_t end, char *out, size_t cap)
+{
+	size_t n = 0, kept = 0;
+
+	for (; p < end; p++) {
+		char c = b[p];
+		if (c == '\r' && p + 1 < end && b[p + 1] == '\n')
+			continue;
+		if (c == '\n') {
+			if (p + 1 < end && is_wsp(b[p + 1]))
+				continue;	/* folded: drop the line break */
+			break;
+		}
+		if ((unsigned char)c < 0x20 ? c != '\t' : c == 0x7f) {
+			errno = EINVAL;
+			return -1;
+		}
+		if (n == 0 && is_wsp(c))
+			continue;
+		if (n == cap) {
+			/* Trailing white space past the cap is still fine. */
+			if (is_wsp(c))
+				continue;
+			errno = ERANGE;
+			return -1;
+		}
+		if (out)
+			out[n] = c;
+		n++;
+		if (!is_wsp(c))
+			kept = n;
+	}
+	return (long)kept;
+}
+
 int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
                    size_t outlen)
 {
 	const char *b = raw->bytes;
 	size_t end = raw->len;
 	size_t flen = strlen(field);
+
+	if (outlen == 0) {
+		errno = ERANGE;
+		return -1;
+	}
+	size_t cap = min_size(outlen - 1, CLIF_UNFOLDED_MAX);
 
 	/* The last line of a truncated header is incomplete. */
 	if (raw->flags & CLIF_RAW_TRUNCATED)
@@ -179,37 +223,11 @@ int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
 			i = eol + 1;
 			continue;
 		}
-
-		char val[CLIF_FIELD_MAX + 1];
-		size_t n = 0;
-		for (size_t p = i + value; p < end; p++) {
-			char c = b[p];
-			if (c == '\r' && p + 1 < end && b[p + 1] == '\n')
-				continue;
-			if (c == '\n') {
-				if (p + 1 < end && is_wsp(b[p + 1]))
-					continue;	/* folded: drop the line break */
-				break;
-			}
-			if ((unsigned char)c < 0x20 ? c != '\t' : c == 0x7f) {
-				errno = EINVAL;
-				return -1;
-			}
-			if (n == 0 && is_wsp(c))
-				continue;
-			if (n == CLIF_FIELD_MAX) {
-				errno = ERANGE;
-				return -1;
-			}
-			val[n++] = c;
-		}
-		while (n > 0 && is_wsp(val[n - 1]))
-			n--;
-		if (n >= outlen) {
-			errno = ERANGE;
+		/* Measure first, so out is untouched on error. */
+		long n = unfold(b, i + value, end, NULL, cap);
+		if (n < 0)
 			return -1;
-		}
-		memcpy(out, val, n);
+		unfold(b, i + value, end, out, cap);
 		out[n] = '\0';
 		return 0;
 	}

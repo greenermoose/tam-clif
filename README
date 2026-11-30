@@ -9,8 +9,9 @@ with sub-megabyte memory overhead and first-class Linux virtual console
 (TERM=linux) support.
 
 Status: early development (0.2.x). It reads accounts.ini, discovers
-Maildir++ folders and lists the first account's INBOX; it cannot yet
-show or send a message. See ROADMAP.md for the phases and milestones.
+Maildir++ folders and lists the first account's INBOX with each
+message's date, sender and subject; it cannot yet show or send a
+message. See ROADMAP.md for the phases and milestones.
 
 Follows the tam-idol 1.3.0 standard
 (https://github.com/greenermoose/tam-idol).

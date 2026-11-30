@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <tam.h>
+#include <time.h>
 #include <unistd.h>
 
 static int failures;
@@ -100,7 +101,7 @@ static void test_scan(int box)
 	snprintf(path, sizeof path, "%s/cur/dir", root);
 	CHECK(mkdir(path, 0700) == 0);
 
-	CHECK(clif_maildir_scan(box, &list) == 0);
+	CHECK(clif_maildir_scan(box, 0, &list) == 0);
 	CHECK(list.count == 4);
 	/* bad name, empty key, link, dir and the stale new/ copy. */
 	CHECK(list.skipped == 5);
@@ -154,7 +155,7 @@ static void test_rescan(int box)
 	struct clif_account a1, a2;
 	struct clif_state state = { 0 };
 
-	CHECK(clif_maildir_scan(box, &before) == 0);
+	CHECK(clif_maildir_scan(box, 0, &before) == 0);
 	struct clif_snapshot s1 = snapshot_of(&before, &b1, &a1);
 	CHECK(clif_state_reconcile(&state, &s1) == 0);
 	CHECK(clif_state_set_cursor(&state, &s1, "100.a.host") == 0);
@@ -164,7 +165,7 @@ static void test_rescan(int box)
 	move("cur/200.b.host:2,S", "cur/200.b.host:2,RS");
 	put("new/050.z.host", "Subject: newer arrival sorts first\n\n");
 
-	CHECK(clif_maildir_scan(box, &after) == 0);
+	CHECK(clif_maildir_scan(box, 0, &after) == 0);
 	struct clif_snapshot s2 = snapshot_of(&after, &b2, &a2);
 	CHECK(after.count == before.count + 1);
 	CHECK(clif_state_reconcile(&state, &s2) == 0);
@@ -188,6 +189,66 @@ static void test_rescan(int box)
 	clif_maildir_list_free(&after);
 }
 
+static void test_describe(int rootfd)
+{
+	struct clif_maildir_list list = { 0 };
+	char path[256];
+
+	mkbox(".Described");
+	put(".Described/new/1764400000.M1.host",
+	    "From: Ana Lima <ana@example.org>\n"
+	    "Subject: Hello\n"
+	    "Date: Fri, 2 Jan 2026 10:00:00 +0000\n\nbody\n");
+	put(".Described/cur/1764403600.M2.host:2,S",
+	    "From: bare@example.org\n"
+	    "Subject: =?utf-8?q?Caf=C3=A9_=1B[2J?=\n\n");
+	put(".Described/cur/1764405000.M4.host:2,S",
+	    "From: =?utf-8?b?5by15YGJ5by15YGJ5by15YGJ5by15YGJ5by15YGJ5by15YGJ?= "
+	    "<w@example.org>\nSubject: wide\n"
+	    "Date: not a date\n\n");
+	put(".Described/cur/1764407200.M3.host:2,S", "Subject: locked\n\n");
+	put(".Described/cur/nodate.host:2,S", "X-Nothing: here\n\n");
+	snprintf(path, sizeof path, "%s/.Described/cur/1764407200.M3.host:2,S",
+	         root);
+	CHECK(chmod(path, 0) == 0);
+
+	int fd = clif_maildir_open(rootfd, ".Described");
+	CHECK(fd >= 0);
+	if (fd < 0)
+		return;
+	CHECK(clif_maildir_scan(fd, CLIF_SCAN_DESCRIBE, &list) == 0);
+	CHECK(list.count == 5);
+	if (list.count == 5) {
+		CHECK(strcmp(list.messages[0].label,
+		             "N 2026-01-02  Ana Lima              Hello") == 0);
+		/* No Date: the delivery time in the name. An escape inside an
+		 * encoded word is shown as U+FFFD. */
+		CHECK(strcmp(list.messages[1].label,
+		             "  2025-11-29  bare@example.org      Caf\xc3\xa9 "
+		             "\xef\xbf\xbd[2J") == 0);
+		/* A bad Date also falls back; wide names fit 20 cells. */
+		CHECK(strcmp(list.messages[2].label,
+		             "  2025-11-29  \xe5\xbc\xb5\xe5\x81\x89\xe5\xbc\xb5"
+		             "\xe5\x81\x89\xe5\xbc\xb5\xe5\x81\x89\xe5\xbc\xb5"
+		             "\xe5\x81\x89\xe5\xbc\xb5\xe5\x81\x89  wide") == 0);
+		/* Unreadable: the size-and-key label (root reads it anyway). */
+		if (geteuid() != 0)
+			CHECK(strcmp(list.messages[3].label,
+			             "    17B  1764407200.M3.host") == 0);
+		CHECK(strcmp(list.messages[4].label,
+		             "  ----------                        (no subject)") == 0);
+	}
+	clif_maildir_list_free(&list);
+
+	/* Without the option the labels stay size and key. */
+	CHECK(clif_maildir_scan(fd, 0, &list) == 0);
+	CHECK(list.count == 5 &&
+	      strcmp(list.messages[0].label, "N   91B  1764400000.M1.host") == 0);
+	clif_maildir_list_free(&list);
+	CHECK(chmod(path, 0600) == 0);
+	close(fd);
+}
+
 static void test_empty(int rootfd)
 {
 	struct clif_maildir_list list = { 0 };
@@ -196,7 +257,7 @@ static void test_empty(int rootfd)
 	CHECK(fd >= 0);
 	if (fd < 0)
 		return;
-	CHECK(clif_maildir_scan(fd, &list) == 0);
+	CHECK(clif_maildir_scan(fd, 0, &list) == 0);
 	CHECK(list.count == 0 && list.messages == NULL && list.skipped == 0);
 	clif_maildir_list_free(&list);
 	close(fd);
@@ -204,6 +265,8 @@ static void test_empty(int rootfd)
 
 int main(void)
 {
+	setenv("TZ", "UTC", 1);
+	tzset();
 	snprintf(root, sizeof root, "/tmp/tam-clif-maildir-XXXXXX");
 	if (!mkdtemp(root)) {
 		perror("mkdtemp");
@@ -222,6 +285,7 @@ int main(void)
 			close(box);
 		}
 		test_empty(rootfd);
+		test_describe(rootfd);
 		close(rootfd);
 	}
 	int tmp = open("/tmp", O_RDONLY | O_DIRECTORY | O_CLOEXEC);

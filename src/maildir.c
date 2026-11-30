@@ -9,7 +9,10 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <tam.h>
+#include <tam_uni.h>
 #include <unistd.h>
+
+#include "header.h"
 
 int clif_maildir_open_root(const char *value)
 {
@@ -271,6 +274,74 @@ static char *message_label(const struct entry *e)
 	return label;
 }
 
+/* Display cells given to the sender in a described label. */
+#define SENDER_CELLS 20
+
+/* The delivery time Maildir puts before the first dot of a name. */
+static bool delivery_time(const char *name, tam_instant_t *out)
+{
+	size_t n = strspn(name, "0123456789");
+	uint64_t sec;
+
+	if (n == 0 || name[n] != '.' ||
+	    tam_parse_u64(name, n, 10, TAM_PARSE_NONE, &sec) < 0 ||
+	    sec > 253402300799u)	/* 9999-12-31T23:59:59Z */
+		return false;
+	*out = (tam_instant_t){ (int64_t)sec, 0 };
+	return true;
+}
+
+static void format_date(char out[16], const struct clif_header *h,
+                        const char *name)
+{
+	tam_instant_t when;
+	tam_datetime_t dt;
+	bool have = h->has_date;
+
+	if (have)
+		when = h->date;
+	else
+		have = delivery_time(name, &when);
+	if (have && tam_instant_to_local(when, &dt, NULL) == 0 &&
+	    dt.year >= 0 && dt.year <= 9999)
+		snprintf(out, 16, "%04d-%02d-%02d", (int)dt.year, dt.month, dt.day);
+	else
+		strcpy(out, "----------");
+}
+
+/* "N 2026-11-29  Sender               Subject" from a parsed header. */
+static char *described_label(const struct entry *e, const struct clif_header *h)
+{
+	char date[16], who[4 * SENDER_CELLS + 1];
+	const char *from = h->from.name[0] ? h->from.name : h->from.addr;
+	const char *subject = h->subject[0] ? h->subject : "(no subject)";
+
+	format_date(date, h, e->name);
+	int width = tam_uni_fit(from, strlen(from), SENDER_CELLS, who, sizeof who);
+	int pad = width >= 0 && width < SENDER_CELLS ? SENDER_CELLS - width : 0;
+	size_t len = 2 + strlen(date) + 2 + strlen(who) + (size_t)pad + 2 +
+	             strlen(subject) + 1;
+	char *label = malloc(len);
+	if (label)
+		snprintf(label, len, "%c %s  %s%*s  %s", e->is_new ? 'N' : ' ', date,
+		         who, pad, "", subject);
+	return label;
+}
+
+/* The label for an entry: described from its header when `h` is given and
+ * the header can be read, otherwise the size and key. */
+static char *entry_label(const struct entry *e, int newfd, int curfd,
+                         struct clif_header *h)
+{
+	struct clif_raw raw;
+
+	if (!h || clif_raw_load(e->is_new ? newfd : curfd, e->name, 0, &raw) < 0)
+		return message_label(e);
+	clif_header_parse(&raw, h);
+	clif_raw_free(&raw);
+	return described_label(e, h);
+}
+
 void clif_maildir_free_messages(const struct clif_message *messages,
                                 size_t count)
 {
@@ -287,10 +358,13 @@ void clif_maildir_list_free(struct clif_maildir_list *list)
 	*list = (struct clif_maildir_list){ 0 };
 }
 
-int clif_maildir_scan(int mailboxfd, struct clif_maildir_list *out)
+int clif_maildir_scan(int mailboxfd, unsigned opts,
+                      struct clif_maildir_list *out)
 {
 	struct entries list = { 0 };
 	struct clif_message *messages = NULL;
+	struct clif_header *header = NULL;
+	int newfd = -1, curfd = -1;
 	size_t count = 0;
 	struct stat st;
 	int rc = fstat(mailboxfd, &st);
@@ -305,6 +379,13 @@ int clif_maildir_scan(int mailboxfd, struct clif_maildir_list *out)
 		if (!messages)
 			rc = -1;
 	}
+	if (rc == 0 && list.count > 0 && (opts & CLIF_SCAN_DESCRIBE)) {
+		header = malloc(sizeof *header);
+		newfd = openat(mailboxfd, "new", CLIF_DIR_FLAGS);
+		curfd = openat(mailboxfd, "cur", CLIF_DIR_FLAGS);
+		if (!header)
+			rc = -1;
+	}
 	for (size_t i = 0; rc == 0 && i < list.count; i++) {
 		struct entry *e = &list.items[i];
 		const char *kept = count > 0 ? messages[count - 1].filename : NULL;
@@ -313,7 +394,7 @@ int clif_maildir_scan(int mailboxfd, struct clif_maildir_list *out)
 			list.skipped++;	/* same key twice: keep the first */
 			continue;
 		}
-		char *label = message_label(e);
+		char *label = entry_label(e, newfd, curfd, header);
 		if (!label) {
 			rc = -1;
 			break;
@@ -327,6 +408,11 @@ int clif_maildir_scan(int mailboxfd, struct clif_maildir_list *out)
 	for (size_t i = 0; i < list.count; i++)
 		free(list.items[i].name);
 	free(list.items);
+	free(header);
+	if (newfd >= 0)
+		close(newfd);
+	if (curfd >= 0)
+		close(curfd);
 	if (rc < 0) {
 		clif_maildir_free_messages(messages, count);
 		errno = saved;

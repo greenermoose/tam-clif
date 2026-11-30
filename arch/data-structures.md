@@ -45,13 +45,48 @@ bare CRs. The raw bytes are the only authority: field values are derived
 from them each time and never written back, so a parser fix applies to
 mail already on disk. A field lookup unfolds continuation lines and
 refuses a value holding NUL, CR, LF or another control byte, or one
-longer than the RFC 5322 line limit of 998 bytes.
+longer than the caller's buffer or 16 KiB (`CLIF_UNFOLDED_MAX`; 0.2.3
+raised this from 998 bytes, because long `References`, `To` and `Cc`
+fold over many lines).
 
 Because the key ignores flags and the `new/`/`cur/` directory, a rescan
 after `mbsync` renames a message keeps its cursor and marks. Raw access
 looks in `cur/` and then `new/` by name, so a move between scan and read
 is still found. `Message-ID` is read from the raw record when threading
 needs it (P4); it is not the list key.
+
+## Header view (0.2.3)
+
+`src/header.c` derives a `struct clif_header` from a raw record: the
+decoded Subject, the first From mailbox, up to 32 To and 32 Cc
+mailboxes (name and address), the Date as an instant with the sender's
+offset, Message-ID, In-Reply-To and References (IDs without angle
+brackets, oldest first). The struct has fixed-size buffers, about 40
+KiB with its scratch space, and one is reused for every message.
+
+Parsing never fails. Each field is read on its own, so a bad Subject
+leaves From intact; a malformed or refused field stays empty and sets a
+bit in `problems`. Values cut to fit set `CLIF_HDR_CUT`. When
+References do not fit 4 KiB, the first ID (the thread root) and as many
+of the newest as fit are kept. Dates follow RFC 5322 and its obsolete
+forms (two- and three-digit years, named and military zones, no
+seconds, comments); invalid calendar values are refused.
+
+`src/text.c` makes header text safe to show. It decodes RFC 2047
+encoded words in UTF-8, US-ASCII, ISO-8859-1 and Windows-1252 (Latin-1
+is read as Windows-1252, as WHATWG does), joins adjacent words and the
+bytes of a character split between them, and leaves a word in any other
+charset as written. Raw bytes are read as UTF-8. After decoding, tab
+becomes a space and C0, C1, DEL and the bidirectional overrides and
+isolates become U+FFFD, so an escape hidden in an encoded word cannot
+reach the terminal. No iconv: results match on glibc and musl.
+
+`clif_maildir_scan` takes `CLIF_SCAN_DESCRIBE` to read each header
+while listing and label the message `N 2026-11-29  <sender in 20
+cells>  <subject>`, with the date in local time. Without a usable Date
+the delivery time at the start of the Maildir name is shown; a header
+that cannot be read keeps the size-and-key label. Startup describes
+INBOX. In 0.2.5 the virtualized list describes only the visible rows.
 
 ## Cursor movement (0.2.2)
 

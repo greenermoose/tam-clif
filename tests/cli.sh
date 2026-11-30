@@ -57,7 +57,10 @@ unsafe="$HOME/one/$(printf '.Bad\033Name')"
 mkdir -p "$unsafe/cur" "$unsafe/new" "$unsafe/tmp"
 mkdir -p "$HOME/one/.Projects" "$HOME/one/metadata" "$HOME/one/cur/ignored"
 ln -s "$HOME/two" "$HOME/one/cur/ignored/.outside"
-printf 'synthetic\n' > "$HOME/one/new/fixture-message"
+printf '%s\n' 'From: Fixture Sender <f@example.org>' \
+	'Subject: =?utf-8?q?Fixture_subject?=' \
+	'Date: Thu, 1 Jan 2026 12:00:00 +0000' '' 'synthetic' \
+	> "$HOME/one/new/fixture-message"
 printf 'other\n' > "$HOME/two/new/second-account-message"
 ln -s "$HOME/two/new/second-account-message" "$HOME/one/cur/linked-message"
 cat > "$accounts" <<INI

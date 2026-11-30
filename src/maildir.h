@@ -35,7 +35,8 @@ int clif_maildir_open(int rootfd, const char *id);
 
 /* Messages of one mailbox, sorted by key (the name before ":2,"). Each
  * record's filename is the Maildir basename; its label shows an N for
- * new/, the size and the key. `skipped` counts entries left out: links,
+ * new/, then the size and the key (or, with CLIF_SCAN_DESCRIBE, the date,
+ * sender and subject). `skipped` counts entries left out: links,
  * non-regular files, unsafe names and a second file with the same key. */
 struct clif_maildir_list {
 	struct clif_message *messages;
@@ -43,9 +44,18 @@ struct clif_maildir_list {
 	size_t skipped;
 };
 
+enum clif_scan_opts {
+	/* Read each message's header and label it with date, sender and
+	 * subject. A message whose header cannot be read keeps the size-and-key
+	 * label. 0.2.5 replaces this with labels for the visible rows only. */
+	CLIF_SCAN_DESCRIBE = 1
+};
+
 /* List new/ and cur/ of an open mailbox. When a key is in both, cur/ wins.
- * No message file is opened. On failure, out is untouched. */
-int clif_maildir_scan(int mailboxfd, struct clif_maildir_list *out);
+ * Without CLIF_SCAN_DESCRIBE no message file is opened. On failure, out is
+ * untouched. */
+int clif_maildir_scan(int mailboxfd, unsigned opts,
+                      struct clif_maildir_list *out);
 void clif_maildir_free_messages(const struct clif_message *messages,
                                 size_t count);
 void clif_maildir_list_free(struct clif_maildir_list *list);

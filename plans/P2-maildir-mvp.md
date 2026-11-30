@@ -1,6 +1,7 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0–0.2.2 done; 0.2.3 is next
+- **Status:** In progress. 0.2.0–0.2.2 done; 0.2.3 built, waiting for
+  Fred's trial
 - **Versions:** 0.2.0–0.2.5
 
 ## Goal
@@ -42,6 +43,12 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
     UTF-8 decoding).
   - Adversarial fixtures for malformed headers, non-UTF-8 charsets,
     oversized headers and CR/LF/NUL injection. (omamail #1/#2)
+  - Charsets are built in: UTF-8, US-ASCII, ISO-8859-1 and
+    Windows-1252, with no iconv; words in other charsets stay as
+    written. (Fred, 2026-11-30)
+  - INBOX labels show date, sender and subject now, read at startup
+    through `clif_maildir_scan`'s `CLIF_SCAN_DESCRIBE` option, so Fred
+    can see the parser work. 0.2.5 makes this lazy. (Fred, 2026-11-30)
 - **0.2.4:**
   - Maildir flag parsing (`S`, `R`, `F`, `T`, `D`) and atomic
     flag-rename updates for Seen and Flagged.
@@ -49,7 +56,9 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
     tree. Bulk and undoable mutations arrive in P4.
 - **0.2.5:**
   - Virtualized message-list viewport with folder-list navigation and
-    folder switching, using P1's compositor and state types.
+    folder switching, using P1's compositor and state types. Headers
+    are read for visible rows only, replacing `CLIF_SCAN_DESCRIBE` at
+    startup.
   - Marks and cursor key off stable Maildir filenames or `Message-ID`
     values, so background `mbsync` rescans do not shift selections.
     (omamail #4, notmuch #2)
@@ -66,7 +75,8 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
   the ends, and does nothing outside the message pane; a 40-message
   list keeps the cursor on screen. Fred tries it in `playpen/try.sh`.
 - **0.2.3:** unit and fixture tests against synthetic Maildir stores pass
-  under ASan/UBSan, including the adversarial header corpus.
+  under ASan/UBSan, including the adversarial header corpus. Fred sees
+  dates, senders and subjects in `playpen/try.sh`.
 - **0.2.4:** flag renames are atomic under failure injection and do not
   write outside the account tree.
 - **0.2.5:** a large synthetic folder scrolls without loading every row;

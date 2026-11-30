@@ -3,34 +3,38 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W13 (continued)
+Updated: 2026-11-30, with W14
 
 
 STATE
 
-  0.2.2 on dev. P1 and 0.2.0-0.2.2 are done (Fred: "Works."). Startup
-  loads strict accounts.ini, discovers Maildir++ folders and lists the
-  first account's INBOX (N for new/, size, key). Up/Down, j/k, Home/End,
-  g/G, PageUp/PageDown and b/Space move the message cursor by stable
-  key; the pane scrolls to keep it in view. src/raw.c reads bounded raw
-  header records on demand; src/maildir.c scans without opening mail.
-  Without accounts it shows the demo. libtam 0.20.7 is the minimum.
+  0.2.3 on dev, waiting for Fred's trial. P1 and 0.2.0-0.2.2 are done.
+  Startup loads strict accounts.ini, discovers Maildir++ folders and
+  lists the first account's INBOX, labelled with date, sender and
+  subject from each header (src/header.c, src/text.c; RFC 2047 with
+  built-in UTF-8/ASCII/Latin-1/Windows-1252). Cursor keys move by
+  stable key. src/maildir.c scans without opening mail unless asked
+  (CLIF_SCAN_DESCRIBE). Without accounts it shows the demo. libtam
+  0.20.7 is the minimum.
 
 
 NEXT
 
-  1. Start 0.2.3 in plans/P2-maildir-mvp.md: RFC 5322
-     / RFC 2047 parsing of From, To, Cc, Date, Subject, Message-ID,
-     In-Reply-To and References on top of clif_raw_field (src/raw.c),
-     with an adversarial header fixture set. Labels can then show date
-     and subject instead of the key.
-  2. Before using an aerc idea in code, run tools/pull-references and
+  1. When Fred accepts 0.2.3, mark it Done in ROADMAP.md and
+     plans/P2-maildir-mvp.md.
+  2. 0.2.4 in plans/P2-maildir-mvp.md: parse Maildir flags (S, R, F,
+     T, D) from the ":2," suffix and toggle Seen and Flagged by atomic
+     rename inside cur/, never writing outside the account tree. Test
+     with failure injection on synthetic stores.
+  3. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  Nothing. sh playpen/try.sh opens a made-up store for later trials.
+  Try 0.2.3: sh playpen/try.sh, Tab twice, End. The last five messages
+  show encoded-word senders and subjects, an unknown charset left as
+  written, "(no subject)" and escapes shown as marks.
 
 
 WATCH OUT
@@ -42,3 +46,7 @@ WATCH OUT
   - binds.ini stays unprobed until P6.
   - The snapshot structs in state.h are initialized positionally in
     session.c and the tests; a new field breaks -Werror there.
+  - Tests that check described labels set TZ=UTC; dates in labels are
+    local time.
+  - struct clif_header is about 40 KiB; allocate it, do not put it on
+    the stack.

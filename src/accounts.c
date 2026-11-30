@@ -152,7 +152,7 @@ static int discover(struct clif_account *account, const char *value,
 		snprintf(pinned, sizeof pinned, "/proc/self/fd/%d", fd);
 		rc = tam_fs_walk(pinned, 0, visit_folder, &scan);
 		struct clif_maildir_list inbox;
-		if (rc == 0 && messages && clif_maildir_scan(fd, &inbox) == 0) {
+		if (rc == 0 && messages && clif_maildir_scan(fd, CLIF_SCAN_DESCRIBE, &inbox) == 0) {
 			scan.folders[0].messages = inbox.messages;
 			scan.folders[0].message_count = inbox.count;
 		} else if (rc == 0 && messages) {
