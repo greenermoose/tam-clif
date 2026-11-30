@@ -4,7 +4,7 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.1.3` (branch `dev`)
+- **Current version:** `0.1.4` (branch `dev`)
 - **Progress:** P1 in progress; 0.1.3 done, 0.1.4 next
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver

@@ -5,6 +5,11 @@
 #include <string.h>
 
 #include <tam.h>
+/* Built and tested against libtam 0.20.7 (libtam work/W36). */
+#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
+    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
+#error "tam-clif needs libtam 0.20.7 or later"
+#endif
 
 #include "config.h"
 #include "session.h"
