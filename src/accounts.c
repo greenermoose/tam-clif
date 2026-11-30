@@ -153,7 +153,7 @@ static int discover(struct clif_account *account, const char *value,
 		snprintf(pinned, sizeof pinned, "/proc/self/fd/%d", fd);
 		rc = tam_fs_walk(pinned, 0, visit_folder, &scan);
 		struct clif_maildir_list inbox;
-		if (rc == 0 && messages && clif_maildir_scan(fd, CLIF_SCAN_DESCRIBE, &inbox) == 0) {
+		if (rc == 0 && messages && clif_maildir_scan(fd, 0, &inbox) == 0) {
 			scan.folders[0].messages = inbox.messages;
 			scan.folders[0].message_count = inbox.count;
 		} else if (rc == 0 && messages) {
@@ -357,9 +357,8 @@ int clif_accounts_refresh_mailbox(struct clif_snapshot *snapshot,
 	if (boxfd < 0)
 		return -1;
 
-	unsigned opts = strcmp(mailbox_id, ".") == 0 ? CLIF_SCAN_DESCRIBE : 0;
 	struct clif_maildir_list list;
-	int rc = clif_maildir_scan(boxfd, opts, &list);
+	int rc = clif_maildir_scan(boxfd, 0, &list);
 	saved = errno;
 	close(boxfd);
 	errno = saved;

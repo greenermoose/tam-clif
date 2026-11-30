@@ -165,6 +165,45 @@ static void test_navigation(void)
 	clif_config_free(&cfg);
 }
 
+static void test_folder_keys(void)
+{
+	struct clif_message inbox_msgs[] = {{ "a", "A" }};
+	struct clif_mailbox boxes[] = {
+		{ ".", "INBOX", inbox_msgs, 1 },
+		{ ".Lists", "Lists", NULL, 0 },
+	};
+	struct clif_account accounts[] = {{ "personal", "personal", boxes, 2, NULL }};
+	struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_config cfg;
+	struct clif_session s;
+	tam_key_parser_t p;
+	tam_key_event_t ev;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	s.snapshot = &snapshot;
+	CHECK(clif_state_reconcile(&s.state, &snapshot) == 0);
+	s.state.focus = CLIF_PANE_FOLDERS;
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "j", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_MOVE);
+	CHECK(strcmp(s.state.folder_id, ".Lists") == 0);
+	CHECK(strcmp(s.state.mailbox_id, ".") == 0);
+
+	/* Enter opens the highlight and focuses Messages (no disk without maildir). */
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\r", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_SWITCH);
+	CHECK(s.state.focus == CLIF_PANE_MESSAGES);
+	CHECK(strcmp(s.state.mailbox_id, ".Lists") == 0);
+
+	clif_state_free(&s.state);
+	clif_config_free(&cfg);
+}
+
 static void nap(int ms)
 {
 	struct timespec pause = { ms / 1000, (ms % 1000) * 1000000L };
@@ -438,6 +477,7 @@ int main(int argc, char **argv)
 	test_display();
 	test_keys();
 	test_navigation();
+	test_folder_keys();
 	CHECK(run_pty_session() == true);
 	CHECK(run_pty_linux(NULL) == true);
 	if (failures != 0) {

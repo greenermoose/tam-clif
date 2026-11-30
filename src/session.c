@@ -105,12 +105,45 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	s->clear_screen = true;
 }
 
-/* Rows the message pane shows, for a page step. */
-static long page_rows(const struct clif_session *s)
+/* Rows the message pane shows, for a page step and visible describe. */
+static size_t shown_rows(const struct clif_session *s)
 {
 	int rows = s->layout.panes[CLIF_PANE_MESSAGES].rows - 2;
 
-	return rows > 1 ? rows : 1;
+	return rows > 1 ? (size_t)rows : 1;
+}
+
+static long page_rows(const struct clif_session *s)
+{
+	return (long)shown_rows(s);
+}
+
+/* Describe labels for the visible message window under the open mailbox. */
+static void describe_visible(struct clif_session *s)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	struct clif_message *messages;
+	int rootfd = -1, boxfd = -1;
+
+	if (!s->snapshot)
+		return;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box || box->message_count == 0)
+		return;
+	clif_state_ensure_viewport(&s->state, box, shown_rows(s));
+	messages = (struct clif_message *)box->messages;
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0)
+		return;
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd >= 0) {
+		(void)clif_maildir_describe(boxfd, messages, box->message_count,
+		                            s->state.viewport_top, shown_rows(s));
+		close(boxfd);
+	}
+	close(rootfd);
 }
 
 /* Toggle Seen or Flagged on the cursor message and refresh the mailbox. */
@@ -160,6 +193,8 @@ static int toggle_cursor_flag(struct clif_session *s, unsigned flag)
 		goto done;
 	}
 	rc = clif_state_reconcile(&s->state, s->snapshot);
+	if (rc == 0)
+		describe_visible(s);
 
 done:
 	{
@@ -171,6 +206,32 @@ done:
 		errno = saved;
 	}
 	return rc;
+}
+
+/* Open the highlighted folder: refresh its messages and focus Messages. */
+static int switch_folder(struct clif_session *s)
+{
+	const struct clif_account *account;
+	int changed;
+
+	if (!s->snapshot)
+		return -1;
+	account = clif_state_account(&s->state, s->snapshot);
+	if (!account)
+		return -1;
+	changed = clif_state_open_folder(&s->state, s->snapshot);
+	if (changed < 0)
+		return -1;
+	if (changed > 0 && account->maildir) {
+		if (clif_accounts_refresh_mailbox(s->snapshot, account->id,
+		                                  s->state.mailbox_id) < 0)
+			return -1;
+	}
+	if (changed > 0 && clif_state_reconcile(&s->state, s->snapshot) < 0)
+		return -1;
+	s->state.focus = CLIF_PANE_MESSAGES;
+	describe_visible(s);
+	return 0;
 }
 
 /* Cursor step for a [messages] navigation key, or 0 for another key. */
@@ -214,6 +275,31 @@ static long message_step(const struct clif_session *s, const tam_key_event_t *ev
 	}
 }
 
+/* Folder step: line keys only (no page/Home/End in the sidebar). */
+static long folder_step(const tam_key_event_t *ev)
+{
+	if (ev->mods & ~TAM_MOD_SHIFT)
+		return 0;
+	switch (ev->type) {
+	case TAM_KEY_UP:
+		return -1;
+	case TAM_KEY_DOWN:
+		return 1;
+	case TAM_KEY_CHAR:
+		break;
+	default:
+		return 0;
+	}
+	switch (ev->codepoint) {
+	case 'k':
+		return -1;
+	case 'j':
+		return 1;
+	default:
+		return 0;
+	}
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -233,11 +319,28 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
 	}
+	if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
+		long step = folder_step(ev);
+		if (step != 0) {
+			if (clif_state_move_folder(&s->state, s->snapshot, step) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_MOVE;
+		}
+		if ((ev->type == TAM_KEY_ENTER) ||
+		    (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		     (ev->codepoint == '\r' || ev->codepoint == '\n'))) {
+			if (switch_folder(s) == 0)
+				s->need_draw = true;
+			return CLIF_KEY_SWITCH;
+		}
+	}
 	if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
 		long step = message_step(s, ev);
 		if (step != 0) {
-			if (clif_state_move_cursor(&s->state, s->snapshot, step) > 0)
+			if (clif_state_move_cursor(&s->state, s->snapshot, step) > 0) {
+				describe_visible(s);
 				s->need_draw = true;
+			}
 			return CLIF_KEY_MOVE;
 		}
 		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
@@ -285,6 +388,10 @@ static int tty_sink(void *ctx, const char *buf, size_t len)
 
 static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 {
+	const struct clif_account *account =
+		clif_state_account(&s->state, snapshot);
+	const struct clif_mailbox *box =
+		clif_state_mailbox(&s->state, account);
 	char status[192];
 	int len = snprintf(status, sizeof status,
 	                   "tam-clif %s  %dx%d  %s/%s",
@@ -294,6 +401,9 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 
 	if (len < 0 || (size_t)len >= sizeof status)
 		return -1;
+
+	clif_state_ensure_viewport(&s->state, box, shown_rows(s));
+	describe_visible(s);
 
 	bool framed = s->display.sync_output &&
 		tam_tty_frame_begin(&s->tty) == 0;
@@ -382,6 +492,7 @@ int clif_session_run(const struct clif_config *cfg,
 		if (n == TAM_TTY_RESIZED) {
 			clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols,
 			                    cfg);
+			describe_visible(&s);
 			s.need_draw = true;
 			s.clear_screen = true;
 			continue;

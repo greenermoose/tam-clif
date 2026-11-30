@@ -55,7 +55,7 @@ mailbox "$two"
 mailbox "$two/.Projects"
 
 i=1
-while [ "$i" -le 34 ]; do
+while [ "$i" -le 80 ]; do
 	case $((i % 5)) in
 		0) message "$one" "$i" "Flagged and read, number $i" FS ;;
 		1) message "$one" "$i" "Read but not replied, number $i" S ;;
@@ -65,7 +65,7 @@ while [ "$i" -le 34 ]; do
 	esac
 	i=$((i + 1))
 done
-while [ "$i" -le 40 ]; do
+while [ "$i" -le 90 ]; do
 	message "$one" "$i" "Just arrived, number $i"
 	i=$((i + 1))
 done
@@ -76,23 +76,29 @@ headers() {
 	shift
 	{ printf '%s\n' "$@"; printf '\nSynthetic.\n'; } > "$file"
 }
-headers 41 'From: =?utf-8?b?Wm/DqyDDhW5nc3Ryw7Zt?= <zoe@example.org>' \
+headers 91 'From: =?utf-8?b?Wm/DqyDDhW5nc3Ryw7Zt?= <zoe@example.org>' \
 	'Subject: =?utf-8?q?Caf=C3=A9_menu_=E2=98=95?=' \
 	'Date: Sun, 30 Nov 2025 08:30:00 +0100'
-headers 42 'From: =?iso-8859-1?q?Fran=E7ois?= <francois@example.org>' \
+headers 92 'From: =?iso-8859-1?q?Fran=E7ois?= <francois@example.org>' \
 	'Subject: =?iso-8859-1?q?R=E9union?= =?iso-8859-1?q?_demain?=' \
 	'Date: 30 Nov 25 09:00 EST'
-headers 43 'From: "Koi, Eight" <koi@example.org>' \
+headers 93 'From: "Koi, Eight" <koi@example.org>' \
 	'Subject: =?koi8-r?B?8NLJ18XU?= (an unknown charset stays as written)' \
 	'Date: Sun, 30 Nov 2025 15:00:00 +0000'
-headers 44 'From: nobody@example.org' \
+headers 94 'From: nobody@example.org' \
 	'X-Note: no Subject and no Date, so the delivery date shows'
-headers 45 'From: Escape Artist <esc@example.org>' \
+headers 95 'From: Escape Artist <esc@example.org>' \
 	'Subject: =?utf-8?q?=1B[31mnot_red=1B[0m?= (escapes become marks)' \
 	'Date: Sun, 30 Nov 2025 16:00:00 +0000'
 
-message "$one/.Lists.Tamlinux" 1 "Only INBOX is listed until 0.2.5"
-message "$two" 1 "Only the first account is listed until 0.2.5"
+message "$one/.Lists.Tamlinux" 1 "List traffic about Tamlinux"
+message "$one/.Lists.Tamlinux" 2 "Another list post" S
+message "$one/.Lists.Tamlinux" 3 "Unread on the list"
+message "$one/.Receipts" 1 "Order confirmation" S
+message "$one/.Receipts" 2 "Shipping notice" FS
+message "$two" 1 "Work inbox message" S
+message "$two/.Projects" 1 "Project update" S
+message "$two/.Projects" 2 "Fresh project note"
 
 export XDG_CONFIG_HOME="$work/config"
 mkdir -p "$XDG_CONFIG_HOME/tamlinux/tam-clif"
@@ -105,8 +111,9 @@ maildir = $two
 INI
 
 echo "Made-up store in $work (removed when tam-clif quits)."
-echo "Tab twice to reach Messages, then Up/Down, j/k, Home/End,"
-echo "PageUp/PageDown. Ctrl+Q quits."
+echo "Tab to Folders, j/k to move, Enter to open a folder."
+echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*."
+echo "Ctrl+Q quits."
 echo "Press Enter to start."
 read -r _
 "$bin"

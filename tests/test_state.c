@@ -172,13 +172,61 @@ static void test_move(void)
 	clif_state_free(&state);
 }
 
+static void test_folder_and_viewport(void)
+{
+	static const char *const names[] = { "m0", "m1", "m2", "m3", "m4" };
+	struct clif_message messages[5];
+	for (size_t i = 0; i < 5; i++)
+		messages[i] = (struct clif_message){ names[i], names[i] };
+	const struct clif_mailbox boxes[] = {
+		{ ".", "INBOX", messages, 5 },
+		{ ".Lists", "Lists", NULL, 0 },
+		{ ".Trash", "Trash", NULL, 0 },
+	};
+	const struct clif_account accounts[] = {{ "a", "A", boxes, 3, NULL }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_state state = {0};
+
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	CHECK(state.folder_id && strcmp(state.folder_id, ".") == 0);
+	CHECK(state.mailbox_id && strcmp(state.mailbox_id, ".") == 0);
+	CHECK(state.viewport_top == 0);
+
+	CHECK(clif_state_move_folder(&state, &snapshot, 1) == 1);
+	CHECK(strcmp(state.folder_id, ".Lists") == 0);
+	CHECK(strcmp(state.mailbox_id, ".") == 0);
+	CHECK(clif_state_folder_index(&state, &accounts[0]) == 1);
+	CHECK(clif_state_move_folder(&state, &snapshot, LONG_MAX) == 1);
+	CHECK(strcmp(state.folder_id, ".Trash") == 0);
+	CHECK(clif_state_move_folder(&state, &snapshot, LONG_MIN) == 1);
+	CHECK(strcmp(state.folder_id, ".") == 0);
+
+	CHECK(clif_state_set_folder(&state, &snapshot, ".Lists") == 0);
+	CHECK(clif_state_open_folder(&state, &snapshot) == 1);
+	CHECK(strcmp(state.mailbox_id, ".Lists") == 0);
+	CHECK(state.cursor_key == NULL && state.viewport_top == 0);
+	CHECK(clif_state_open_folder(&state, &snapshot) == 0);
+
+	CHECK(clif_state_set_folder(&state, &snapshot, ".") == 0);
+	CHECK(clif_state_open_folder(&state, &snapshot) == 1);
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	CHECK(clif_state_set_cursor(&state, &snapshot, "m4") == 0);
+	clif_state_ensure_viewport(&state, &boxes[0], 3);
+	CHECK(state.viewport_top == 2);
+	clif_state_ensure_viewport(&state, &boxes[0], 10);
+	CHECK(state.viewport_top == 0);
+	clif_state_free(&state);
+}
+
 int main(void)
 {
 	test_focus();
 	test_rescan();
 	test_move();
+	test_folder_and_viewport();
 	if (failures)
 		return 1;
-	puts("test_state: focus, cursor moves and stable selections across rescans passed");
+	puts("test_state: focus, cursor/folder moves, viewport and stable "
+	     "selections across rescans passed");
 	return 0;
 }

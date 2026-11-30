@@ -248,6 +248,12 @@ static void test_describe(int rootfd)
 	CHECK(clif_maildir_scan(fd, 0, &list) == 0);
 	CHECK(list.count == 5 &&
 	      strcmp(list.messages[0].label, "N    91B  1764400000.M1.host") == 0);
+
+	/* Describe only a window: other rows keep size/key labels. */
+	CHECK(clif_maildir_describe(fd, list.messages, list.count, 0, 1) == 0);
+	CHECK(strcmp(list.messages[0].label,
+	             "N  2026-01-02  Ana Lima              Hello") == 0);
+	CHECK(strstr(list.messages[1].label, "1764403600.M2.host") != NULL);
 	clif_maildir_list_free(&list);
 	CHECK(chmod(path, 0600) == 0);
 	close(fd);
@@ -402,6 +408,7 @@ int main(void)
 		fprintf(stderr, "test_maildir: %d failure(s)\n", failures);
 		return 1;
 	}
-	printf("test_maildir: open, scan, flags, raw lookup and rescan identity passed\n");
+	printf("test_maildir: open, scan, describe window, flags, raw lookup "
+	       "and rescan identity passed\n");
 	return 0;
 }

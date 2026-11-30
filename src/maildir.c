@@ -387,6 +387,85 @@ void clif_maildir_list_free(struct clif_maildir_list *list)
 	*list = (struct clif_maildir_list){ 0 };
 }
 
+/* 1 when filename is only under new/, 0 when under cur/, -1 on error. */
+static int message_is_new(int newfd, int curfd, const char *filename)
+{
+	struct stat st;
+
+	if (fstatat(curfd, filename, &st, AT_SYMLINK_NOFOLLOW) == 0)
+		return 0;
+	if (errno != ENOENT)
+		return -1;
+	if (fstatat(newfd, filename, &st, AT_SYMLINK_NOFOLLOW) == 0)
+		return 1;
+	return -1;
+}
+
+int clif_maildir_describe(int mailboxfd, struct clif_message *messages,
+                          size_t count, size_t start, size_t n)
+{
+	struct clif_header *header;
+	int newfd = -1, curfd = -1;
+	int rc = 0;
+
+	if (!messages && count != 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (start >= count || n == 0)
+		return 0;
+	if (n > count - start)
+		n = count - start;
+
+	header = malloc(sizeof *header);
+	newfd = openat(mailboxfd, "new", CLIF_DIR_FLAGS);
+	curfd = openat(mailboxfd, "cur", CLIF_DIR_FLAGS);
+	if (!header || newfd < 0 || curfd < 0) {
+		rc = -1;
+		goto done;
+	}
+	for (size_t i = start; i < start + n; i++) {
+		struct clif_message *msg = &messages[i];
+		struct entry e = { 0 };
+		struct clif_raw raw;
+		char *label;
+		int is_new;
+
+		if (!msg->filename || !safe_name(msg->filename))
+			continue;
+		is_new = message_is_new(newfd, curfd, msg->filename);
+		if (is_new < 0)
+			continue;
+		e.name = (char *)msg->filename;
+		e.key = key_length(msg->filename);
+		e.is_new = is_new != 0;
+		if (clif_raw_load(is_new ? newfd : curfd, msg->filename, 0,
+		                  &raw) < 0)
+			continue;
+		clif_header_parse(&raw, header);
+		clif_raw_free(&raw);
+		label = described_label(&e, header);
+		if (!label) {
+			rc = -1;
+			break;
+		}
+		free((char *)msg->label);
+		msg->label = label;
+	}
+
+done:
+	{
+		int saved = errno;
+		free(header);
+		if (newfd >= 0)
+			close(newfd);
+		if (curfd >= 0)
+			close(curfd);
+		errno = saved;
+	}
+	return rc;
+}
+
 int clif_maildir_scan(int mailboxfd, unsigned opts,
                       struct clif_maildir_list *out)
 {

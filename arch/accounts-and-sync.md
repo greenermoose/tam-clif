@@ -84,11 +84,11 @@ to the opened root.
 
 The terminal shows the account names in file order and the first
 account's folders with INBOX first. From 0.2.1 the message pane lists
-the first account's INBOX: `N` for mail in `new/`, the size and the
-Maildir name before `:2,`. Links, non-regular files and names that are
-not printable ASCII are left out. Other folders show their messages
-when folder switching arrives in 0.2.5. A missing or empty account file
-still opens the demo.
+the first account's INBOX as names only; the session describes visible
+rows with date, sender and subject. Links, non-regular files and names
+that are not printable ASCII are left out. Enter in the Folders pane
+opens another folder under the same account. A missing or empty account
+file still opens the demo.
 
 ## Credentials
 

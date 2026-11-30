@@ -46,10 +46,15 @@ struct clif_snapshot {
 struct clif_state {
 	enum clif_pane focus;
 	char *account_id;
+	/* Open mailbox whose messages are shown. */
 	char *mailbox_id;
+	/* Folders-pane highlight; Enter copies it to mailbox_id. */
+	char *folder_id;
 	char *cursor_key;
 	char **marks;
 	size_t mark_count;
+	/* First visible message row in the Messages pane. */
+	size_t viewport_top;
 };
 
 void clif_state_free(struct clif_state *state);
@@ -62,6 +67,8 @@ const struct clif_account *clif_state_account(const struct clif_state *state,
                                              const struct clif_snapshot *snapshot);
 const struct clif_mailbox *clif_state_mailbox(const struct clif_state *state,
                                              const struct clif_account *account);
+const struct clif_mailbox *clif_state_folder(const struct clif_state *state,
+                                            const struct clif_account *account);
 
 /* Set the cursor or a mark for a message in the active mailbox. Return -1
  * if it is missing or allocation fails. */
@@ -75,9 +82,24 @@ int clif_state_set_mark(struct clif_state *state,
  * moved, 0 when it could not, -1 on allocation failure (cursor kept). */
 int clif_state_move_cursor(struct clif_state *state,
                            const struct clif_snapshot *snapshot, long step);
+/* Highlight a folder by id, or move the Folders-pane selection. Same return
+ * convention as the message cursor movers. */
+int clif_state_set_folder(struct clif_state *state,
+                          const struct clif_snapshot *snapshot, const char *folder_id);
+int clif_state_move_folder(struct clif_state *state,
+                           const struct clif_snapshot *snapshot, long step);
+size_t clif_state_folder_index(const struct clif_state *state,
+                               const struct clif_account *account);
+/* Make mailbox_id match folder_id and clear marks/viewport. 1 when the open
+ * mailbox changed, 0 when it was already open, -1 on allocation failure. */
+int clif_state_open_folder(struct clif_state *state,
+                           const struct clif_snapshot *snapshot);
 /* The cursor's row in box, or box->message_count when it has none. */
 size_t clif_state_cursor_index(const struct clif_state *state,
                                const struct clif_mailbox *box);
+/* Keep the cursor inside a window of `shown` rows; no-op when shown is 0. */
+void clif_state_ensure_viewport(struct clif_state *state,
+                                const struct clif_mailbox *box, size_t shown);
 bool clif_state_at_cursor(const struct clif_state *state, const char *filename);
 bool clif_state_is_marked(const struct clif_state *state, const char *filename);
 

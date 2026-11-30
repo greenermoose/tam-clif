@@ -45,9 +45,9 @@ struct clif_maildir_list {
 };
 
 enum clif_scan_opts {
-	/* Read each message's header and label it with date, sender and
-	 * subject. A message whose header cannot be read keeps the size-and-key
-	 * label. 0.2.5 replaces this with labels for the visible rows only. */
+	/* Read each message's header while scanning and label it with date,
+	 * sender and subject. Kept for tests; the UI describes visible rows
+	 * with clif_maildir_describe instead. */
 	CLIF_SCAN_DESCRIBE = 1
 };
 
@@ -56,6 +56,11 @@ enum clif_scan_opts {
  * untouched. */
 int clif_maildir_scan(int mailboxfd, unsigned opts,
                       struct clif_maildir_list *out);
+/* Replace labels for messages[start .. start+n) with date/sender/subject
+ * when the header can be read. Failures keep the existing label. n is
+ * clamped to the end of the array. */
+int clif_maildir_describe(int mailboxfd, struct clif_message *messages,
+                          size_t count, size_t start, size_t n);
 void clif_maildir_free_messages(const struct clif_message *messages,
                                 size_t count);
 void clif_maildir_list_free(struct clif_maildir_list *list);

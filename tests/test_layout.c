@@ -178,15 +178,18 @@ static void test_scroll(void)
 	CHECK(strstr(cap.buf, "Up/Down move") != NULL);
 
 	CHECK(clif_state_set_cursor(&state, &snapshot, "m39") == 0);
+	clif_state_ensure_viewport(&state, &boxes[0],
+	                           (size_t)(l.panes[CLIF_PANE_MESSAGES].rows - 2));
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, ">  Row 39 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 00 label") == NULL);
+	CHECK(state.viewport_top > 0);
 
 	state.focus = CLIF_PANE_FOLDERS;
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, "Up/Down move") == NULL);
+	CHECK(strstr(cap.buf, "Up/Down folder") != NULL);
 	clif_state_free(&state);
 	clif_config_free(&cfg);
 }

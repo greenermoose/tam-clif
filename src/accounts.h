@@ -14,9 +14,8 @@ int clif_accounts_load_default(struct clif_snapshot *out, char *err,
 /* Only for snapshots owned by the account loader. */
 void clif_accounts_free(struct clif_snapshot *snapshot);
 
-/* Rescan mailbox messages under the account's maildir. INBOX uses
- * CLIF_SCAN_DESCRIBE; other folders get names only until 0.2.5. On failure,
- * leave the snapshot untouched. */
+/* Rescan mailbox messages under the account's maildir (names only; the
+ * session describes visible rows). On failure, leave the snapshot untouched. */
 int clif_accounts_refresh_mailbox(struct clif_snapshot *snapshot,
                                   const char *account_id,
                                   const char *mailbox_id);

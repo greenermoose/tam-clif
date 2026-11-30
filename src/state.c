@@ -37,6 +37,16 @@ static const struct clif_message *find_message(const struct clif_mailbox *box,
 	return NULL;
 }
 
+static const struct clif_mailbox *find_mailbox(const struct clif_account *account,
+                                               const char *id)
+{
+	for (size_t i = 0; account && id && i < account->mailbox_count; i++) {
+		if (strcmp(account->mailboxes[i].id, id) == 0)
+			return &account->mailboxes[i];
+	}
+	return NULL;
+}
+
 const struct clif_account *clif_state_account(const struct clif_state *state,
                                              const struct clif_snapshot *snapshot)
 {
@@ -52,13 +62,13 @@ const struct clif_account *clif_state_account(const struct clif_state *state,
 const struct clif_mailbox *clif_state_mailbox(const struct clif_state *state,
                                              const struct clif_account *account)
 {
-	for (size_t i = 0; account && state->mailbox_id && i < account->mailbox_count; i++) {
-		const struct clif_mailbox *box = &account->mailboxes[i];
+	return find_mailbox(account, state->mailbox_id);
+}
 
-		if (strcmp(state->mailbox_id, box->id) == 0)
-			return box;
-	}
-	return NULL;
+const struct clif_mailbox *clif_state_folder(const struct clif_state *state,
+                                            const struct clif_account *account)
+{
+	return find_mailbox(account, state->folder_id);
 }
 
 static void clear_marks(struct clif_state *state)
@@ -75,6 +85,7 @@ void clif_state_free(struct clif_state *state)
 	clear_marks(state);
 	free(state->account_id);
 	free(state->mailbox_id);
+	free(state->folder_id);
 	free(state->cursor_key);
 	*state = (struct clif_state){0};
 }
@@ -92,13 +103,19 @@ int clif_state_reconcile(struct clif_state *state,
 {
 	const struct clif_account *account = clif_state_account(state, snapshot);
 	const struct clif_mailbox *box = clif_state_mailbox(state, account);
+	const struct clif_mailbox *folder = clif_state_folder(state, account);
 	bool keep_account = account != NULL;
 	bool keep_box = box != NULL;
+	bool keep_folder = folder != NULL;
 
 	if (!account && snapshot->account_count)
 		account = &snapshot->accounts[0];
 	if (!box && account && account->mailbox_count)
 		box = &account->mailboxes[0];
+	if (!folder && box)
+		folder = box;
+	else if (!folder && account && account->mailbox_count)
+		folder = &account->mailboxes[0];
 
 	const struct clif_message *cursor =
 		keep_box ? find_message(box, state->cursor_key) : NULL;
@@ -108,14 +125,17 @@ int clif_state_reconcile(struct clif_state *state,
 
 	char *account_id = !keep_account && account ? strdup(account->id) : NULL;
 	char *mailbox_id = !keep_box && box ? strdup(box->id) : NULL;
+	char *folder_id = !keep_folder && folder ? strdup(folder->id) : NULL;
 	char *cursor_key = !keep_cursor && cursor
 		? strndup(cursor->filename, key_length(cursor->filename)) : NULL;
 
 	if ((!keep_account && account && !account_id) ||
 	    (!keep_box && box && !mailbox_id) ||
+	    (!keep_folder && folder && !folder_id) ||
 	    (!keep_cursor && cursor && !cursor_key)) {
 		free(account_id);
 		free(mailbox_id);
+		free(folder_id);
 		free(cursor_key);
 		return -1;
 	}
@@ -128,6 +148,11 @@ int clif_state_reconcile(struct clif_state *state,
 		free(state->mailbox_id);
 		state->mailbox_id = mailbox_id;
 		clear_marks(state);
+		state->viewport_top = 0;
+	}
+	if (!keep_folder) {
+		free(state->folder_id);
+		state->folder_id = folder_id;
 	}
 	if (!keep_cursor) {
 		free(state->cursor_key);
@@ -242,6 +267,99 @@ int clif_state_move_cursor(struct clif_state *state,
 		return 0;
 	return clif_state_set_cursor(state, snapshot,
 	                             box->messages[to].filename) == 0 ? 1 : -1;
+}
+
+size_t clif_state_folder_index(const struct clif_state *state,
+                               const struct clif_account *account)
+{
+	for (size_t i = 0; account && state->folder_id &&
+	     i < account->mailbox_count; i++) {
+		if (strcmp(state->folder_id, account->mailboxes[i].id) == 0)
+			return i;
+	}
+	return account ? account->mailbox_count : 0;
+}
+
+int clif_state_set_folder(struct clif_state *state,
+                          const struct clif_snapshot *snapshot, const char *folder_id)
+{
+	const struct clif_account *account = clif_state_account(state, snapshot);
+
+	if (!find_mailbox(account, folder_id))
+		return -1;
+	char *id = strdup(folder_id);
+	if (!id)
+		return -1;
+	free(state->folder_id);
+	state->folder_id = id;
+	return 0;
+}
+
+int clif_state_move_folder(struct clif_state *state,
+                           const struct clif_snapshot *snapshot, long step)
+{
+	const struct clif_account *account = clif_state_account(state, snapshot);
+
+	if (!account || account->mailbox_count == 0)
+		return 0;
+	size_t last = account->mailbox_count - 1;
+	size_t at = clif_state_folder_index(state, account);
+	size_t to;
+	if (at > last) {
+		to = step == LONG_MAX ? last : 0;
+	} else if (step < 0) {
+		size_t up = step == LONG_MIN ? at : (size_t)-step;
+		to = up >= at ? 0 : at - up;
+	} else {
+		size_t down = (size_t)step;
+		to = down >= last - at ? last : at + down;
+	}
+	if (to == at)
+		return 0;
+	return clif_state_set_folder(state, snapshot,
+	                             account->mailboxes[to].id) == 0 ? 1 : -1;
+}
+
+int clif_state_open_folder(struct clif_state *state,
+                           const struct clif_snapshot *snapshot)
+{
+	const struct clif_account *account = clif_state_account(state, snapshot);
+	const struct clif_mailbox *folder = clif_state_folder(state, account);
+
+	if (!folder)
+		return -1;
+	if (state->mailbox_id && strcmp(state->mailbox_id, folder->id) == 0)
+		return 0;
+	char *id = strdup(folder->id);
+	if (!id)
+		return -1;
+	free(state->mailbox_id);
+	state->mailbox_id = id;
+	clear_marks(state);
+	state->viewport_top = 0;
+	free(state->cursor_key);
+	state->cursor_key = NULL;
+	return 1;
+}
+
+void clif_state_ensure_viewport(struct clif_state *state,
+                                const struct clif_mailbox *box, size_t shown)
+{
+	if (!state || !box || shown == 0)
+		return;
+	size_t at = clif_state_cursor_index(state, box);
+	if (at >= box->message_count) {
+		state->viewport_top = 0;
+		return;
+	}
+	if (state->viewport_top > at)
+		state->viewport_top = at;
+	else if (at >= state->viewport_top + shown)
+		state->viewport_top = at - shown + 1;
+	if (box->message_count <= shown)
+		state->viewport_top = 0;
+	else if (state->viewport_top > box->message_count - shown)
+		state->viewport_top = box->message_count - shown;
 }
 
 bool clif_state_at_cursor(const struct clif_state *state, const char *filename)

@@ -81,26 +81,27 @@ becomes a space and C0, C1, DEL and the bidirectional overrides and
 isolates become U+FFFD, so an escape hidden in an encoded word cannot
 reach the terminal. No iconv: results match on glibc and musl.
 
-`clif_maildir_scan` takes `CLIF_SCAN_DESCRIBE` to read each header
-while listing and label the message `N  2026-11-29  <sender in 20
-cells>  <subject>`, with the date in local time. Without a usable Date
-the delivery time at the start of the Maildir name is shown; a header
-that cannot be read keeps the size-and-key label. Startup describes
-INBOX. In 0.2.5 the virtualized list describes only the visible rows.
+`clif_maildir_scan` lists names only for the UI. Optional
+`CLIF_SCAN_DESCRIBE` still labels every row for tests. The session
+calls `clif_maildir_describe` on the visible window so each shown row
+becomes `N  2026-11-29  <sender in 20 cells>  <subject>`, with the
+date in local time. Without a usable Date the delivery time at the
+start of the Maildir name is shown; a header that cannot be read keeps
+the size-and-key label.
 
 The two status cells before the date are new/unread/seen and flagged:
 `N` for `new/`, `U` for unread mail in `cur/`, a space when Seen is
 set, and `F` in the second cell when Flagged is set. The layout's mark
 column is separate and still shows selection marks.
 
-## Cursor movement (0.2.2)
+## Cursor, folder highlight and viewport (0.2.2 / 0.2.5)
 
 Navigation keys move the cursor by a step through the active mailbox
 (`clif_state_move_cursor`), stopping at either end, and store the new
-message's key, never its row. The renderer finds the cursor's row when
-it draws and scrolls the message pane just far enough to show it. The
-scroll position is not stored; the virtualized viewport in 0.2.5 owns
-it.
+message's key, never its row. `viewport_top` is the first visible
+message row; `clif_state_ensure_viewport` keeps the cursor on screen.
+The Folders pane has its own highlight (`folder_id`); Enter copies it
+to `mailbox_id`, refreshes that folder's names, and focuses Messages.
 
 ## Maildir flags (0.2.4)
 
@@ -113,3 +114,13 @@ order. A colliding target name fails with `EEXIST` and leaves the
 source file. `u` toggles Seen and `*` toggles Flagged on the cursor
 message; the account loader rescans that mailbox and reconciles state
 by key. Bulk actions and undo arrive in P4.
+
+## Virtualized list and folder switching (0.2.5)
+
+Startup and refresh scan without opening message files. Before each
+draw (and after moves, folder switches, flag refreshes and resizes) the
+session describes only the rows from `viewport_top` for the height of
+the Messages pane. Folder `j`/`k`/`Up`/`Down` move `folder_id` without
+loading; Enter opens that folder. Cursor and marks stay on Maildir keys
+across rescans. `[messages]` sort keys and mark-read-on-open are not in
+this milestone.
