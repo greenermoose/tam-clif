@@ -5,8 +5,8 @@
 bare Linux virtual consoles (`TERM=linux`).
 
 - **Current version:** `0.2.2` (branch `dev`)
-- **Progress:** P1 accepted; 0.2.0 discovery accepted. 0.2.1 raw records
-  and 0.2.2 cursor keys await Fred’s trial (`sh playpen/try.sh`)
+- **Progress:** P1 accepted; 0.2.0–0.2.2 accepted. Next: 0.2.3 header
+  parsing
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -93,8 +93,8 @@ bare Linux virtual consoles (`TERM=linux`).
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.2.0** | `accounts.ini` account roots and Maildir++ discovery: strict account keys, path validation and confinement, `cur/`, `new/` and `tmp/` walking for synthetic stores | Done |
-| **0.2.1** | Raw-source message records: bounded reads, raw bytes authoritative, stable Maildir filename and `Message-ID` identity, no derived state treated as canonical | Implemented |
-| **0.2.2** | Message-list cursor keys: `Up`/`Down`, `j`/`k`, `Home`/`End`, `g`/`G`, `PageUp`/`PageDown`, `b`/`Space` move the cursor by stable key, and the pane scrolls to keep it in view | Implemented |
+| **0.2.1** | Raw-source message records: bounded reads, raw bytes authoritative, stable Maildir filename and `Message-ID` identity, no derived state treated as canonical | Done |
+| **0.2.2** | Message-list cursor keys: `Up`/`Down`, `j`/`k`, `Home`/`End`, `g`/`G`, `PageUp`/`PageDown`, `b`/`Space` move the cursor by stable key, and the pane scrolls to keep it in view | Done |
 | **0.2.3** | Bounded RFC 5322 / RFC 2047 header parsing: `From`, `To`, `Cc`, `Date`, `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word decoding and adversarial header fixtures | Planned |
 | **0.2.4** | Maildir flags and atomic updates: `S`/`R`/`F`/`T`/`D` parsing, Seen and Flagged toggles, collision-safe atomic rename inside the account tree | Planned |
 | **0.2.5** | Virtualized message list and folder switching: `[messages]` sort keys, folder-list navigation, large-store viewport, mark-read-on-open path, cursor and marks stable across background rescan | Planned |

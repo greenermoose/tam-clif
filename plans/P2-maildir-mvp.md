@@ -1,7 +1,6 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0 done; 0.2.1 and 0.2.2 implemented,
-  awaiting Fred’s trial with `sh playpen/try.sh`
+- **Status:** In progress. 0.2.0–0.2.2 done; 0.2.3 is next
 - **Versions:** 0.2.0–0.2.5
 
 ## Goal

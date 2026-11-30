@@ -13,6 +13,8 @@ GUIDANCE
   Fred: "I have tam-clif 0.2.1 running, but my up and down arrow keys
   aren't working. Should they be working?"
   Fred: "both" (a playpen trial script, and cursor keys now)
+  Fred, after running sh playpen/try.sh on 0.2.2 (09d5879): "Works."
+  This accepts 0.2.1 and 0.2.2.
 
 DONE
 
@@ -50,5 +52,5 @@ FAILED
 
 HANDOFF
 
-  - 0.2.1 and 0.2.2 await Fred's trial with sh playpen/try.sh. Next
-    is the 0.2.3 header parser, built on clif_raw_field in src/raw.c.
+  - 0.2.1 and 0.2.2 are accepted. Next is the 0.2.3 header parser,
+    built on clif_raw_field in src/raw.c.
