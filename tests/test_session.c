@@ -1,0 +1,266 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * Unit and PTY tests for the 0.1.2 terminal session.
+ */
+#define _GNU_SOURCE
+#include "session.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+
+static int failures;
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "%s:%d: CHECK failed: %s\n", \
+		        __FILE__, __LINE__, #cond); \
+		failures++; \
+	} \
+} while (0)
+
+static void test_display(void)
+{
+	struct clif_config cfg;
+	struct clif_display d;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	d = clif_display_detect(&cfg, "linux", NULL, 16, false);
+	CHECK(d.ascii == true && d.color == true && d.sync_output == false);
+	d = clif_display_detect(&cfg, "dumb", NULL, 16, false);
+	CHECK(d.ascii == true && d.color == true);
+	d = clif_display_detect(&cfg, "xterm-256color", "1", 256, true);
+	CHECK(d.ascii == true && d.color == false && d.sync_output == true);
+	d = clif_display_detect(&cfg, "xterm", NULL, 0, false);
+	CHECK(d.ascii == false && d.color == false);
+
+	cfg.ui.ascii = CLIF_ASCII_YES;
+	d = clif_display_detect(&cfg, "xterm", NULL, 256, true);
+	CHECK(d.ascii == true && d.color == true);
+	cfg.ui.ascii = CLIF_ASCII_NO;
+	d = clif_display_detect(&cfg, "linux", NULL, 16, false);
+	CHECK(d.ascii == false && d.color == true);
+	clif_config_free(&cfg);
+}
+
+static void test_keys(void)
+{
+	struct clif_config cfg;
+	struct clif_session s;
+	tam_key_parser_t p;
+	tam_key_event_t ev;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\x0c\x10\x11l", 4) == 4);
+
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_REDRAW);
+	CHECK(s.need_draw == true && s.clear_screen == true && s.running);
+	s.need_draw = false;
+	s.clear_screen = false;
+
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_PAUSE);
+	CHECK(s.need_draw == false && s.clear_screen == false && s.running);
+
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_QUIT);
+	CHECK(s.running == false);
+
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	bool was_drawing = s.need_draw;
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "l", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
+	CHECK(s.need_draw == was_drawing && s.running == true);
+	clif_config_free(&cfg);
+}
+
+static void nap(int ms)
+{
+	struct timespec pause = { ms / 1000, (ms % 1000) * 1000000L };
+	nanosleep(&pause, NULL);
+}
+
+static int open_pty(int *slave)
+{
+	int master = posix_openpt(O_RDWR | O_NOCTTY);
+	if (master < 0 || grantpt(master) < 0 || unlockpt(master) < 0)
+		return -1;
+	*slave = open(ptsname(master), O_RDWR | O_NOCTTY);
+	return *slave < 0 ? -1 : master;
+}
+
+static size_t drain_append(int master, char *out, size_t *len, size_t cap)
+{
+	int flags = fcntl(master, F_GETFL);
+	if (*len + 1 >= cap)
+		return *len;
+	if (flags >= 0)
+		(void)fcntl(master, F_SETFL, flags | O_NONBLOCK);
+	for (;;) {
+		ssize_t n = read(master, out + *len, cap - 1 - *len);
+		if (n <= 0)
+			break;
+		*len += (size_t)n;
+		out[*len] = '\0';
+		if (*len + 1 >= cap)
+			break;
+	}
+	if (flags >= 0)
+		(void)fcntl(master, F_SETFL, flags);
+	return *len;
+}
+
+static bool wait_output(int master, const char *needle, char *out, size_t *len,
+                        size_t cap)
+{
+	for (int i = 0; i < 100; i++) {
+		drain_append(master, out, len, cap);
+		if (strstr(out, needle) != NULL)
+			return true;
+		nap(20);
+	}
+	return false;
+}
+
+static bool wait_stopped(pid_t pid, int *status)
+{
+	for (int i = 0; i < 100; i++) {
+		pid_t r = waitpid(pid, status, WUNTRACED | WNOHANG);
+		if (r == pid)
+			return WIFSTOPPED(*status) != 0;
+		if (r < 0 && errno != EINTR)
+			return false;
+		nap(20);
+	}
+	return false;
+}
+
+static bool wait_exited(pid_t pid, int *status)
+{
+	for (int i = 0; i < 100; i++) {
+		pid_t r = waitpid(pid, status, WNOHANG);
+		if (r == pid)
+			return WIFEXITED(*status) != 0;
+		if (r < 0 && errno != EINTR)
+			return false;
+		nap(20);
+	}
+	return false;
+}
+
+/* Drive a real session under a PTY: raw mode, pause, resize and quit. */
+static bool run_pty_session(void)
+{
+	int slave = -1;
+	int master = open_pty(&slave);
+	pid_t pid = -1;
+	int status = 0;
+	struct termios before, now;
+	struct winsize ws = { .ws_row = 24, .ws_col = 80 };
+	char out[8192];
+	size_t len = 0;
+	bool ok = false;
+
+	if (master < 0 || tcgetattr(slave, &before) < 0 ||
+	    ioctl(master, TIOCSWINSZ, &ws) < 0)
+		goto cleanup;
+
+	pid = fork();
+	if (pid < 0)
+		goto cleanup;
+	if (pid == 0) {
+		(void)setpgid(0, 0);
+		if (dup2(slave, STDIN_FILENO) < 0 || dup2(slave, STDOUT_FILENO) < 0)
+			_exit(2);
+		(void)close(master);
+		(void)close(slave);
+		(void)setenv("TERM", "xterm-256color", 1);
+		(void)unsetenv("NO_COLOR");
+		struct clif_config cfg;
+		if (clif_config_init(&cfg) < 0)
+			_exit(2);
+		char err[300] = "";
+		int rc = clif_session_run(&cfg, err, sizeof err);
+		clif_config_free(&cfg);
+		_exit(rc == 0 ? 0 : 3);
+	}
+
+	if (!wait_output(master, "tam-clif", out, &len, sizeof out))
+		goto cleanup;
+	if (tcgetattr(slave, &now) < 0 ||
+	    (now.c_lflag & (ICANON | ECHO)) != 0)
+		goto cleanup;
+
+	if (write(master, "\x10", 1) != 1 || !wait_stopped(pid, &status))
+		goto cleanup;
+	if (tcgetattr(slave, &now) < 0 || now.c_lflag != before.c_lflag)
+		goto cleanup;
+	drain_append(master, out, &len, sizeof out);
+	if (strstr(out, "\033[?1049l") == NULL)
+		goto cleanup;
+
+	/* Ignore the alt-screen-on bytes from startup and wait for the resume. */
+	len = 0;
+	out[0] = '\0';
+	if (kill(pid, SIGCONT) < 0 ||
+	    !wait_output(master, "\033[?1049h", out, &len, sizeof out))
+		goto cleanup;
+
+	ws.ws_row = 33;
+	ws.ws_col = 101;
+	len = 0;
+	out[0] = '\0';
+	if (ioctl(master, TIOCSWINSZ, &ws) < 0 || kill(pid, SIGWINCH) < 0 ||
+	    !wait_output(master, "33x101", out, &len, sizeof out))
+		goto cleanup;
+
+	if (write(master, "\x11", 1) != 1 || !wait_exited(pid, &status) ||
+	    !WIFEXITED(status) || WEXITSTATUS(status) != 0)
+		goto cleanup;
+	if (tcgetattr(slave, &now) < 0 || now.c_lflag != before.c_lflag)
+		goto cleanup;
+	len = 0;
+	out[0] = '\0';
+	drain_append(master, out, &len, sizeof out);
+	if (strstr(out, "\033[?1049l") == NULL)
+		goto cleanup;
+	ok = true;
+
+cleanup:
+	if (!ok && pid > 0) {
+		(void)kill(pid, SIGKILL);
+		(void)waitpid(pid, &status, 0);
+	}
+	if (slave >= 0)
+		(void)close(slave);
+	if (master >= 0)
+		(void)close(master);
+	return ok;
+}
+
+int main(void)
+{
+	test_display();
+	test_keys();
+	CHECK(run_pty_session() == true);
+	if (failures != 0) {
+		fprintf(stderr, "test_session: %d failure(s)\n", failures);
+		return 1;
+	}
+	printf("test_session: display, keys, raw/pause/resize/quit passed\n");
+	return 0;
+}

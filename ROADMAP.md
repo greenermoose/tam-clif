@@ -4,8 +4,8 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.1.1` (branch `dev`)
-- **Progress:** P1 in progress; 0.1.1 done, 0.1.2 next
+- **Current version:** `0.1.2` (branch `dev`)
+- **Progress:** P1 in progress; 0.1.2 done, 0.1.3 next
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -20,7 +20,7 @@ bare Linux virtual consoles (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **P1** | 0.1.0–0.1.4 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | In progress (0.1.1 done) |
+| **P1** | 0.1.0–0.1.4 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | In progress (0.1.2 done) |
 | **P2** | 0.2.0–0.2.4 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Planned |
 | **P3** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Planned |
 | **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Planned |
@@ -82,7 +82,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | --- | --- | --- |
 | **0.1.0** | Strict C17 build skeleton: `Makefile`, `src/`, `tests/`, `VERSION`, `--version`, `make test` under ASan/UBSan, static `libtam` link and `readelf` dependency check | Done |
 | **0.1.1** | Strict config loader: XDG paths, `tam_ini` schema, built-in defaults, `[ui]` only, unknown/repeated/bad values named with file and line, no secrets in config or logs | Done |
-| **0.1.2** | Terminal session and input: `tam_tty` raw-mode init/restore, resize, `Ctrl+L` redraw, `Ctrl+P` suspend/resume, `tam_key`/`tam_uni` decoding, `NO_COLOR` and `TERM=linux` detection | Planned |
+| **0.1.2** | Terminal session and input: `tam_tty` raw-mode init/restore, resize, `Ctrl+L` redraw, `Ctrl+P` suspend/resume, `tam_key`/`tam_uni` decoding, `NO_COLOR` and `TERM=linux` detection | Done |
 | **0.1.3** | Four-pane compositor with placeholder data: account tab bar, folder list, message list/view pane, status and `:` prompt line, focus cycling, ASCII/box-drawing and color/synchronized-output rendering | Planned |
 | **0.1.4** | State ownership and stable identity skeleton: one owner per mutable value, account/mailbox/message keys, cursor/marks/focus state, fake-data rescan test proving no row-index state | Planned |
 

@@ -1,0 +1,41 @@
+W9 TERMINAL SESSION AND VERSION 0.1.2
+
+Date: 2026-11-29
+AI harness: OpenCode 2.2.5
+AI model: big-pickle
+Continues: W8
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-clif"
+  Fred: "Make it so"
+
+DONE
+
+  - Claimed this slice's paths in tam-clif and the private ledger.
+  - Added src/session.h and src/session.c: tam_tty raw and alt-screen
+    setup, install-restore, resize watch, read loop, tam_key feed
+    and timeout, and a one-line placeholder draw via tam_uni_fit.
+  - Ctrl+L clears and redraws, Ctrl+P stops with terminal modes
+    restored and resumes on continue, Ctrl+Q quits. Other keys
+    are ignored until intent dispatch lands.
+  - Display mode comes from cfg.ui.ascii, TERM, NO_COLOR and
+    tam_tty's color and sync-output capabilities.
+  - main.c starts the session only on a TTY. Without a TTY it
+    loads config and exits 0, keeping scripted config checks.
+  - tests/test_session.c covers the display matrix and key actions,
+    plus a PTY run that checks raw mode, pause and restore, resize
+    redraw and clean exit. make test passes plain and sanitized.
+  - VERSION 0.1.2; ROADMAP.md and plans/P1-foundation.md mark
+    0.1.2 done and 0.1.3 next.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - 0.1.3 is the four-pane compositor with placeholder data from
+    plans/P1-foundation.md: tab bar, folder list, message list/view
+    and status/prompt line, focus cycling and terminal parity.
+  - accounts.ini and binds.ini stay unprobed until P2 and P6.

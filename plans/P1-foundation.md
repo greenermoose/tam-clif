@@ -1,6 +1,6 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** in progress (0.1.1 done; 0.1.2 next)
+- **Status:** in progress (0.1.2 done; 0.1.3 next)
 - **Versions:** 0.1.0–0.1.4
 
 ## Goal
@@ -32,6 +32,10 @@ foundations borrowed from the mail-client survey.
     clear-screen redraw and `Ctrl+P` suspend/resume.
   - `tam_key` and `tam_uni` input decoding, with `NO_COLOR` and
     `TERM=linux` detection.
+  - 0.1.2 draws one placeholder status line, not the four panes. Keys
+    are limited to `Ctrl+L`, `Ctrl+P` and `Ctrl+Q` until intent dispatch
+    lands. Without a TTY, tam-clif loads config and exits so scripted
+    config checks keep working.
 - **0.1.3:**
   - Multi-pane screen compositor built on `tam_tty`, `tam_key`, and
     `tam_uni`: top account tab bar, left folder list, main message

@@ -7,6 +7,7 @@
 #include <tam.h>
 
 #include "config.h"
+#include "session.h"
 
 #ifndef TAM_CLIF_VERSION
 #define TAM_CLIF_VERSION "unknown"
@@ -55,6 +56,14 @@ int main(int argc, char **argv)
 		return 1;
 	}
 	(void)found;
+	rc = clif_session_run(&cfg, err, sizeof err);
+	if (rc < 0) {
+		fprintf(stderr, "tam-clif: %s\n", err[0] ? err :
+		        "cannot run the terminal session");
+		free(path);
+		clif_config_free(&cfg);
+		return 1;
+	}
 	free(path);
 	clif_config_free(&cfg);
 	return 0;
