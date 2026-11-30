@@ -1,6 +1,6 @@
 # P3: MIME viewer and filter pipeline
 
-- **Status:** in progress (0.3.0–0.3.1 done; 0.3.2 next)
+- **Status:** in progress (0.3.0–0.3.2 done; 0.3.3 next)
 - **Versions:** 0.3.0–0.3.3
 
 ## Goal
@@ -74,7 +74,10 @@ Read complex multipart emails cleanly and safely.
 - Minimal built-in HTML-to-text fallback for `TERM=linux` when no filter
   is installed. (alpine #3, nmail #4)
 - Markdown compose and HTML-to-Markdown rendering. (nmail #4)
-- Exact `%1` quoting and escaping semantics. (nmail #2)
+- Exact `%1` quoting and escaping semantics. (nmail #2) —
+  **Decided 2026-11-30:** `tam_exec` has no shell, so `%1` is one argv
+  element (temp file path); without `%1` the part is stdin. Shell
+  metacharacters in filter commands are refused at config time.
 
 ## Ideas applied
 

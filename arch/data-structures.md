@@ -151,7 +151,11 @@ Enter or `Ctrl+O` loads the cursor message with
 with a scrollable pager in the same pane. Leaf parts are collected
 depth-first; opening prefers the first `text/plain` under a
 `multipart/alternative` ancestor. `text/plain` bodies render with soft
-wrap from `[view] wrap`; other types show a one-line stub until
-filters (0.3.2). Configured `[view] headers` (or raw headers via `H`)
-sit above the body. `J`/`K` move to the next or previous message;
-`q` / `Ctrl+D` closes back to the list.
+wrap from `[view] wrap`. Other types look up `[filters]` by exact
+`type/subtype` and run the command through `tam_exec` (argv, no shell;
+`%1` is a temp-file argv element, else stdin) with the configured
+deadline and output cap; missing filters keep a one-line stub. The
+status bar shows filtering / filtered / timed out / truncated /
+failed. Configured `[view] headers` (or raw headers via `H`) sit above
+the body. `J`/`K` move to the next or previous message; `q` / `Ctrl+D`
+closes back to the list.

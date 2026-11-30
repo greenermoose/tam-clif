@@ -34,9 +34,23 @@ struct clif_view_cfg {
 	int wrap;
 };
 
+/* MIME type → external command (0.3.2). mime is "type/subtype". */
+struct clif_filter_entry {
+	char *mime;
+	char *command;
+};
+
+struct clif_filters_cfg {
+	struct clif_filter_entry *entries;
+	size_t count;
+	int timeout_ms;	  /* wall-clock deadline for each filter */
+	size_t max_output; /* stdout/stderr cap passed to tam_exec */
+};
+
 struct clif_config {
 	struct clif_ui ui;
 	struct clif_view_cfg view;
+	struct clif_filters_cfg filters;
 };
 
 /* Fill cfg with built-in defaults. 0 on success, -1 on out of memory. */

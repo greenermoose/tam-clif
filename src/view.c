@@ -4,11 +4,12 @@
  *
  * Collects leaf MIME parts, prefers text/plain under multipart/alternative
  * on open, and builds wrapped display lines from configured headers (or raw
- * headers when toggled) plus the current part body. Non-plain parts get a
- * one-line stub until the filter pipeline lands.
+ * headers when toggled) plus the current part body. Non-plain parts run
+ * through [filters] when configured, else a one-line stub.
  */
 #include "view.h"
 
+#include "filter.h"
 #include "header.h"
 #include "maildir.h"
 
@@ -291,13 +292,27 @@ static int append_raw_headers(struct clif_view *v, int width)
 	return push_line(v, "");
 }
 
+static void set_filter_status(struct clif_view *v, const char *msg)
+{
+	if (!v)
+		return;
+	if (!msg)
+		msg = "";
+	snprintf(v->filter_status, sizeof v->filter_status, "%s", msg);
+}
+
 static int append_part_body(struct clif_view *v, const struct clif_mime_part *part,
-                            int width)
+                            const struct clif_config *cfg, int width)
 {
 	char stub[192];
+	char note[96];
 	const char *data;
 	size_t len;
+	const struct clif_filter_entry *entry;
+	struct clif_filter_result fres;
+	int rc;
 
+	set_filter_status(v, NULL);
 	if (!part)
 		return push_line(v, "(no part)");
 	if (strcmp(part->type, "text") == 0 &&
@@ -311,11 +326,61 @@ static int append_part_body(struct clif_view *v, const struct clif_mime_part *pa
 		}
 		return append_wrapped(v, data, len, width);
 	}
-	len = part->decoded ? part->decoded_len : part->raw_len;
-	snprintf(stub, sizeof stub, "[%s/%s  %zu bytes]",
+
+	if (part->decoded) {
+		data = (const char *)part->decoded;
+		len = part->decoded_len;
+	} else {
+		data = part->raw ? part->raw : "";
+		len = part->raw_len;
+	}
+
+	entry = clif_filter_lookup(cfg, part->type, part->subtype);
+	if (!entry) {
+		snprintf(stub, sizeof stub, "[%s/%s  %zu bytes]",
+		         part->type[0] ? part->type : "?",
+		         part->subtype[0] ? part->subtype : "?", len);
+		return push_line(v, stub);
+	}
+
+	snprintf(note, sizeof note, "filtering %.40s/%.40s",
 	         part->type[0] ? part->type : "?",
-	         part->subtype[0] ? part->subtype : "?", len);
-	return push_line(v, stub);
+	         part->subtype[0] ? part->subtype : "?");
+	set_filter_status(v, note);
+
+	rc = clif_filter_run(cfg, entry, data, len, &fres);
+	{
+		enum clif_filter_outcome outcome = fres.outcome;
+		char *out = fres.stdout_buf;
+		size_t out_len = fres.stdout_len;
+
+		fres.stdout_buf = NULL;
+		clif_filter_result_free(&fres);
+
+		if (outcome == CLIF_FILTER_TIMEOUT)
+			set_filter_status(v, "filter timed out");
+		else if (outcome == CLIF_FILTER_TRUNCATED)
+			set_filter_status(v, "filter truncated");
+		else if (outcome == CLIF_FILTER_OK)
+			snprintf(v->filter_status, sizeof v->filter_status,
+			         "filtered %.40s/%.40s",
+			         part->type[0] ? part->type : "?",
+			         part->subtype[0] ? part->subtype : "?");
+		else
+			set_filter_status(v, "filter failed");
+
+		if (out && out_len > 0) {
+			rc = append_wrapped(v, out, out_len, width);
+			free(out);
+			return rc;
+		}
+		free(out);
+		if (outcome == CLIF_FILTER_TIMEOUT)
+			return push_line(v, "[filter timed out]");
+		if (rc < 0 || outcome != CLIF_FILTER_OK)
+			return push_line(v, "[filter failed]");
+		return push_line(v, "");
+	}
 }
 
 int clif_view_rebuild(struct clif_view *v, const struct clif_config *cfg,
@@ -328,6 +393,7 @@ int clif_view_rebuild(struct clif_view *v, const struct clif_config *cfg,
 	if (!v || !v->open)
 		return -1;
 	free_lines(v);
+	v->filter_status[0] = '\0';
 	width = wrap_width(cfg, cols);
 	part = clif_view_current_part(v);
 
@@ -347,7 +413,7 @@ int clif_view_rebuild(struct clif_view *v, const struct clif_config *cfg,
 		}
 		free(hdr);
 	}
-	if (append_part_body(v, part, width) < 0)
+	if (append_part_body(v, part, cfg, width) < 0)
 		return -1;
 	if (v->offset > v->line_count)
 		v->offset = v->line_count;

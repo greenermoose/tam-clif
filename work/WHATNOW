@@ -3,31 +3,30 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W18
+Updated: 2026-11-30, with W19
 
 
 STATE
 
-  0.3.1 on dev. P1 and P2 done; P3 through the embedded pager. Enter
-  or Ctrl+O opens a scrollable MIME view in the Messages pane with
-  part cycling, raw-header toggle, next/previous message, and [view]
-  headers/wrap. Non-plain parts are stubs until filters. libtam
-  0.20.7 is the minimum.
+  0.3.2 on dev. P1 and P2 done; P3 through safe [filters]. Non-plain
+  MIME parts run configured commands through tam_exec (argv, no shell;
+  %1 temp file or stdin) with deadline, output cap, and status-bar
+  notes. Missing filters stay stubs. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.3.2 in plans/P3-mime-and-filters.md: safe [filters] pipeline
-     (MIME type to command, %1 escaped file, no shell, deadline,
-     output cap, visible status, fake-filter tests).
-  2. Before using an aerc idea in code, run tools/pull-references and
-     check the idea against aerc's source.
+  1. 0.3.3 in plans/P3-mime-and-filters.md: attachments (part listing
+     with type/filename/size, sanitized names, path confinement and
+     atomic extraction; shell-metacharacter and traversal fixtures
+     rejected).
 
 
 WAITING FOR FRED
 
-  Try 0.3.1: sh playpen/try.sh, open a folder, Enter on a message
-  (including the multipart alternative near the end of INBOX).
+  Try 0.3.2: sh playpen/try.sh, open a folder, Enter on the multipart
+  message, ] to the HTML part (cat filter shows the body; status says
+  filtered text/html).
 
 
 WATCH OUT
@@ -50,3 +49,5 @@ WATCH OUT
   - clif_raw.total is bytes held; len stays header-only. MIME needs
     clif_raw_load_full so total covers the body.
   - View state lives on clif_session (ephemeral), not clif_state.
+  - Filter commands refuse shell metacharacters at config time; %1 is
+    one argv element, never interpolated into a shell string.

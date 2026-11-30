@@ -525,11 +525,21 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 	const struct clif_mailbox *box =
 		clif_state_mailbox(&s->state, account);
 	char status[192];
-	int len = snprintf(status, sizeof status,
-	                   "tam-clif %s  %dx%d  %s/%s",
-	                   TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
-	                   s->display.ascii ? "ASCII" : "UTF-8",
-	                   s->display.color ? "color" : "plain");
+	int len;
+
+	if (s->view.open && s->view.filter_status[0])
+		len = snprintf(status, sizeof status,
+		               "tam-clif %s  %dx%d  %s/%s  %s",
+		               TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
+		               s->display.ascii ? "ASCII" : "UTF-8",
+		               s->display.color ? "color" : "plain",
+		               s->view.filter_status);
+	else
+		len = snprintf(status, sizeof status,
+		               "tam-clif %s  %dx%d  %s/%s",
+		               TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
+		               s->display.ascii ? "ASCII" : "UTF-8",
+		               s->display.color ? "color" : "plain");
 
 	if (len < 0 || (size_t)len >= sizeof status)
 		return -1;

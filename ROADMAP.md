@@ -4,9 +4,10 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.3.1` (branch `dev`)
+- **Current version:** `0.3.2` (branch `dev`)
 - **Progress:** P1 and P2 accepted through 0.2.5. P3 in progress: 0.3.0
-  MIME parser and 0.3.1 embedded pager done. Next: 0.3.2 `[filters]`
+  MIME parser, 0.3.1 pager, and 0.3.2 `[filters]` done. Next: 0.3.3
+  attachments
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -105,7 +106,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | --- | --- | --- |
 | **0.3.0** | Recursive bounded MIME parser: `multipart/mixed`, `multipart/alternative`, `text/plain`, `text/html`, quoted-printable and base64, depth/size caps, raw source retained | Done |
 | **0.3.1** | Embedded pager: `[view]` headers/wrap keys, scrolling, MIME-part cycling, raw-header toggle, next/previous message, plain-text rendering on both VT and modern terminals | Done |
-| **0.3.2** | Safe `[filters]` pipeline: MIME type to command, `%1` escaped file placeholder, no shell interpolation, deadline, output cap, visible filtering status and fake-filter tests | Planned |
+| **0.3.2** | Safe `[filters]` pipeline: MIME type to command, `%1` escaped file placeholder, no shell interpolation, deadline, output cap, visible filtering status and fake-filter tests | Done |
 | **0.3.3** | Attachments: part listing with type/filename/size, sanitized names, path confinement and atomic extraction; shell-metacharacter and traversal fixtures rejected | Planned |
 
 ### Phase P4: Threading, search, and mailbox actions (0.4.0–0.4.4) — [P4-threading-and-search.md](plans/P4-threading-and-search.md)

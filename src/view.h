@@ -4,7 +4,7 @@
  *
  * Opens a Maildir message, walks its MIME tree, and renders plain-text
  * lines for the Messages pane. Ephemeral: session-owned, not part of
- * stable-identity state. Filters and attachment extraction arrive later.
+ * stable-identity state. Non-plain parts use [filters] when configured.
  */
 #ifndef TAM_CLIF_VIEW_H
 #define TAM_CLIF_VIEW_H
@@ -31,6 +31,8 @@ struct clif_view {
 	size_t line_count;
 	size_t line_cap;
 	char title[1024];
+	/* Short filter note for the status bar; empty when unused. */
+	char filter_status[96];
 };
 
 void clif_view_init(struct clif_view *v);

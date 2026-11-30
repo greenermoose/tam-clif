@@ -32,6 +32,9 @@ static void test_defaults(void)
 	CHECK(cfg.view.headers != NULL);
 	CHECK(strcmp(cfg.view.headers, "From To Cc Date Subject") == 0);
 	CHECK(cfg.view.wrap == 80);
+	CHECK(cfg.filters.count == 0);
+	CHECK(cfg.filters.timeout_ms == 5000);
+	CHECK(cfg.filters.max_output == 4u * 1024u * 1024u);
 	clif_config_free(&cfg);
 }
 
@@ -63,7 +66,12 @@ static void test_good(void)
 		"ascii = yes\n"
 		"[view]\n"
 		"headers = From Subject\n"
-		"wrap = 72\n";
+		"wrap = 72\n"
+		"[filters]\n"
+		"timeout = 200ms\n"
+		"max_output = 64K\n"
+		"text/html = cat\n"
+		"text/x-diff = colordiff\n";
 	struct clif_config cfg;
 	char err[256] = "";
 	CHECK(clif_config_init(&cfg) == 0);
@@ -75,6 +83,13 @@ static void test_good(void)
 	CHECK(cfg.ui.ascii == CLIF_ASCII_YES);
 	CHECK(strcmp(cfg.view.headers, "From Subject") == 0);
 	CHECK(cfg.view.wrap == 72);
+	CHECK(cfg.filters.timeout_ms == 200);
+	CHECK(cfg.filters.max_output == 64u * 1024u);
+	CHECK(cfg.filters.count == 2);
+	CHECK(strcmp(cfg.filters.entries[0].mime, "text/html") == 0);
+	CHECK(strcmp(cfg.filters.entries[0].command, "cat") == 0);
+	CHECK(strcmp(cfg.filters.entries[1].mime, "text/x-diff") == 0);
+	CHECK(strcmp(cfg.filters.entries[1].command, "colordiff") == 0);
 	clif_config_free(&cfg);
 }
 
@@ -148,7 +163,15 @@ static void test_refusals(void)
 	refused("[view]\nwrap = 513\n", "must be a number");
 	refused("[view]\nheaders =\n", "has no value");
 	refused("[view]\nheaders = LEAKME\x01\n", "control character");
-	refused("[filters]\ntext/html = w3m\n", "unknown section [filters]");
+	refused("[filters]\ntext/html = w3m | less\n", "shell metacharacter");
+	refused("[filters]\ntext/html = w3m $(id)\n", "shell metacharacter");
+	refused("[filters]\ntext/html = cat\ntext/html = w3m\n", "given twice");
+	refused("[filters]\ntimeout = 5s\ntimeout = 1s\n", "given twice");
+	refused("[filters]\nmax_output = 1K\nmax_output = 2K\n", "given twice");
+	refused("[filters]\ntimeout = soon\n", "must be a duration");
+	refused("[filters]\nmax_output = 0\n", "must be a positive size");
+	refused("[filters]\nnot-a-mime = cat\n", "MIME type/subtype");
+	refused("[filters]\ntext/html =\n", "has no value");
 	refused("[messages]\nsort = date\n", "unknown section [messages]");
 }
 

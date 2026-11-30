@@ -14,6 +14,7 @@
 #include <limits.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,13 @@
 #define VIEW_WRAP_MIN 1
 #define VIEW_WRAP_MAX 512
 #define VIEW_HEADERS_DEFAULT "From To Cc Date Subject"
+#define FILTER_TIMEOUT_DEFAULT_MS 5000
+#define FILTER_MAX_OUTPUT_DEFAULT (4u * 1024u * 1024u)
+#define FILTER_TIMEOUT_MS_MIN 1
+#define FILTER_TIMEOUT_MS_MAX (24 * 60 * 60 * 1000)
+#define FILTER_COMMAND_MAX 1024
+#define FILTER_MIME_MAX 128
+#define FILTER_ENTRIES_MAX 128
 
 struct parse_ctx {
 	struct clif_config *cfg;
@@ -40,6 +48,8 @@ struct parse_ctx {
 	bool seen_ascii;
 	bool seen_view_headers;
 	bool seen_view_wrap;
+	bool seen_filter_timeout;
+	bool seen_filter_max_output;
 };
 
 static void set_err(char *err, size_t errlen, const char *fmt, ...)
@@ -64,6 +74,8 @@ int clif_config_init(struct clif_config *cfg)
 	cfg->ui.ascii = CLIF_ASCII_AUTO;
 	cfg->view.headers = strdup(VIEW_HEADERS_DEFAULT);
 	cfg->view.wrap = 80;
+	cfg->filters.timeout_ms = FILTER_TIMEOUT_DEFAULT_MS;
+	cfg->filters.max_output = FILTER_MAX_OUTPUT_DEFAULT;
 	if (!cfg->ui.date_format || !cfg->view.headers) {
 		free(cfg->ui.date_format);
 		free(cfg->view.headers);
@@ -79,6 +91,11 @@ void clif_config_free(struct clif_config *cfg)
 		return;
 	free(cfg->ui.date_format);
 	free(cfg->view.headers);
+	for (size_t i = 0; i < cfg->filters.count; i++) {
+		free(cfg->filters.entries[i].mime);
+		free(cfg->filters.entries[i].command);
+	}
+	free(cfg->filters.entries);
 	memset(cfg, 0, sizeof *cfg);
 }
 
@@ -249,6 +266,184 @@ static int handle_view(struct parse_ctx *ctx, const char *section,
 	FAIL("unknown key '%s' in [%s]", name, section);
 }
 
+static int parse_timeout_ms(const char *v, int *out)
+{
+	size_t len;
+	unsigned long n;
+	char *end = NULL;
+	unsigned long mult = 1000; /* bare number: seconds */
+
+	if (!v || *v == '\0')
+		return -1;
+	len = strlen(v);
+	if (len > 2 && v[len - 2] == 'm' && v[len - 1] == 's') {
+		mult = 1;
+		len -= 2;
+	} else if (len > 1 && v[len - 1] == 's') {
+		mult = 1000;
+		len -= 1;
+	}
+	if (len == 0)
+		return -1;
+	errno = 0;
+	n = strtoul(v, &end, 10);
+	if (errno != 0 || end != v + len || end == v)
+		return -1;
+	if (n > (unsigned long)FILTER_TIMEOUT_MS_MAX / mult)
+		return -1;
+	n *= mult;
+	if (n < (unsigned long)FILTER_TIMEOUT_MS_MIN ||
+	    n > (unsigned long)FILTER_TIMEOUT_MS_MAX)
+		return -1;
+	*out = (int)n;
+	return 0;
+}
+
+static int parse_max_output(const char *v, size_t *out)
+{
+	size_t len;
+	unsigned long long n;
+	char *end = NULL;
+	unsigned long long mult = 1;
+
+	if (!v || *v == '\0')
+		return -1;
+	len = strlen(v);
+	if (len > 1) {
+		char u = (char)tolower((unsigned char)v[len - 1]);
+		if (u == 'k') {
+			mult = 1024ull;
+			len -= 1;
+		} else if (u == 'm') {
+			mult = 1024ull * 1024ull;
+			len -= 1;
+		}
+	}
+	if (len == 0)
+		return -1;
+	errno = 0;
+	n = strtoull(v, &end, 10);
+	if (errno != 0 || end != v + len || end == v)
+		return -1;
+	if (n == 0 || n > (SIZE_MAX / mult))
+		return -1;
+	n *= mult;
+	if (n > SIZE_MAX)
+		return -1;
+	*out = (size_t)n;
+	return 0;
+}
+
+static int mime_key_ok(const char *name)
+{
+	const char *slash;
+	size_t i;
+
+	if (!name || !*name || strlen(name) > FILTER_MIME_MAX)
+		return 0;
+	slash = strchr(name, '/');
+	if (!slash || slash == name || slash[1] == '\0' ||
+	    strchr(slash + 1, '/'))
+		return 0;
+	for (i = 0; name[i]; i++) {
+		unsigned char c = (unsigned char)name[i];
+		if (c == '/')
+			continue;
+		if (!isalnum(c) && c != '-' && c != '+' && c != '.')
+			return 0;
+	}
+	return 1;
+}
+
+/* Refuse shell metacharacters so filter values never need a shell. */
+static const char *command_shell_meta(const char *v)
+{
+	for (const unsigned char *c = (const unsigned char *)v; *c; c++) {
+		switch (*c) {
+		case '|':
+		case '&':
+		case ';':
+		case '<':
+		case '>':
+		case '$':
+		case '`':
+		case '(':
+		case ')':
+		case '\n':
+			return "must not use a shell metacharacter";
+		default:
+			break;
+		}
+	}
+	return NULL;
+}
+
+static int handle_filters(struct parse_ctx *ctx, const char *section,
+                          const char *name, const char *value)
+{
+	const char *why = check_text(value);
+	struct clif_filter_entry *grown;
+	char *mime;
+	char *command;
+
+	if (why)
+		FAIL("'%s' in [%s] %s", name, section, why);
+
+	if (strcmp(name, "timeout") == 0) {
+		if (ctx->seen_filter_timeout)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_filter_timeout = true;
+		if (parse_timeout_ms(value, &ctx->cfg->filters.timeout_ms) < 0)
+			FAIL("'%s' in [%s] must be a duration such as 5s or 200ms",
+			     name, section);
+		return 0;
+	}
+	if (strcmp(name, "max_output") == 0) {
+		if (ctx->seen_filter_max_output)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_filter_max_output = true;
+		if (parse_max_output(value, &ctx->cfg->filters.max_output) < 0)
+			FAIL("'%s' in [%s] must be a positive size",
+			     name, section);
+		return 0;
+	}
+
+	if (!mime_key_ok(name))
+		FAIL("'%s' in [%s] is not a MIME type/subtype key",
+		     name, section);
+	for (size_t i = 0; i < ctx->cfg->filters.count; i++) {
+		if (strcmp(ctx->cfg->filters.entries[i].mime, name) == 0)
+			FAIL("'%s' is given twice in [%s]", name, section);
+	}
+	if (ctx->cfg->filters.count >= FILTER_ENTRIES_MAX)
+		FAIL("[%s] has too many entries", section);
+	if (strlen(value) > FILTER_COMMAND_MAX)
+		FAIL("'%s' in [%s] is too long", name, section);
+	why = command_shell_meta(value);
+	if (why)
+		FAIL("'%s' in [%s] %s", name, section, why);
+
+	mime = strdup(name);
+	command = strdup(value);
+	if (!mime || !command) {
+		free(mime);
+		free(command);
+		FAIL("out of memory");
+	}
+	grown = realloc(ctx->cfg->filters.entries,
+	                (ctx->cfg->filters.count + 1) * sizeof *grown);
+	if (!grown) {
+		free(mime);
+		free(command);
+		FAIL("out of memory");
+	}
+	ctx->cfg->filters.entries = grown;
+	ctx->cfg->filters.entries[ctx->cfg->filters.count].mime = mime;
+	ctx->cfg->filters.entries[ctx->cfg->filters.count].command = command;
+	ctx->cfg->filters.count++;
+	return 0;
+}
+
 static int handler(void *user, const char *section, const char *name,
                    const char *value)
 {
@@ -261,6 +456,8 @@ static int handler(void *user, const char *section, const char *name,
 		return handle_ui(ctx, section, name, value);
 	if (strcmp(section, "view") == 0)
 		return handle_view(ctx, section, name, value);
+	if (strcmp(section, "filters") == 0)
+		return handle_filters(ctx, section, name, value);
 
 	FAIL("unknown section [%s]", section);
 }

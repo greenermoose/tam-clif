@@ -109,7 +109,7 @@ multipart_alt() {
 		printf '--bnd\n'
 		printf 'Content-Type: text/html; charset=utf-8\n'
 		printf '\n'
-		printf '<p>HTML part (stub until filters)</p>\n'
+		printf '<p>HTML part (filtered by cat in playpen)</p>\n'
 		printf '--bnd--\n'
 	} > "$file"
 }
@@ -133,12 +133,19 @@ maildir = $one
 [account.work]
 maildir = $two
 INI
+cat > "$XDG_CONFIG_HOME/tamlinux/tam-clif/tam-clif.ini" <<INI
+[filters]
+timeout = 5s
+max_output = 1M
+text/html = cat
+INI
 
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"
-echo "J/K next/prev message, q closes. Ctrl+Q quits."
+echo "J/K next/prev message, q closes. ] on the multipart message runs"
+echo "the playpen text/html = cat filter. Ctrl+Q quits."
 echo "Press Enter to start."
 read -r _
 "$bin"

@@ -12,8 +12,10 @@ Status: early development (0.3.x). It reads accounts.ini, discovers
 Maildir++ folders, switches folders with Enter, and describes visible
 message rows with date, sender and subject; `u` and `*` toggle Seen
 and Flagged by atomic Maildir rename. Enter opens an embedded MIME
-pager (scroll, part cycle, raw headers, next/prev message). It cannot
-yet filter HTML or send. See ROADMAP.md for the phases and milestones.
+pager (scroll, part cycle, raw headers, next/prev message). `[filters]`
+maps MIME types to deadline-bounded external commands. It cannot yet
+extract attachments or send. See ROADMAP.md for the phases and
+milestones.
 
 Follows the tam-idol 1.3.0 standard
 (https://github.com/greenermoose/tam-idol).
