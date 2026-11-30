@@ -8,27 +8,24 @@ Updated: 2026-11-30, with W16
 
 STATE
 
-  0.2.5 on dev. P1 and P2 (0.2.0–0.2.5) are implemented; waiting on
-  Fred to try 0.2.5. Startup loads accounts.ini, discovers Maildir++
-  folders, lists the first account's INBOX with lazy date/sender/
-  subject labels for the visible viewport, and switches folders with
-  Enter. Cursor keys and u/* still work. libtam 0.20.7 is the minimum.
+  0.2.5 on dev. P1 and P2 (0.2.0–0.2.5) are done (Fred: "Works.").
+  Startup loads accounts.ini, discovers Maildir++ folders, lists the
+  first account's INBOX with lazy date/sender/subject labels for the
+  visible viewport, and switches folders with Enter. Cursor keys and
+  u/* toggle Seen and Flagged. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. Fred tries sh playpen/try.sh: Tab to Folders, j/k, Enter to open
-     Lists/Receipts; scroll the large INBOX; confirm visible labels
-     and u/*. After "Worked.", mark 0.2.5 accepted in WHATNOW.
-  2. 0.3.0 in plans/P3-mime-and-filters.md: recursive bounded MIME
+  1. 0.3.0 in plans/P3-mime-and-filters.md: recursive bounded MIME
      parser (multipart, text/plain and text/html, QP/base64, caps).
-  3. Before using an aerc idea in code, run tools/pull-references and
+  2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  Try 0.2.5: sh playpen/try.sh
+  Nothing. sh playpen/try.sh opens a made-up store for later trials.
 
 
 WATCH OUT
