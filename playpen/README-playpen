@@ -23,5 +23,8 @@ WHAT GOES HERE
 
 IN THIS REPOSITORY
 
-  No demos yet. Add runnable scripts, sample mailboxes, or configs
-  here for trying tam-clif by hand.
+  try.sh    sh playpen/try.sh
+            Builds tam-clif if needed, makes two made-up accounts with
+            40 INBOX messages and Maildir++ folders in a temporary
+            directory, and opens tam-clif on them. Everything is
+            removed when tam-clif quits. No real mail is touched.

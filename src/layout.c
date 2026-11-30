@@ -303,10 +303,19 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 	repeat(p, g.h, inner - head_cells);
 	text(p, g.tr);
 
+	/* Scroll just far enough to keep the message cursor in view. A real
+	 * viewport arrives with the virtualized list. */
+	size_t top = 0;
+	if (pane == CLIF_PANE_MESSAGES && box && r->rows > 2) {
+		size_t shown = (size_t)(r->rows - 2);
+		size_t at = clif_state_cursor_index(state, box);
+		if (at < box->message_count && at >= shown)
+			top = at - shown + 1;
+	}
 	for (int i = 1; i < r->rows - 1; i++) {
 		cursor(p, r->row + i, r->col);
 		text(p, g.v);
-		draw_box_row(p, inner, (size_t)(i - 1), account, box, state, pane);
+		draw_box_row(p, inner, top + (size_t)(i - 1), account, box, state, pane);
 		text(p, g.v);
 	}
 	if (r->rows > 1) {
@@ -335,9 +344,12 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 		sgr(p, "0");
 	if (r->rows >= 2) {
 		cursor(p, r->row + 1, r->col);
-		cell_text(p, focused ? ": " :
-		          "  Tab focus  Ctrl+L redraw  "
-		          "Ctrl+P pause  Ctrl+Q quit", r->cols);
+		const char *help = focused ? ": "
+			: p->focus == CLIF_PANE_MESSAGES
+			? "  Up/Down move  Tab focus  Ctrl+L redraw  "
+			  "Ctrl+P pause  Ctrl+Q quit"
+			: "  Tab focus  Ctrl+L redraw  Ctrl+P pause  Ctrl+Q quit";
+		cell_text(p, help, r->cols);
 	}
 }
 

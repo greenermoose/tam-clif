@@ -3,35 +3,37 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W13
+Updated: 2026-11-30, with W13 (continued)
 
 
 STATE
 
-  0.2.1 on dev. P1 and 0.2.0 are done. Startup loads strict
+  0.2.2 on dev. P1 and 0.2.0 are done. Startup loads strict
   accounts.ini, discovers Maildir++ folders and lists the first
-  account's INBOX (N for new/, size, key). src/raw.c reads bounded raw
+  account's INBOX (N for new/, size, key). Up/Down, j/k, Home/End,
+  g/G, PageUp/PageDown and b/Space move the message cursor by stable
+  key; the pane scrolls to keep it in view. src/raw.c reads bounded raw
   header records on demand; src/maildir.c scans without opening mail.
   Without accounts it shows the demo. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. After the 0.2.1 trial, start 0.2.2 in plans/P2-maildir-mvp.md:
-     RFC 5322 / RFC 2047 parsing of From, To, Cc, Date, Subject,
-     Message-ID, In-Reply-To and References on top of clif_raw_field
-     (src/raw.c), with an adversarial header fixture set. Labels can
-     then show date and subject instead of the key.
+  1. After the trial, start 0.2.3 in plans/P2-maildir-mvp.md: RFC 5322
+     / RFC 2047 parsing of From, To, Cc, Date, Subject, Message-ID,
+     In-Reply-To and References on top of clif_raw_field (src/raw.c),
+     with an adversarial header fixture set. Labels can then show date
+     and subject instead of the key.
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  - Try build/tam-clif with a temporary XDG_CONFIG_HOME and a made-up
-    Maildir store with a few files in new/ and cur/. See
-    arch/accounts-and-sync.md for the file format. INBOX should list
-    them sorted by name, N on new/ mail. Ctrl+Q quits.
+  - Try 0.2.1 and 0.2.2 with: sh playpen/try.sh
+    Tab twice to reach Messages, then move with the arrow keys. INBOX
+    lists 40 made-up messages, N on the six in new/. Ctrl+Q quits.
+    Running build/tam-clif without an accounts.ini shows the demo.
 
 
 WATCH OUT

@@ -68,6 +68,14 @@ int clif_state_set_cursor(struct clif_state *state,
 int clif_state_set_mark(struct clif_state *state,
                         const struct clif_snapshot *snapshot, const char *filename,
                         bool marked);
+/* Move the cursor `step` messages in the active mailbox (negative: up),
+ * stopping at either end; LONG_MIN or LONG_MAX jump to an end. 1 when it
+ * moved, 0 when it could not, -1 on allocation failure (cursor kept). */
+int clif_state_move_cursor(struct clif_state *state,
+                           const struct clif_snapshot *snapshot, long step);
+/* The cursor's row in box, or box->message_count when it has none. */
+size_t clif_state_cursor_index(const struct clif_state *state,
+                               const struct clif_mailbox *box);
 bool clif_state_at_cursor(const struct clif_state *state, const char *filename);
 bool clif_state_is_marked(const struct clif_state *state, const char *filename);
 

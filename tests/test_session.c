@@ -102,6 +102,61 @@ static void test_keys(void)
 	clif_config_free(&cfg);
 }
 
+static void test_navigation(void)
+{
+	static char names[30][16];
+	struct clif_message messages[30];
+	for (int i = 0; i < 30; i++) {
+		snprintf(names[i], sizeof names[i], "m%02d", i);
+		messages[i] = (struct clif_message){ names[i], names[i] };
+	}
+	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 30 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_config cfg;
+	struct clif_session s;
+	tam_key_parser_t p;
+	tam_key_event_t ev;
+	/* Down, j, k, End, Home, G, g, PageDown, PageUp, Space, b, Ctrl+J */
+	static const char keys[] = "\033[Bjk\033[F\033[HGg\033[6~\033[5~ b\x0a";
+	static const long expect[] = { 1, 2, 1, 29, 0, 29, 0, -1, 0, -1, 0, 0 };
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	s.snapshot = &snapshot;
+	CHECK(clif_state_reconcile(&s.state, &snapshot) == 0);
+	long page = s.layout.panes[CLIF_PANE_MESSAGES].rows - 2;
+	CHECK(page > 1 && page < 29);
+
+	/* Outside the message pane the keys do nothing. */
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "j", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
+	CHECK(clif_state_cursor_index(&s.state, &boxes[0]) == 0);
+
+	s.state.focus = CLIF_PANE_MESSAGES;
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, keys, sizeof keys - 1) == (int)(sizeof keys - 1));
+	for (size_t i = 0; i < sizeof expect / sizeof expect[0]; i++) {
+		s.need_draw = false;
+		CHECK(tam_key_next(&p, &ev) == 1);
+		enum clif_key_action action = clif_session_key(&s, &ev);
+		long want = expect[i] < 0 ? page : expect[i];
+		if (i + 1 == sizeof expect / sizeof expect[0]) {
+			CHECK(action == CLIF_KEY_NONE);
+		} else {
+			CHECK(action == CLIF_KEY_MOVE);
+		}
+		if (clif_state_cursor_index(&s.state, &boxes[0]) != (size_t)want)
+			fprintf(stderr, "key %zu: cursor %zu, want %ld\n", i,
+			        clif_state_cursor_index(&s.state, &boxes[0]), want);
+		CHECK(clif_state_cursor_index(&s.state, &boxes[0]) == (size_t)want);
+	}
+	clif_state_free(&s.state);
+	clif_config_free(&cfg);
+}
+
 static void nap(int ms)
 {
 	struct timespec pause = { ms / 1000, (ms % 1000) * 1000000L };
@@ -374,6 +429,7 @@ int main(int argc, char **argv)
 
 	test_display();
 	test_keys();
+	test_navigation();
 	CHECK(run_pty_session() == true);
 	CHECK(run_pty_linux(NULL) == true);
 	if (failures != 0) {

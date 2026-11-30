@@ -52,3 +52,12 @@ after `mbsync` renames a message keeps its cursor and marks. Raw access
 looks in `cur/` and then `new/` by name, so a move between scan and read
 is still found. `Message-ID` is read from the raw record when threading
 needs it (P4); it is not the list key.
+
+## Cursor movement (0.2.2)
+
+Navigation keys move the cursor by a step through the active mailbox
+(`clif_state_move_cursor`), stopping at either end, and store the new
+message's key, never its row. The renderer finds the cursor's row when
+it draws and scrolls the message pane just far enough to show it. The
+scroll position is not stored; the virtualized viewport in 0.2.5 owns
+it.

@@ -23,7 +23,9 @@ enum clif_key_action {
 	CLIF_KEY_PAUSE,		/* Ctrl+P: stop with terminal restored */
 	CLIF_KEY_QUIT,		/* Ctrl+Q: leave the session */
 	CLIF_KEY_FOCUS_NEXT,	/* Tab: next pane */
-	CLIF_KEY_FOCUS_PREV	/* Shift+Tab or Alt+I: previous pane */
+	CLIF_KEY_FOCUS_PREV,	/* Shift+Tab or Alt+I: previous pane */
+	CLIF_KEY_MOVE		/* message list: Up/Down, j/k, Home/End, g/G,
+				 * PageUp/PageDown, b/Space */
 };
 
 struct clif_display {
@@ -39,6 +41,7 @@ struct clif_session {
 	struct clif_display display;
 	struct clif_layout layout;
 	struct clif_state state;
+	const struct clif_snapshot *snapshot;	/* borrowed; NULL in key tests */
 	bool running;
 	bool need_draw;
 	bool clear_screen;

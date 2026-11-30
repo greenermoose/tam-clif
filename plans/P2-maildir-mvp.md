@@ -1,8 +1,8 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0 done; 0.2.1 implemented, awaiting Fred’s
-  synthetic-store trial
-- **Versions:** 0.2.0–0.2.4
+- **Status:** In progress. 0.2.0 done; 0.2.1 and 0.2.2 implemented,
+  awaiting Fred’s trial with `sh playpen/try.sh`
+- **Versions:** 0.2.0–0.2.5
 
 ## Goal
 
@@ -30,19 +30,27 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
   - Stable identity: message and folder keys derive from Maildir filenames
     or `Message-ID` and survive rescans. (omamail #4, notmuch #2)
 - **0.2.2:**
+  - Cursor keys in the message list from the `[messages]` table in
+    `keys/keybindings.md`: `Up`/`Down`, `j`/`k`, `Home`/`End`, `g`/`G`,
+    `PageUp`/`PageDown`, `b`/`Space`. Moves go by stable key
+    (`clif_state_move_cursor`), so a rescan cannot shift them.
+  - The message pane scrolls just far enough to keep the cursor in view.
+    The virtualized viewport replaces this in 0.2.5.
+  - Added after Fred tried 0.2.1 and found the arrow keys did nothing.
+- **0.2.3:**
   - Fast RFC 5322 / RFC 2047 header parser (`From`, `To`, `Cc`, `Date`,
     `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word
     UTF-8 decoding).
   - Adversarial fixtures for malformed headers, non-UTF-8 charsets,
     oversized headers and CR/LF/NUL injection. (omamail #1/#2)
-- **0.2.3:**
+- **0.2.4:**
   - Maildir flag parsing (`S`, `R`, `F`, `T`, `D`) and atomic
     flag-rename updates for Seen and Flagged.
   - Collision-safe renames inside `cur/`; no write escapes the account
     tree. Bulk and undoable mutations arrive in P4.
-- **0.2.4:**
-  - Virtualized message-list viewport with navigation and folder
-    switching, using P1's compositor and state types.
+- **0.2.5:**
+  - Virtualized message-list viewport with folder-list navigation and
+    folder switching, using P1's compositor and state types.
   - Marks and cursor key off stable Maildir filenames or `Message-ID`
     values, so background `mbsync` rescans do not shift selections.
     (omamail #4, notmuch #2)
@@ -55,11 +63,14 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
 - **0.2.1:** raw bytes remain available after parsing; oversized and
   malformed records are bounded without crashing; identity stays the same
   after a rescan.
-- **0.2.2:** unit and fixture tests against synthetic Maildir stores pass
+- **0.2.2:** each key moves the cursor as the table says, stops at
+  the ends, and does nothing outside the message pane; a 40-message
+  list keeps the cursor on screen. Fred tries it in `playpen/try.sh`.
+- **0.2.3:** unit and fixture tests against synthetic Maildir stores pass
   under ASan/UBSan, including the adversarial header corpus.
-- **0.2.3:** flag renames are atomic under failure injection and do not
+- **0.2.4:** flag renames are atomic under failure injection and do not
   write outside the account tree.
-- **0.2.4:** a large synthetic folder scrolls without loading every row;
+- **0.2.5:** a large synthetic folder scrolls without loading every row;
   cursor and marks remain stable across a background rescan. Fred tries
   the build before the phase is done.
 

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "state.h"
 
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,6 +206,42 @@ int clif_state_set_mark(struct clif_state *state,
 	state->marks = marks;
 	state->marks[state->mark_count++] = key;
 	return 0;
+}
+
+size_t clif_state_cursor_index(const struct clif_state *state,
+                               const struct clif_mailbox *box)
+{
+	for (size_t i = 0; box && i < box->message_count; i++) {
+		if (message_matches(state->cursor_key, box->messages[i].filename))
+			return i;
+	}
+	return box ? box->message_count : 0;
+}
+
+int clif_state_move_cursor(struct clif_state *state,
+                           const struct clif_snapshot *snapshot, long step)
+{
+	const struct clif_mailbox *box =
+		clif_state_mailbox(state, clif_state_account(state, snapshot));
+
+	if (!box || box->message_count == 0)
+		return 0;
+	size_t last = box->message_count - 1;
+	size_t at = clif_state_cursor_index(state, box);
+	size_t to;
+	if (at > last) {
+		to = step == LONG_MAX ? last : 0;	/* no cursor yet */
+	} else if (step < 0) {
+		size_t up = step == LONG_MIN ? at : (size_t)-step;
+		to = up >= at ? 0 : at - up;
+	} else {
+		size_t down = (size_t)step;
+		to = down >= last - at ? last : at + down;
+	}
+	if (to == at)
+		return 0;
+	return clif_state_set_cursor(state, snapshot,
+	                             box->messages[to].filename) == 0 ? 1 : -1;
 }
 
 bool clif_state_at_cursor(const struct clif_state *state, const char *filename)

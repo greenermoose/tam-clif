@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "state.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -131,12 +132,53 @@ static void test_rescan(void)
 	clif_state_free(&state);
 }
 
+static void test_move(void)
+{
+	static const char *const names[] = { "m0", "m1:2,S", "m2", "m3", "m4" };
+	struct clif_message messages[5];
+	for (size_t i = 0; i < 5; i++)
+		messages[i] = (struct clif_message){ names[i], names[i] };
+	const struct clif_mailbox boxes[] = {{ "inbox", "Inbox", messages, 5 }};
+	const struct clif_mailbox empty_box[] = {{ "inbox", "Inbox", NULL, 0 }};
+	const struct clif_account accounts[] = {{ "a", "A", boxes, 1 }};
+	const struct clif_account empty_acct[] = {{ "a", "A", empty_box, 1 }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	const struct clif_snapshot empty = { empty_acct, 1 };
+	struct clif_state state = {0};
+
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	CHECK(clif_state_cursor_index(&state, &boxes[0]) == 0);
+	CHECK(clif_state_move_cursor(&state, &snapshot, -1) == 0);
+	CHECK(clif_state_move_cursor(&state, &snapshot, 1) == 1);
+	CHECK(clif_state_at_cursor(&state, "m1:2,RS"));
+	CHECK(clif_state_move_cursor(&state, &snapshot, 2) == 1);
+	CHECK(clif_state_cursor_index(&state, &boxes[0]) == 3);
+	CHECK(clif_state_move_cursor(&state, &snapshot, 10) == 1);
+	CHECK(clif_state_at_cursor(&state, "m4"));
+	CHECK(clif_state_move_cursor(&state, &snapshot, 1) == 0);
+	CHECK(clif_state_move_cursor(&state, &snapshot, LONG_MIN) == 1);
+	CHECK(clif_state_at_cursor(&state, "m0"));
+	CHECK(clif_state_move_cursor(&state, &snapshot, LONG_MAX) == 1);
+	CHECK(clif_state_at_cursor(&state, "m4"));
+	CHECK(clif_state_move_cursor(&state, &snapshot, -3) == 1);
+	CHECK(clif_state_at_cursor(&state, "m1"));
+	CHECK(clif_state_move_cursor(&state, &snapshot, -3) == 1);
+	CHECK(clif_state_at_cursor(&state, "m0"));
+	clif_state_free(&state);
+
+	CHECK(clif_state_reconcile(&state, &empty) == 0);
+	CHECK(clif_state_move_cursor(&state, &empty, 1) == 0);
+	CHECK(clif_state_cursor_index(&state, &empty_box[0]) == 0);
+	clif_state_free(&state);
+}
+
 int main(void)
 {
 	test_focus();
 	test_rescan();
+	test_move();
 	if (failures)
 		return 1;
-	puts("test_state: focus and stable selections across rescans passed");
+	puts("test_state: focus, cursor moves and stable selections across rescans passed");
 	return 0;
 }

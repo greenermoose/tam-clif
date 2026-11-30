@@ -10,6 +10,7 @@
 #include "session.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -100,6 +101,55 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	s->clear_screen = true;
 }
 
+/* Rows the message pane shows, for a page step. */
+static long page_rows(const struct clif_session *s)
+{
+	int rows = s->layout.panes[CLIF_PANE_MESSAGES].rows - 2;
+
+	return rows > 1 ? rows : 1;
+}
+
+/* Cursor step for a [messages] navigation key, or 0 for another key. */
+static long message_step(const struct clif_session *s, const tam_key_event_t *ev)
+{
+	if (ev->mods & ~TAM_MOD_SHIFT)
+		return 0;
+	switch (ev->type) {
+	case TAM_KEY_UP:
+		return -1;
+	case TAM_KEY_DOWN:
+		return 1;
+	case TAM_KEY_HOME:
+		return LONG_MIN;
+	case TAM_KEY_END:
+		return LONG_MAX;
+	case TAM_KEY_PAGE_UP:
+		return -page_rows(s);
+	case TAM_KEY_PAGE_DOWN:
+		return page_rows(s);
+	case TAM_KEY_CHAR:
+		break;
+	default:
+		return 0;
+	}
+	switch (ev->codepoint) {
+	case 'k':
+		return -1;
+	case 'j':
+		return 1;
+	case 'g':
+		return LONG_MIN;
+	case 'G':
+		return LONG_MAX;
+	case 'b':
+		return -page_rows(s);
+	case ' ':
+		return page_rows(s);
+	default:
+		return 0;
+	}
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -118,6 +168,14 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		clif_state_focus(&s->state, -1);
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
+	}
+	if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
+		long step = message_step(s, ev);
+		if (step != 0) {
+			if (clif_state_move_cursor(&s->state, s->snapshot, step) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_MOVE;
+		}
 	}
 	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
 		switch (ev->codepoint) {
@@ -198,6 +256,7 @@ int clif_session_run(const struct clif_config *cfg,
 
 	if (!snapshot || snapshot->account_count == 0)
 		snapshot = &demo_snapshot;
+	s.snapshot = snapshot;
 	if (clif_state_reconcile(&s.state, snapshot) < 0) {
 		set_err(err, errlen, "cannot initialize mailbox state: out of memory");
 		tam_tty_close(&s.tty);

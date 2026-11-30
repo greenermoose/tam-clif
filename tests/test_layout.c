@@ -146,14 +146,60 @@ static void test_render(void)
 	clif_config_free(&cfg);
 }
 
+/* The message pane scrolls just enough to keep the cursor in view. */
+static void test_scroll(void)
+{
+	static char names[40][16];
+	static char labels[40][24];
+	struct clif_message messages[40];
+	for (int i = 0; i < 40; i++) {
+		snprintf(names[i], sizeof names[i], "m%02d", i);
+		snprintf(labels[i], sizeof labels[i], "Row %02d label", i);
+		messages[i] = (struct clif_message){ names[i], labels[i] };
+	}
+	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 40 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_state state = {0};
+	struct clif_config cfg;
+	struct clif_display d = { true, false, false };
+	struct clif_layout l;
+	struct capture cap;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_layout_compute(&l, 24, 80, &cfg);
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	state.focus = CLIF_PANE_MESSAGES;
+
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, ">  Row 00 label") != NULL);
+	CHECK(strstr(cap.buf, "Row 39 label") == NULL);
+	CHECK(strstr(cap.buf, "Up/Down move") != NULL);
+
+	CHECK(clif_state_set_cursor(&state, &snapshot, "m39") == 0);
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, ">  Row 39 label") != NULL);
+	CHECK(strstr(cap.buf, "Row 00 label") == NULL);
+
+	state.focus = CLIF_PANE_FOLDERS;
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, "Up/Down move") == NULL);
+	clif_state_free(&state);
+	clif_config_free(&cfg);
+}
+
 int main(void)
 {
 	test_geometry();
 	test_render();
+	test_scroll();
 	if (failures != 0) {
 		fprintf(stderr, "test_layout: %d failure(s)\n", failures);
 		return 1;
 	}
-	printf("test_layout: geometry, focus, ASCII/UTF-8 frames passed\n");
+	printf("test_layout: geometry, focus, scrolling, ASCII/UTF-8 frames passed\n");
 	return 0;
 }

@@ -10,6 +10,9 @@ GUIDANCE
   Fred: "Do the next work slice of tam-clif"
   Fred confirmed the 0.2.0 synthetic-store trial passed and chose to
   start 0.2.1.
+  Fred: "I have tam-clif 0.2.1 running, but my up and down arrow keys
+  aren't working. Should they be working?"
+  Fred: "both" (a playpen trial script, and cursor keys now)
 
 DONE
 
@@ -25,6 +28,15 @@ DONE
   - tests/test_raw.c and tests/test_maildir.c, including a rescan after
     mbsync-style renames that keeps the cursor and a mark. make test
     passed plain and with ASan/UBSan and leak checking (libtam 0.20.8).
+  - Fred's first run showed the demo (no accounts.ini), and the arrow
+    keys were not implemented. Inserted milestone 0.2.2 for the
+    [messages] cursor keys and renumbered the rest of P2 to 0.2.3-0.2.5,
+    as 0.1.4 was inserted before.
+  - 0.2.2: clif_state_move_cursor moves by stable key; the message pane
+    scrolls just far enough to show the cursor; the help line shows
+    Up/Down when Messages has focus. Unit tests plus a PTY run of
+    playpen/try.sh (three Downs reach message 4, End reaches 40).
+  - playpen/try.sh builds a made-up two-account store and opens it.
 
 FAILED
 
@@ -38,5 +50,5 @@ FAILED
 
 HANDOFF
 
-  - 0.2.1 awaits Fred's synthetic-store trial. Next is the 0.2.2
-    header parser, built on clif_raw_field in src/raw.c.
+  - 0.2.1 and 0.2.2 await Fred's trial with sh playpen/try.sh. Next
+    is the 0.2.3 header parser, built on clif_raw_field in src/raw.c.
