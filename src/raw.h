@@ -2,10 +2,11 @@
 /*
  * tam-clif: bounded raw message records.
  *
- * The raw bytes of a message are the only authority. A record holds the
- * header section exactly as stored; anything shown or derived is computed
- * from these bytes and never written back, so parser fixes apply to mail
- * already on disk. The body is not read here.
+ * The raw bytes of a message are the only authority. A record holds those
+ * bytes exactly as stored; anything shown or derived is computed from them
+ * and never written back, so parser fixes apply to mail already on disk.
+ * clif_raw_load reads only the header section; clif_raw_load_full keeps the
+ * body too, still under a hard size cap.
  */
 #ifndef TAM_CLIF_RAW_H
 #define TAM_CLIF_RAW_H
@@ -16,6 +17,9 @@
 /* Default cap on the header section read from one message. */
 #define CLIF_HEADER_MAX (256u * 1024u)
 
+/* Default cap on a full message (headers and body) for MIME parsing. */
+#define CLIF_MESSAGE_MAX (8u * 1024u * 1024u)
+
 /* RFC 5322 limit on one line: the buffer size for a single-value field. */
 #define CLIF_FIELD_MAX 998u
 
@@ -24,15 +28,16 @@
 #define CLIF_UNFOLDED_MAX (16u * 1024u)
 
 enum clif_raw_flags {
-	CLIF_RAW_TRUNCATED = 1,	/* no blank line within the cap */
-	CLIF_RAW_HAS_NUL = 2,	/* a NUL byte in the header section */
+	CLIF_RAW_TRUNCATED = 1,	/* cut by the cap before the end of the file */
+	CLIF_RAW_HAS_NUL = 2,	/* a NUL byte in the loaded bytes */
 	CLIF_RAW_BARE_CR = 4	/* a CR not followed by LF */
 };
 
 struct clif_raw {
-	char *bytes;		/* header section, NUL-terminated (not in len) */
+	char *bytes;		/* loaded bytes, NUL-terminated (not in total) */
 	size_t len;		/* header bytes, without the blank line */
-	size_t body_offset;	/* file offset of the body; 0 when truncated */
+	size_t total;		/* bytes held in `bytes` (header only, or more) */
+	size_t body_offset;	/* offset of the body; 0 when unknown/truncated */
 	off_t file_size;
 	unsigned flags;
 };
@@ -42,6 +47,12 @@ struct clif_raw {
  * line. Links, FIFOs and other non-regular files are refused. 0, or -1 with
  * errno and out untouched. */
 int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out);
+
+/* Read headers and body up to `cap` bytes (0 selects CLIF_MESSAGE_MAX). The
+ * header length stays in `len`; `total` is every byte kept. Truncation sets
+ * CLIF_RAW_TRUNCATED when the file continues past the cap. */
+int clif_raw_load_full(int dirfd, const char *name, size_t cap,
+                       struct clif_raw *out);
 
 /* Copy the first `field` (matched without case) into out, unfolded and with
  * surrounding white space removed. -1 with errno, out untouched: ENOENT when

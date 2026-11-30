@@ -41,32 +41,46 @@ static unsigned scan_flags(const char *buf, size_t len, bool truncated)
 	return flags;
 }
 
-int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out)
+static int open_regular(int dirfd, const char *name, struct stat *st)
 {
-	if (cap == 0)
-		cap = CLIF_HEADER_MAX;
 	int fd = openat(dirfd, name,
 	                O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
 	if (fd < 0)
 		return -1;
+	if (fstat(fd, st) < 0) {
+		int saved = errno;
+		close(fd);
+		errno = saved;
+		return -1;
+	}
+	if (!S_ISREG(st->st_mode)) {
+		close(fd);
+		errno = EINVAL;
+		return -1;
+	}
+	return fd;
+}
+
+/* Read up to `cap` bytes. When `header_only` is true, stop after the blank
+ * line that ends the headers and keep only that section. Otherwise keep the
+ * body too. */
+static int load_bytes(int dirfd, const char *name, size_t cap, bool header_only,
+                      struct clif_raw *out)
+{
+	struct stat st;
+	int fd = open_regular(dirfd, name, &st);
+	if (fd < 0)
+		return -1;
 
 	char *buf = NULL;
-	struct stat st;
-	if (fstat(fd, &st) < 0)
-		goto fail;
-	if (!S_ISREG(st.st_mode)) {
-		errno = EINVAL;
-		goto fail;
-	}
-
 	size_t alloc = min_size(cap, RAW_CHUNK);
 	buf = malloc(alloc + 1);
 	if (!buf)
 		goto fail;
 
 	size_t len = 0, line = 0, header = 0, body = 0;
-	bool done = false, eof = false;
-	while (!done && len < cap) {
+	bool found_blank = false, eof = false;
+	while (len < cap && !(header_only && found_blank)) {
 		if (len == alloc) {
 			size_t grown = min_size(cap, alloc * 2);
 			char *next = realloc(buf, grown + 1);
@@ -83,22 +97,24 @@ int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out)
 			eof = true;
 			break;
 		}
-		for (size_t i = len; i < len + (size_t)n; i++) {
-			if (buf[i] != '\n')
-				continue;
-			if (i == line || (i == line + 1 && buf[line] == '\r')) {
-				header = line;
-				body = i + 1;
-				done = true;
-				break;
+		if (!found_blank) {
+			for (size_t i = len; i < len + (size_t)n; i++) {
+				if (buf[i] != '\n')
+					continue;
+				if (i == line || (i == line + 1 && buf[line] == '\r')) {
+					header = line;
+					body = i + 1;
+					found_blank = true;
+					break;
+				}
+				line = i + 1;
 			}
-			line = i + 1;
 		}
 		len += (size_t)n;
 	}
 
 	bool truncated = false;
-	if (!done) {
+	if (!found_blank) {
 		char probe;
 		ssize_t more = eof ? 0 : pread_full(fd, &probe, 1, (off_t)len);
 		if (more < 0)
@@ -106,19 +122,27 @@ int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out)
 		truncated = more > 0;
 		header = len;
 		body = truncated ? 0 : len;
+	} else if (!header_only) {
+		char probe;
+		ssize_t more = eof ? 0 : pread_full(fd, &probe, 1, (off_t)len);
+		if (more < 0)
+			goto fail;
+		truncated = more > 0;
 	}
 	close(fd);
 
-	char *shrunk = realloc(buf, header + 1);
+	size_t keep = header_only ? header : len;
+	char *shrunk = realloc(buf, keep + 1);
 	if (shrunk)
 		buf = shrunk;
-	buf[header] = '\0';
+	buf[keep] = '\0';
 	*out = (struct clif_raw){
 		.bytes = buf,
 		.len = header,
+		.total = keep,
 		.body_offset = body,
 		.file_size = st.st_size,
-		.flags = scan_flags(buf, header, truncated),
+		.flags = scan_flags(buf, keep, truncated),
 	};
 	return 0;
 
@@ -128,6 +152,21 @@ fail:;
 	close(fd);
 	errno = saved;
 	return -1;
+}
+
+int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out)
+{
+	if (cap == 0)
+		cap = CLIF_HEADER_MAX;
+	return load_bytes(dirfd, name, cap, true, out);
+}
+
+int clif_raw_load_full(int dirfd, const char *name, size_t cap,
+                       struct clif_raw *out)
+{
+	if (cap == 0)
+		cap = CLIF_MESSAGE_MAX;
+	return load_bytes(dirfd, name, cap, false, out);
 }
 
 static bool is_wsp(char c)
@@ -210,8 +249,9 @@ int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
 	}
 	size_t cap = min_size(outlen - 1, CLIF_UNFOLDED_MAX);
 
-	/* The last line of a truncated header is incomplete. */
-	if (raw->flags & CLIF_RAW_TRUNCATED)
+	/* The last line of a truncated header is incomplete. Header-only loads
+	 * that hit the cap before a blank line set body_offset to 0. */
+	if ((raw->flags & CLIF_RAW_TRUNCATED) && raw->body_offset == 0)
 		while (end > 0 && b[end - 1] != '\n')
 			end--;
 

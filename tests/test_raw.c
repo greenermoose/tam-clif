@@ -223,6 +223,45 @@ static void test_bounds(void)
 	clif_raw_free(&raw);
 }
 
+static void test_full_load(void)
+{
+	static const char msg[] =
+		"From: a@example.org\n"
+		"Subject: full\n"
+		"\n"
+		"Body line one\n"
+		"Body line two\n";
+	struct clif_raw raw;
+	char id[64];
+
+	puts_file("full", msg);
+	CHECK(clif_raw_load_full(dir, "full", 0, &raw) == 0);
+	CHECK(raw.flags == 0);
+	CHECK(raw.total == strlen(msg));
+	CHECK(raw.len == strlen(msg) - strlen("\nBody line one\nBody line two\n"));
+	CHECK(raw.body_offset == strlen(msg) - strlen("Body line one\nBody line two\n"));
+	CHECK(memcmp(raw.bytes, msg, raw.total) == 0);
+	CHECK(raw.bytes[raw.total] == '\0');
+	CHECK(clif_raw_field(&raw, "Subject", id, sizeof id) == 0);
+	CHECK(strcmp(id, "full") == 0);
+	/* Header-only load still drops the body. */
+	struct clif_raw head;
+	CHECK(clif_raw_load(dir, "full", 0, &head) == 0);
+	CHECK(head.total == head.len);
+	CHECK(head.total < raw.total);
+	clif_raw_free(&head);
+	clif_raw_free(&raw);
+
+	/* Cap cuts the body; headers stay whole and TRUNCATED is set. */
+	size_t cap = strlen("From: a@example.org\nSubject: full\n\nBody");
+	CHECK(clif_raw_load_full(dir, "full", cap, &raw) == 0);
+	CHECK((raw.flags & CLIF_RAW_TRUNCATED) != 0);
+	CHECK(raw.total == cap);
+	CHECK(raw.body_offset > 0 && raw.body_offset < raw.total);
+	CHECK(clif_raw_field(&raw, "Subject", id, sizeof id) == 0);
+	clif_raw_free(&raw);
+}
+
 static void test_refused(void)
 {
 	struct clif_raw raw = { 0 };
@@ -257,6 +296,7 @@ int main(void)
 		test_crlf_and_folding();
 		test_unsafe_values();
 		test_bounds();
+		test_full_load();
 		test_refused();
 		close(dir);
 	}

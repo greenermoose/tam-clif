@@ -124,3 +124,22 @@ the Messages pane. Folder `j`/`k`/`Up`/`Down` move `folder_id` without
 loading; Enter opens that folder. Cursor and marks stay on Maildir keys
 across rescans. `[messages]` sort keys and mark-read-on-open are not in
 this milestone.
+
+## Full raw load and MIME tree (0.3.0)
+
+`clif_raw_load` still reads only the header section for list labels.
+`clif_raw_load_full` keeps headers and body under `CLIF_MESSAGE_MAX`
+(8 MiB). `total` is every byte held; `len` stays the header length so
+field lookup is unchanged. Truncation past the cap sets
+`CLIF_RAW_TRUNCATED`.
+
+`clif_mime_parse` builds a part tree from a full raw record. Each part
+holds type/subtype, charset, boundary, optional filename, the raw body
+span into the authoritative buffer, and an owned decoded buffer when
+quoted-printable or base64 is applied (`tam_b64_decode` for base64).
+`multipart/mixed` and `multipart/alternative` recurse; other multipart
+subtypes still split on a boundary but set `CLIF_MIME_UNKNOWN`. Depth
+stops at `CLIF_MIME_DEPTH_MAX` (16). Total decoded bytes stop at
+`CLIF_MIME_DECODED_MAX` (4 MiB). Bad input sets problem bits and never
+crashes; the raw bytes are never modified. The pager that walks this
+tree arrives in 0.3.1.

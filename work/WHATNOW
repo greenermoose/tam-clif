@@ -3,29 +3,32 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W16
+Updated: 2026-11-30, with W17
 
 
 STATE
 
-  0.2.5 on dev. P1 and P2 (0.2.0–0.2.5) are done (Fred: "Works.").
-  Startup loads accounts.ini, discovers Maildir++ folders, lists the
-  first account's INBOX with lazy date/sender/subject labels for the
-  visible viewport, and switches folders with Enter. Cursor keys and
-  u/* toggle Seen and Flagged. libtam 0.20.7 is the minimum.
+  0.3.0 on dev. P1 and P2 done; P3 started. Recursive bounded MIME
+  parser is in (multipart/mixed and alternative, text/plain and
+  text/html, QP and base64, depth and decoded-size caps). Full raw
+  load keeps the body for parsing; list describe still uses
+  header-only reads. No pager yet. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.3.0 in plans/P3-mime-and-filters.md: recursive bounded MIME
-     parser (multipart, text/plain and text/html, QP/base64, caps).
+  1. 0.3.1 in plans/P3-mime-and-filters.md: embedded scrollable pager
+     with MIME part cycling, raw-header toggle, next/previous message,
+     and [view] headers/wrap keys; plain-text on VT and modern
+     terminals.
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  Nothing. sh playpen/try.sh opens a made-up store for later trials.
+  0.3.0 is parser-only (no UI open path). He can try after 0.3.1 if he
+  wants a visible trial, or ask for a small fixture driver sooner.
 
 
 WATCH OUT
@@ -45,3 +48,5 @@ WATCH OUT
     it with the account. Demo and fixture accounts leave it NULL.
   - folder_id is the Folders highlight; mailbox_id is the open folder.
     Enter copies folder_id to mailbox_id and refreshes.
+  - clif_raw.total is bytes held; len stays header-only. MIME needs
+    clif_raw_load_full so total covers the body.

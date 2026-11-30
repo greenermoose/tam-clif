@@ -8,11 +8,12 @@ keyboard-driven, multi-account email reading and composition to Tamlinux
 with sub-megabyte memory overhead and first-class Linux virtual console
 (TERM=linux) support.
 
-Status: early development (0.2.x). It reads accounts.ini, discovers
+Status: early development (0.3.x). It reads accounts.ini, discovers
 Maildir++ folders, switches folders with Enter, and describes visible
 message rows with date, sender and subject; `u` and `*` toggle Seen
-and Flagged by atomic Maildir rename. It cannot yet show or send a
-message. See ROADMAP.md for the phases and milestones.
+and Flagged by atomic Maildir rename. A bounded MIME parser is in
+place; it cannot yet page a message or send. See ROADMAP.md for the
+phases and milestones.
 
 Follows the tam-idol 1.3.0 standard
 (https://github.com/greenermoose/tam-idol).
