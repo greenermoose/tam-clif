@@ -91,14 +91,14 @@ static void test_keys(void)
 	CHECK(tam_key_feed(&p, "\t\033[Z\033i", 6) == 6);
 	CHECK(tam_key_next(&p, &ev) == 1);
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_NEXT);
-	CHECK(s.layout.focus == CLIF_PANE_FOLDERS && s.need_draw);
+	CHECK(s.state.focus == CLIF_PANE_FOLDERS && s.need_draw);
 	s.need_draw = false;
 	CHECK(tam_key_next(&p, &ev) == 1);
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_PREV);
-	CHECK(s.layout.focus == CLIF_PANE_TABS);
+	CHECK(s.state.focus == CLIF_PANE_TABS);
 	CHECK(tam_key_next(&p, &ev) == 1);
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_PREV);
-	CHECK(s.layout.focus == CLIF_PANE_PROMPT);
+	CHECK(s.state.focus == CLIF_PANE_PROMPT);
 	clif_config_free(&cfg);
 }
 
@@ -237,18 +237,19 @@ static bool run_pty_session(void)
 	    !wait_output(master, "\033[?1049h", out, &len, sizeof out))
 		goto cleanup;
 
+	len = 0;
+	out[0] = '\0';
+	if (write(master, "\t", 1) != 1 ||
+	    !wait_output(master, "*Folders", out, &len, sizeof out))
+		goto cleanup;
+
 	ws.ws_row = 33;
 	ws.ws_col = 101;
 	len = 0;
 	out[0] = '\0';
 	if (ioctl(master, TIOCSWINSZ, &ws) < 0 || kill(pid, SIGWINCH) < 0 ||
-	    !wait_output(master, "33x101", out, &len, sizeof out))
-		goto cleanup;
-
-	len = 0;
-	out[0] = '\0';
-	if (write(master, "\t", 1) != 1 ||
-	    !wait_output(master, "*Folders", out, &len, sizeof out))
+	    !wait_output(master, "33x101", out, &len, sizeof out) ||
+	    strstr(out, "*Folders") == NULL)
 		goto cleanup;
 
 	if (write(master, "\x11", 1) != 1 || !wait_exited(pid, &status) ||

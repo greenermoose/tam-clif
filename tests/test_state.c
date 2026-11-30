@@ -1,0 +1,142 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "state.h"
+
+#include <stdio.h>
+#include <string.h>
+
+static int failures;
+
+#define CHECK(cond) do { \
+	if (!(cond)) { \
+		fprintf(stderr, "%s:%d: CHECK failed: %s\n", \
+		        __FILE__, __LINE__, #cond); \
+		failures++; \
+	} \
+} while (0)
+
+static void test_focus(void)
+{
+	struct clif_state state = {0};
+
+	CHECK(state.focus == CLIF_PANE_TABS);
+	for (int i = 1; i < CLIF_PANE_COUNT; i++) {
+		clif_state_focus(&state, 1);
+		CHECK(state.focus == (enum clif_pane)i);
+	}
+	clif_state_focus(&state, 1);
+	CHECK(state.focus == CLIF_PANE_TABS);
+	clif_state_focus(&state, -1);
+	CHECK(state.focus == CLIF_PANE_PROMPT);
+}
+
+static void test_rescan(void)
+{
+	const struct clif_message shared[] = {{ "marked", "Other copy" }};
+	const struct clif_mailbox work[] = {{ "inbox", "Inbox", shared, 1 }};
+	const struct clif_account other = { "work", "Work", work, 1 };
+	char account_id[] = "personal";
+	char box_id[] = "inbox";
+	char cursor_name[] = "cursor";
+	char mark_name[] = "marked";
+	const struct clif_message original[] = {
+		{ "first", "First" }, { cursor_name, "Cursor" },
+		{ mark_name, "Keep this mark" }, { "gone", "Remove this mark" },
+	};
+	const struct clif_mailbox orig_boxes[] = {{ box_id, "Inbox", original, 4 }};
+	const struct clif_account orig_accounts[] = {
+		{ account_id, "Personal", orig_boxes, 1 }, other
+	};
+	const struct clif_snapshot initial = { orig_accounts, 2 };
+	struct clif_state state = {0};
+
+	CHECK(clif_state_reconcile(&state, &initial) == 0);
+	CHECK(clif_state_at_cursor(&state, "first"));
+	CHECK(clif_state_set_cursor(&state, &initial, cursor_name) == 0);
+	CHECK(clif_state_set_mark(&state, &initial, mark_name, true) == 0);
+	CHECK(clif_state_set_mark(&state, &initial, "marked:2,S", true) == 0);
+	CHECK(state.mark_count == 1);
+	CHECK(clif_state_set_mark(&state, &initial, "gone", true) == 0);
+	CHECK(clif_state_set_mark(&state, &initial, "absent", true) == -1);
+	CHECK(clif_state_set_cursor(&state, &initial, "absent") == -1);
+	clif_state_focus(&state, 1);
+	clif_state_focus(&state, 1);
+
+	/* The old storage can change before the replacement is reconciled. */
+	account_id[0] = box_id[0] = cursor_name[0] = mark_name[0] = '\0';
+
+	const struct clif_message rebuilt[] = {
+		{ "marked:2,F", "Still marked" }, { "inserted", "New message" },
+		{ "cursor:2,S", "Keep the cursor here" }, { "first", "First moved" },
+	};
+	const struct clif_mailbox boxes[] = {
+		{ "archive", "Archive", shared, 1 }, { "inbox", "Inbox", rebuilt, 4 },
+	};
+	const struct clif_account accounts[] = {
+		other, { "personal", "Personal", boxes, 2 },
+	};
+	const struct clif_snapshot reordered = { accounts, 2 };
+
+	CHECK(clif_state_reconcile(&state, &reordered) == 0);
+	CHECK(clif_state_account(&state, &reordered) == &accounts[1]);
+	CHECK(clif_state_mailbox(&state, &accounts[1]) == &boxes[1]);
+	CHECK(clif_state_at_cursor(&state, "cursor:2,S"));
+	CHECK(clif_state_is_marked(&state, "marked:2,F"));
+	CHECK(!clif_state_is_marked(&state, "gone"));
+	CHECK(state.mark_count == 1 && state.focus == CLIF_PANE_MESSAGES);
+
+	const struct clif_mailbox remaining[] = {
+		{ "inbox", "Inbox", shared, 1 }, { "archive", "Archive", shared, 1 },
+	};
+	const struct clif_account reduced[] = {
+		{ "personal", "Personal", remaining, 2 },
+	};
+	const struct clif_snapshot missing_cursor = { reduced, 1 };
+	CHECK(clif_state_reconcile(&state, &missing_cursor) == 0);
+	CHECK(clif_state_at_cursor(&state, "marked"));
+	CHECK(clif_state_is_marked(&state, "marked"));
+	CHECK(clif_state_set_mark(&state, &missing_cursor, "marked", false) == 0);
+	CHECK(!clif_state_is_marked(&state, "marked"));
+	CHECK(clif_state_set_mark(&state, &missing_cursor, "marked", true) == 0);
+
+	const struct clif_account no_inbox[] = {
+		{ "personal", "Personal", &remaining[1], 1 },
+	};
+	const struct clif_snapshot missing_box = { no_inbox, 1 };
+	CHECK(clif_state_reconcile(&state, &missing_box) == 0);
+	CHECK(clif_state_mailbox(&state, &no_inbox[0]) == &remaining[1]);
+	CHECK(clif_state_at_cursor(&state, "marked"));
+	CHECK(!clif_state_is_marked(&state, "marked"));
+
+	CHECK(clif_state_reconcile(&state, &missing_cursor) == 0);
+	CHECK(clif_state_mailbox(&state, &reduced[0]) == &remaining[1]);
+
+	/* Check an account change even when the new account has matching IDs. */
+	CHECK(clif_state_reconcile(&state, &reordered) == 0);
+	CHECK(clif_state_reconcile(&state, &missing_box) == 0);
+	CHECK(clif_state_reconcile(&state, &missing_cursor) == 0);
+	const struct clif_account inbox_only = { "personal", "Personal", remaining, 1 };
+	const struct clif_snapshot only_inbox = { &inbox_only, 1 };
+	CHECK(clif_state_reconcile(&state, &only_inbox) == 0);
+	CHECK(clif_state_set_mark(&state, &only_inbox, "marked", true) == 0);
+	const struct clif_snapshot missing_account = { &other, 1 };
+	CHECK(clif_state_reconcile(&state, &missing_account) == 0);
+	CHECK(clif_state_account(&state, &missing_account) == &other);
+	CHECK(clif_state_at_cursor(&state, "marked"));
+	CHECK(!clif_state_is_marked(&state, "marked"));
+
+	const struct clif_snapshot empty = {0};
+	CHECK(clif_state_reconcile(&state, &empty) == 0);
+	CHECK(!state.account_id && !state.mailbox_id && !state.cursor_key);
+	CHECK(state.mark_count == 0 && state.focus == CLIF_PANE_MESSAGES);
+	clif_state_free(&state);
+}
+
+int main(void)
+{
+	test_focus();
+	test_rescan();
+	if (failures)
+		return 1;
+	puts("test_state: focus and stable selections across rescans passed");
+	return 0;
+}

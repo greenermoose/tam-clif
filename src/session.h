@@ -2,9 +2,7 @@
 /*
  * tam-clif: terminal session, input decoding and display mode.
  *
- * The session owns raw mode, resize, pause, redraw and quit. Rendering and
- * pane focus live in layout.h; this module drives them from terminal
- * events and writes the frames it produces.
+ * The session owns raw mode, resize, pause, redraw and quit. It drives rendering and session state from terminal events.
  */
 #ifndef TAM_CLIF_SESSION_H
 #define TAM_CLIF_SESSION_H
@@ -40,6 +38,7 @@ struct clif_session {
 	const struct clif_config *cfg;
 	struct clif_display display;
 	struct clif_layout layout;
+	struct clif_state state;
 	bool running;
 	bool need_draw;
 	bool clear_screen;
@@ -57,7 +56,7 @@ struct clif_display clif_display_detect(const struct clif_config *cfg,
 void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
                        const char *term, const char *no_color);
 
-/* Translate one decoded key into an action. Updates only the session flags:
+/* Translate one decoded key into an action. Updates session state and flags.
  * the caller performs the terminal side effect for CLIF_KEY_PAUSE. */
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev);

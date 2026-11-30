@@ -21,6 +21,30 @@
 #define TAM_CLIF_VERSION "unknown"
 #endif
 
+static const struct clif_message demo_messages[] = {
+	{ "welcome", "2026-11-29  Welcome to tam-clif" },
+	{ "scanning", "2026-11-28  Maildir scanning comes next" },
+	{ "panes", "2026-11-27  Four panes, no mail read" },
+	{ "placeholder", "2026-11-26  Placeholder data only" },
+};
+
+static const struct clif_mailbox demo_mailboxes[] = {
+	{ "inbox", "INBOX", demo_messages, sizeof demo_messages / sizeof demo_messages[0] },
+	{ "drafts", "Drafts", NULL, 0 },
+	{ "sent", "Sent", NULL, 0 },
+	{ "archive", "Archive", NULL, 0 },
+	{ "trash", "Trash", NULL, 0 },
+};
+
+static const struct clif_account demo_accounts[] = {
+	{ "personal", "personal", demo_mailboxes, sizeof demo_mailboxes / sizeof demo_mailboxes[0] },
+	{ "work", "work", NULL, 0 },
+};
+
+static const struct clif_snapshot demo_snapshot = {
+	demo_accounts, sizeof demo_accounts / sizeof demo_accounts[0]
+};
+
 static void set_err(char *err, size_t errlen, const char *fmt, ...)
 	TAM_PRINTF(3, 4);
 
@@ -85,13 +109,13 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	if (ev->type == TAM_KEY_TAB) {
 		int step = (ev->mods & TAM_MOD_SHIFT) != 0 ? -1 : 1;
 
-		clif_layout_focus(&s->layout, step);
+		clif_state_focus(&s->state, step);
 		s->need_draw = true;
 		return step > 0 ? CLIF_KEY_FOCUS_NEXT : CLIF_KEY_FOCUS_PREV;
 	}
 	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) != 0 &&
 	    ev->codepoint == 'i') {
-		clif_layout_focus(&s->layout, -1);
+		clif_state_focus(&s->state, -1);
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
 	}
@@ -146,7 +170,8 @@ static int draw(struct clif_session *s)
 		tam_tty_frame_begin(&s->tty) == 0;
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
-	if (clif_layout_draw(&s->layout, &s->display, status,
+	if (clif_layout_draw(&s->layout, &s->display, &s->state,
+	                     &demo_snapshot, status,
 	                     tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
@@ -168,6 +193,12 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 	if (!s.tty.interactive) {
 		tam_tty_close(&s.tty);
 		return 0;
+	}
+
+	if (clif_state_reconcile(&s.state, &demo_snapshot) < 0) {
+		set_err(err, errlen, "cannot initialize mailbox state: out of memory");
+		tam_tty_close(&s.tty);
+		return -1;
 	}
 
 	s.display = clif_display_detect(cfg, getenv("TERM"), getenv("NO_COLOR"),
@@ -245,5 +276,6 @@ done:
 	(void)tam_tty_cursor_visible(&s.tty, true);
 	(void)tam_tty_alt_screen(&s.tty, false);
 	tam_tty_close(&s.tty);
+	clif_state_free(&s.state);
 	return status;
 }

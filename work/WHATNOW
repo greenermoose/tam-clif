@@ -1,59 +1,45 @@
 WHATNOW
 
-What tam-clif is doing now and what comes next. Read this first;
-revise it at the end of every session (work/README-work).
+What tam-clif is doing now and what comes next. Read this first.
+Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with the libtam 0.20.7 upgrade (libtam work/W36)
+Updated: 2026-11-30, with W11
 
 
 STATE
 
-  0.1.4 on dev: built and tested against libtam 0.20.7, which is
-  now the floor (libtam work/W36).
+  0.1.5 on dev. P1 implementation is complete and awaits Fred's terminal
+  trial. libtam 0.20.7 is the minimum supported version.
 
-  Version 0.1.3 on branch dev. P1 foundation is in progress:
-  0.1.0 through 0.1.3 are done. make test passes plain and
-  ASan/UBSan, including layout and PTY tests for both terminal
-  modes. Dependencies and principles are in arch/; W10 holds this
-  session's detail.
+  The four panes draw from synthetic records. The session keeps pane
+  focus, cursor and marks by stable identity across rebuilt snapshots.
+  Terminal resize preserves pane focus. See arch/data-structures.md.
 
-  The screen has four panes: account tab bar, folder list, message
-  list/view and status/prompt line, driven by placeholder data.
-  Tab and Shift+Tab (Alt+I on TERM=linux) cycle focus through all
-  four. Ctrl+L redraws, Ctrl+P pauses and Ctrl+Q quits. With no
-  TTY, tam-clif loads config and exits 0.
-
-  How mail moves is decided (W6): mbsync syncs, msmtp sends, tam-ring
-  supplies credentials (OAuth2 tokens and, by Fred's decision, app
-  passwords), and a systemd user timer runs the sync. tam-clif itself
-  never opens a network connection. See arch/accounts-and-sync.md.
+  How mail moves is decided (W6). mbsync syncs, msmtp sends, tam-ring
+  supplies credentials, and a systemd user timer runs the sync.
+  See arch/accounts-and-sync.md.
 
 
 NEXT
 
-  1. The 0.1.4 state ownership and stable identity skeleton from
-     plans/P1-foundation.md: one owner per mutable value, keys
-     from Maildir filenames or Message-ID, and a fake-data rescan
-     test for cursor, marks and focus. No row-index state.
-  2. Before acting on aerc ideas in code, run tools/pull-references
-     to clone aerc and check the notes against its source.
+  1. After the terminal trial, start 0.2.0 in plans/P2-maildir-mvp.md.
+     Load strict accounts.ini and discover Maildir++ folders in
+     synthetic account roots using tam_fs_walk.
+  2. Before using an aerc idea in code, run tools/pull-references and
+     check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  - 0.1.3 build is ready to try: `make test`, then run
-    `build/tam-clif` in a terminal. Use Tab and Shift+Tab to move
-    focus, with Ctrl+L, Ctrl+P and Ctrl+Q as before. Panes hold
-    placeholder data, not mail.
+  - Try build/tam-clif in a terminal. Tab and Shift+Tab (Alt+I on Linux
+    VT) cycle focus. Resize with the folder or message pane focused and
+    confirm it stays focused. Ctrl+Q quits. The data is synthetic.
 
 
 WATCH OUT
 
   - Agents never read, write or set up access to Fred's own mail. Test
-    with made-up Maildir stores and fake mbsync, msmtp and tam-ring
-    scripts under tests/.
-  - Phases are numbered P1 to P7 in both ROADMAP.md and plans/.
-  - Never bind Alt+Left, Alt+Right, Alt+F1 to Alt+F12, Alt+[ or Alt+]
-    (keys/keybindings.md, Principles).
+    with synthetic Maildir stores and fake mbsync, msmtp and tam-ring.
+  - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
   - accounts.ini and binds.ini stay unprobed until P2 and P6.

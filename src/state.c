@@ -1,0 +1,218 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "state.h"
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+static size_t key_length(const char *filename)
+{
+	const char *flags = strstr(filename, ":2,");
+
+	return flags ? (size_t)(flags - filename) : strlen(filename);
+}
+
+static bool message_matches(const char *key, const char *filename)
+{
+	size_t length = key_length(filename);
+
+	return key && strlen(key) == length && memcmp(key, filename, length) == 0;
+}
+
+static const struct clif_message *find_message(const struct clif_mailbox *box,
+                                               const char *name)
+{
+	if (!box || !name)
+		return NULL;
+
+	size_t length = key_length(name);
+	for (size_t i = 0; i < box->message_count; i++) {
+		const struct clif_message *message = &box->messages[i];
+
+		if (key_length(message->filename) == length &&
+		    memcmp(name, message->filename, length) == 0)
+			return message;
+	}
+	return NULL;
+}
+
+const struct clif_account *clif_state_account(const struct clif_state *state,
+                                             const struct clif_snapshot *snapshot)
+{
+	for (size_t i = 0; state->account_id && i < snapshot->account_count; i++) {
+		const struct clif_account *account = &snapshot->accounts[i];
+
+		if (strcmp(state->account_id, account->id) == 0)
+			return account;
+	}
+	return NULL;
+}
+
+const struct clif_mailbox *clif_state_mailbox(const struct clif_state *state,
+                                             const struct clif_account *account)
+{
+	for (size_t i = 0; account && state->mailbox_id && i < account->mailbox_count; i++) {
+		const struct clif_mailbox *box = &account->mailboxes[i];
+
+		if (strcmp(state->mailbox_id, box->id) == 0)
+			return box;
+	}
+	return NULL;
+}
+
+static void clear_marks(struct clif_state *state)
+{
+	for (size_t i = 0; i < state->mark_count; i++)
+		free(state->marks[i]);
+	free(state->marks);
+	state->marks = NULL;
+	state->mark_count = 0;
+}
+
+void clif_state_free(struct clif_state *state)
+{
+	clear_marks(state);
+	free(state->account_id);
+	free(state->mailbox_id);
+	free(state->cursor_key);
+	*state = (struct clif_state){0};
+}
+
+void clif_state_focus(struct clif_state *state, int step)
+{
+	int delta = step < 0 ? -1 : 1;
+
+	state->focus = (enum clif_pane)
+		(((int)state->focus + delta + CLIF_PANE_COUNT) % CLIF_PANE_COUNT);
+}
+
+int clif_state_reconcile(struct clif_state *state,
+                         const struct clif_snapshot *snapshot)
+{
+	const struct clif_account *account = clif_state_account(state, snapshot);
+	const struct clif_mailbox *box = clif_state_mailbox(state, account);
+	bool keep_account = account != NULL;
+	bool keep_box = box != NULL;
+
+	if (!account && snapshot->account_count)
+		account = &snapshot->accounts[0];
+	if (!box && account && account->mailbox_count)
+		box = &account->mailboxes[0];
+
+	const struct clif_message *cursor =
+		keep_box ? find_message(box, state->cursor_key) : NULL;
+	bool keep_cursor = cursor != NULL;
+	if (!cursor && box && box->message_count)
+		cursor = &box->messages[0];
+
+	char *account_id = !keep_account && account ? strdup(account->id) : NULL;
+	char *mailbox_id = !keep_box && box ? strdup(box->id) : NULL;
+	char *cursor_key = !keep_cursor && cursor
+		? strndup(cursor->filename, key_length(cursor->filename)) : NULL;
+
+	if ((!keep_account && account && !account_id) ||
+	    (!keep_box && box && !mailbox_id) ||
+	    (!keep_cursor && cursor && !cursor_key)) {
+		free(account_id);
+		free(mailbox_id);
+		free(cursor_key);
+		return -1;
+	}
+
+	if (!keep_account) {
+		free(state->account_id);
+		state->account_id = account_id;
+	}
+	if (!keep_box) {
+		free(state->mailbox_id);
+		state->mailbox_id = mailbox_id;
+		clear_marks(state);
+	}
+	if (!keep_cursor) {
+		free(state->cursor_key);
+		state->cursor_key = cursor_key;
+	}
+
+	size_t kept = 0;
+	for (size_t i = 0; i < state->mark_count; i++) {
+		char *mark = state->marks[i];
+
+		if (find_message(box, mark))
+			state->marks[kept++] = mark;
+		else
+			free(mark);
+	}
+	state->mark_count = kept;
+	return 0;
+}
+
+int clif_state_set_cursor(struct clif_state *state,
+                          const struct clif_snapshot *snapshot, const char *filename)
+{
+	const struct clif_mailbox *box =
+		clif_state_mailbox(state, clif_state_account(state, snapshot));
+
+	if (!find_message(box, filename))
+		return -1;
+	char *key = strndup(filename, key_length(filename));
+	if (!key)
+		return -1;
+	free(state->cursor_key);
+	state->cursor_key = key;
+	return 0;
+}
+
+static size_t mark_index(const struct clif_state *state, const char *filename)
+{
+	for (size_t i = 0; i < state->mark_count; i++) {
+		if (message_matches(state->marks[i], filename))
+			return i;
+	}
+	return state->mark_count;
+}
+
+int clif_state_set_mark(struct clif_state *state,
+                        const struct clif_snapshot *snapshot, const char *filename,
+                        bool marked)
+{
+	const struct clif_mailbox *box =
+		clif_state_mailbox(state, clif_state_account(state, snapshot));
+
+	if (!find_message(box, filename))
+		return -1;
+
+	size_t index = mark_index(state, filename);
+	if (index < state->mark_count) {
+		if (!marked) {
+			free(state->marks[index]);
+			state->marks[index] = state->marks[--state->mark_count];
+		}
+		return 0;
+	}
+	if (!marked)
+		return 0;
+
+	if (state->mark_count == SIZE_MAX / sizeof *state->marks)
+		return -1;
+	char *key = strndup(filename, key_length(filename));
+	if (!key)
+		return -1;
+	char **marks = realloc(state->marks, (state->mark_count + 1) * sizeof *marks);
+	if (!marks) {
+		free(key);
+		return -1;
+	}
+	state->marks = marks;
+	state->marks[state->mark_count++] = key;
+	return 0;
+}
+
+bool clif_state_at_cursor(const struct clif_state *state, const char *filename)
+{
+	return message_matches(state->cursor_key, filename);
+}
+
+bool clif_state_is_marked(const struct clif_state *state, const char *filename)
+{
+	return mark_index(state, filename) < state->mark_count;
+}

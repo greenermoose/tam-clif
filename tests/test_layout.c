@@ -65,7 +65,7 @@ static void test_geometry(void)
 	CHECK(clif_config_init(&cfg) == 0);
 	clif_layout_compute(&l, 24, 80, &cfg);
 	CHECK(l.rows == 24 && l.cols == 80);
-	CHECK(l.focus == CLIF_PANE_TABS && l.help_bar);
+	CHECK(l.help_bar);
 	CHECK(rect_is(&l.panes[CLIF_PANE_TABS], 1, 1, 1, 80));
 	CHECK(rect_is(&l.panes[CLIF_PANE_FOLDERS], 2, 1, 21, 24));
 	CHECK(rect_is(&l.panes[CLIF_PANE_MESSAGES], 2, 25, 21, 56));
@@ -83,26 +83,6 @@ static void test_geometry(void)
 	clif_config_free(&cfg);
 }
 
-static void test_focus(void)
-{
-	struct clif_config cfg;
-	struct clif_layout l;
-
-	CHECK(clif_config_init(&cfg) == 0);
-	clif_layout_compute(&l, 24, 80, &cfg);
-	for (int i = 1; i < CLIF_PANE_COUNT; i++) {
-		clif_layout_focus(&l, 1);
-		CHECK(l.focus == (enum clif_pane)i);
-	}
-	clif_layout_focus(&l, 1);
-	CHECK(l.focus == CLIF_PANE_TABS);
-	clif_layout_focus(&l, -1);
-	CHECK(l.focus == CLIF_PANE_PROMPT);
-	clif_layout_focus(&l, -4);
-	CHECK(l.focus == CLIF_PANE_MESSAGES);
-	clif_config_free(&cfg);
-}
-
 static void test_render(void)
 {
 	struct clif_config cfg;
@@ -110,6 +90,14 @@ static void test_render(void)
 	struct clif_layout l;
 	struct capture cap;
 	const char *status = "STATUS-LINE";
+	const struct clif_message messages[] = {{ "a", "Example message" }};
+	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 1 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_state state = {0};
+
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	CHECK(clif_state_set_mark(&state, &snapshot, "a", true) == 0);
 
 	CHECK(clif_config_init(&cfg) == 0);
 	clif_layout_compute(&l, 24, 80, &cfg);
@@ -118,48 +106,49 @@ static void test_render(void)
 	d.color = false;
 
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
 	CHECK(cap.len > 0);
 	CHECK(strstr(cap.buf, status) != NULL);
 	CHECK(strstr(cap.buf, "Folders") != NULL);
 	CHECK(strstr(cap.buf, "Messages") != NULL);
-	CHECK(strstr(cap.buf, "INBOX") != NULL);
+	CHECK(strstr(cap.buf, "> INBOX") != NULL);
+	CHECK(strstr(cap.buf, ">* Example message") != NULL);
 	CHECK(strstr(cap.buf, "┌") == NULL);
 	CHECK(strstr(cap.buf, "\033[1;36m") == NULL);
 
 	capture_reset(&cap);
 	d.ascii = false;
 	d.color = true;
-	clif_layout_focus(&l, 1);
-	CHECK(clif_layout_draw(&l, &d, status, capture_sink, &cap) == 0);
+	clif_state_focus(&state, 1);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Folders") != NULL);
 	CHECK(strstr(cap.buf, "┌") != NULL);
 	CHECK(strstr(cap.buf, "│") != NULL);
 	CHECK(strstr(cap.buf, "\033[1;36m") != NULL);
 	CHECK(strstr(cap.buf, status) != NULL);
 
-	clif_layout_focus(&l, 2);
+	clif_state_focus(&state, 2);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Messages") != NULL);
 
-	clif_layout_focus(&l, 1);
+	clif_state_focus(&state, 1);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "\033[7m") != NULL);
 
-	CHECK(clif_layout_draw(&l, &d, status, fail_sink, NULL) == -1);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, fail_sink, NULL) == -1);
 
 	clif_layout_compute(&l, 1, 1, &cfg);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	clif_state_free(&state);
 	clif_config_free(&cfg);
 }
 
 int main(void)
 {
 	test_geometry();
-	test_focus();
 	test_render();
 	if (failures != 0) {
 		fprintf(stderr, "test_layout: %d failure(s)\n", failures);

@@ -1,7 +1,7 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** in progress (0.1.3 done; 0.1.4 next)
-- **Versions:** 0.1.0–0.1.4
+- **Status:** 0.1.5 implemented, awaiting Fred’s terminal trial
+- **Versions:** 0.1.0–0.1.5
 
 ## Goal
 
@@ -50,6 +50,8 @@ foundations borrowed from the mail-client survey.
     move forward / back; `Alt+I` is the `TERM=linux` fallback for
     `Shift+Tab`.
 - **0.1.4:**
+  - Build and test against libtam 0.20.7.
+- **0.1.5:**
   - State ownership and stable identity types: every mutable value has
     one authoritative owner by lifetime, and list/pane state keys off
     stable Maildir filenames or `Message-ID` values rather than display
@@ -122,7 +124,8 @@ secrets (tam-ring holds them).
 - **0.1.3:** `TERM=linux` smoke test covers the `NO_COLOR`/ASCII fallback;
   the same compositor renders with UTF-8 box drawing and color in a
   modern terminal, and focus cycles through all four panes.
-- **0.1.4:** fake-data rescans preserve cursor, marks and focus; no
+- **0.1.4:** `make test` passes against libtam 0.20.7.
+- **0.1.5:** fake-data rescans preserve cursor, marks and focus; no
   mutable state is keyed by row index. Fred tries the build before the
   phase is done.
 

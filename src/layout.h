@@ -2,7 +2,7 @@
 /*
  * tam-clif: four-pane screen layout and rendering.
  *
- * The compositor owns geometry, focus and placeholder content. It writes
+ * The compositor computes geometry and reads session state. It writes
  * through a sink so tests can capture a frame without a terminal. Nothing
  * here reads mail or touches terminal modes.
  */
@@ -13,16 +13,9 @@
 #include <stddef.h>
 
 #include "config.h"
+#include "state.h"
 
 struct clif_display; /* defined in session.h */
-
-enum clif_pane {
-	CLIF_PANE_TABS = 0,
-	CLIF_PANE_FOLDERS,
-	CLIF_PANE_MESSAGES,
-	CLIF_PANE_PROMPT,
-	CLIF_PANE_COUNT
-};
 
 struct clif_rect {
 	int row; /* 1-based */
@@ -35,7 +28,6 @@ struct clif_layout {
 	int rows;
 	int cols;
 	struct clif_rect panes[CLIF_PANE_COUNT];
-	enum clif_pane focus;
 	bool help_bar;
 };
 
@@ -45,9 +37,6 @@ struct clif_layout {
 void clif_layout_compute(struct clif_layout *l, int rows, int cols,
                          const struct clif_config *cfg);
 
-/* Move focus by one pane in either direction, wrapping around. */
-void clif_layout_focus(struct clif_layout *l, int step);
-
 /* Pane title used in the border and by tests. */
 const char *clif_pane_title(enum clif_pane pane);
 
@@ -56,6 +45,8 @@ const char *clif_pane_title(enum clif_pane pane);
 typedef int (*clif_sink_t)(void *ctx, const char *buf, size_t len);
 int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_display *d,
+                     const struct clif_state *state,
+                     const struct clif_snapshot *snapshot,
                      const char *status, clif_sink_t sink, void *ctx);
 
 #endif

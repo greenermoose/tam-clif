@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
- * tam-clif: four-pane screen compositor with placeholder data.
+ * tam-clif: four-pane screen compositor.
  *
  * Every frame is built from bounded writes: no pane draws outside its
  * rectangle, and all text is fitted to cells with tam_uni_fit. The pane
@@ -14,19 +14,6 @@
 
 #include <stdio.h>
 #include <string.h>
-
-static const char *const account_names[] = { "personal", "work" };
-
-static const char *const folder_lines[] = {
-	"> INBOX", "  Drafts", "  Sent", "  Archive", "  Trash"
-};
-
-static const char *const message_lines[] = {
-	"2026-11-29  Welcome to tam-clif",
-	"2026-11-28  Maildir scanning comes next",
-	"2026-11-27  Four panes, no mail read",
-	"2026-11-26  Placeholder data only"
-};
 
 struct glyphs {
 	const char *tl, *tr, *bl, *br, *h, *v;
@@ -188,14 +175,6 @@ void clif_layout_compute(struct clif_layout *l, int rows, int cols,
 	l->panes[CLIF_PANE_PROMPT].cols = cols;
 }
 
-void clif_layout_focus(struct clif_layout *l, int step)
-{
-	int delta = step < 0 ? -1 : 1;
-
-	l->focus = (enum clif_pane)
-		(((int)l->focus + delta + CLIF_PANE_COUNT) % CLIF_PANE_COUNT);
-}
-
 const char *clif_pane_title(enum clif_pane pane)
 {
 	switch (pane) {
@@ -212,30 +191,67 @@ const char *clif_pane_title(enum clif_pane pane)
 	}
 }
 
-static void draw_tabs(struct painter *p, const struct clif_layout *l)
+static void draw_tabs(struct painter *p, const struct clif_rect *r,
+                      const struct clif_snapshot *snapshot,
+                      const struct clif_account *active)
 {
-	const struct clif_rect *r = &l->panes[CLIF_PANE_TABS];
-	bool focused = l->focus == CLIF_PANE_TABS;
-	char line[128];
-	int n;
+	bool focused = p->focus == CLIF_PANE_TABS;
 
 	if (r->rows <= 0 || r->cols <= 0)
-		return;
-	n = snprintf(line, sizeof line, "%s%s  %s", focused ? "*" : " ",
-	             account_names[0], account_names[1]);
-	if (n < 0 || (size_t)n >= sizeof line)
 		return;
 	if (focused && p->color)
 		sgr(p, "7");
 	cursor(p, r->row, r->col);
-	cell_text(p, line, r->cols);
+	text(p, focused ? "*" : " ");
+
+	int remaining = r->cols - 1;
+	for (size_t i = 0; i < snapshot->account_count && remaining > 2; i++) {
+		const struct clif_account *account = &snapshot->accounts[i];
+		int width = tam_uni_str_width(account->label, strlen(account->label));
+
+		if (width < 0)
+			width = 0;
+		if (width > remaining - 2)
+			width = remaining - 2;
+		text(p, account == active ? ">" : " ");
+		cell_text(p, account->label, width);
+		text(p, " ");
+		remaining -= width + 2;
+	}
+	repeat(p, " ", remaining);
 	if (focused && p->color)
 		sgr(p, "0");
 }
 
+static void draw_box_row(struct painter *p, int cells, size_t row,
+                         const struct clif_account *account,
+                         const struct clif_mailbox *box,
+                         const struct clif_state *state, enum clif_pane pane)
+{
+	if (pane == CLIF_PANE_FOLDERS && account && row < account->mailbox_count) {
+		const struct clif_mailbox *entry = &account->mailboxes[row];
+
+		cell_text(p, entry == box ? "> " : "  ", cells < 2 ? cells : 2);
+		cell_text(p, entry->label, cells - 2);
+	} else if (pane == CLIF_PANE_MESSAGES && box && row < box->message_count) {
+		const struct clif_message *entry = &box->messages[row];
+		char prefix[] = {
+			clif_state_at_cursor(state, entry->filename) ? '>' : ' ',
+			clif_state_is_marked(state, entry->filename) ? '*' : ' ',
+			' ', '\0'
+		};
+
+		cell_text(p, prefix, cells < 3 ? cells : 3);
+		cell_text(p, entry->label, cells - 3);
+	} else {
+		cell_text(p, "", cells);
+	}
+}
+
 static void draw_box(struct painter *p, const struct clif_rect *r,
-                     enum clif_pane pane, const char *const *lines,
-                     size_t nlines)
+                     enum clif_pane pane, const struct clif_account *account,
+                     const struct clif_mailbox *box,
+                     const struct clif_state *state)
 {
 	struct glyphs g;
 	bool focused = p->focus == pane;
@@ -274,13 +290,9 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 	text(p, g.tr);
 
 	for (int i = 1; i < r->rows - 1; i++) {
-		const char *line = "";
-
-		if ((size_t)(i - 1) < nlines)
-			line = lines[i - 1];
 		cursor(p, r->row + i, r->col);
 		text(p, g.v);
-		cell_text(p, line, inner);
+		draw_box_row(p, inner, (size_t)(i - 1), account, box, state, pane);
 		text(p, g.v);
 	}
 	if (r->rows > 1) {
@@ -297,7 +309,7 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
                         const char *status)
 {
 	const struct clif_rect *r = &l->panes[CLIF_PANE_PROMPT];
-	bool focused = l->focus == CLIF_PANE_PROMPT;
+	bool focused = p->focus == CLIF_PANE_PROMPT;
 
 	if (r->rows <= 0 || r->cols <= 0)
 		return;
@@ -317,24 +329,28 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 
 int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_display *d,
+                     const struct clif_state *state,
+                     const struct clif_snapshot *snapshot,
                      const char *status, clif_sink_t sink, void *ctx)
 {
 	struct painter p;
 
-	if (!l || !d || !sink)
+	if (!l || !d || !state || !snapshot || !sink)
 		return -1;
 	p.sink = sink;
 	p.ctx = ctx;
 	p.ascii = d->ascii;
 	p.color = d->color;
-	p.focus = l->focus;
+	p.focus = state->focus;
 	p.failed = 0;
 
-	draw_tabs(&p, l);
+	const struct clif_account *account = clif_state_account(state, snapshot);
+	const struct clif_mailbox *box = clif_state_mailbox(state, account);
+	draw_tabs(&p, &l->panes[CLIF_PANE_TABS], snapshot, account);
 	draw_box(&p, &l->panes[CLIF_PANE_FOLDERS], CLIF_PANE_FOLDERS,
-	         folder_lines, sizeof folder_lines / sizeof folder_lines[0]);
+	         account, box, state);
 	draw_box(&p, &l->panes[CLIF_PANE_MESSAGES], CLIF_PANE_MESSAGES,
-	         message_lines, sizeof message_lines / sizeof message_lines[0]);
+	         account, box, state);
 	draw_prompt(&p, l, status);
 	return p.failed ? -1 : 0;
 }

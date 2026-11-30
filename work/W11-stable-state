@@ -1,0 +1,31 @@
+W11 STABLE SESSION STATE
+
+Date: 2026-11-30
+AI harness: codex 0.172.0
+AI model: gpt-6.2-sol
+Continues: W10
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-clif"
+  Fred: "Implement the plan."
+
+DONE
+
+  - Landed the state skeleton as 0.1.5 because the libtam floor bump
+    had already used 0.1.4.
+  - The session owns focus, cursor and marks. Rebuilt synthetic
+    snapshots preserve selection by account, mailbox and Maildir key.
+    Reflow preserves focus in modern-terminal and Linux VT builds.
+  - make test passed plain and with ASan/UBSan against libtam 0.20.7.
+    Coverage includes flag changes, reorder, removal and resize.
+
+FAILED
+
+  - LeakSanitizer could not run under the sandbox's tracing setup.
+    The full suite passed with leak detection outside the sandbox.
+
+HANDOFF
+
+  - P1 awaits Fred's terminal trial. Continue with strict accounts.ini
+    and synthetic Maildir++ discovery for 0.2.0 after the trial.
