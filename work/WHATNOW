@@ -3,34 +3,33 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W14
+Updated: 2026-11-30, with W15
 
 
 STATE
 
-  0.2.3 on dev. P1 and 0.2.0-0.2.3 are done (Fred: "Works.").
-  Startup loads strict accounts.ini, discovers Maildir++ folders and
-  lists the first account's INBOX, labelled with date, sender and
-  subject from each header (src/header.c, src/text.c; RFC 2047 with
-  built-in UTF-8/ASCII/Latin-1/Windows-1252). Cursor keys move by
-  stable key. src/maildir.c scans without opening mail unless asked
-  (CLIF_SCAN_DESCRIBE). Without accounts it shows the demo. libtam
-  0.20.7 is the minimum.
+  0.2.4 on dev. P1 and 0.2.0-0.2.4 are done. Startup loads strict
+  accounts.ini, discovers Maildir++ folders and lists the first
+  account's INBOX with date, sender and subject. Cursor keys move by
+  stable key. u and * toggle Seen and Flagged by atomic rename under
+  the account tree (new/ moves to cur/); labels show N/U/seen and F.
+  libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.2.4 in plans/P2-maildir-mvp.md: parse Maildir flags (S, R, F,
-     T, D) from the ":2," suffix and toggle Seen and Flagged by atomic
-     rename inside cur/, never writing outside the account tree. Test
-     with failure injection on synthetic stores.
+  1. 0.2.5 in plans/P2-maildir-mvp.md: virtualized message-list
+     viewport with folder-list navigation and folder switching;
+     describe only visible rows instead of CLIF_SCAN_DESCRIBE at
+     startup. Cursor and marks stay on stable keys across rescans.
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  Nothing. sh playpen/try.sh opens a made-up store for later trials.
+  Try 0.2.4: sh playpen/try.sh, then u and * on a message. Say whether
+  the unread/flagged markers and renames look right.
 
 
 WATCH OUT
@@ -46,3 +45,5 @@ WATCH OUT
     local time.
   - struct clif_header is about 40 KiB; allocate it, do not put it on
     the stack.
+  - clif_account.maildir holds the configured root for refresh; free
+    it with the account. Demo and fixture accounts leave it NULL.

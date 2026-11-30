@@ -1,6 +1,6 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0–0.2.3 done; 0.2.4 is next
+- **Status:** In progress. 0.2.0–0.2.4 done; 0.2.5 is next
 - **Versions:** 0.2.0–0.2.5
 
 ## Goal
@@ -50,9 +50,10 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
     can see the parser work. 0.2.5 makes this lazy. (Fred, 2026-11-30)
 - **0.2.4:**
   - Maildir flag parsing (`S`, `R`, `F`, `T`, `D`) and atomic
-    flag-rename updates for Seen and Flagged.
-  - Collision-safe renames inside `cur/`; no write escapes the account
-    tree. Bulk and undoable mutations arrive in P4.
+    flag-rename updates for Seen and Flagged (`u` / `*`).
+  - Collision-safe renames inside `cur/` (and `new/` → `cur/` when
+    needed); no write escapes the account tree. Labels show unread and
+    flagged status. Bulk and undoable mutations arrive in P4.
 - **0.2.5:**
   - Virtualized message-list viewport with folder-list navigation and
     folder switching, using P1's compositor and state types. Headers

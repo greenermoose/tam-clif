@@ -110,9 +110,13 @@ static void test_scan(int box)
 		CHECK(strcmp(list.messages[1].filename, "200.b.host:2,S") == 0);
 		CHECK(strcmp(list.messages[2].filename, "300.c.host:2,") == 0);
 		CHECK(strcmp(list.messages[3].filename, "400.d.host:2,F") == 0);
-		CHECK(strcmp(list.messages[0].label, "N   31B  100.a.host") == 0);
-		CHECK(strcmp(list.messages[2].label, "    16B  300.c.host") == 0);
-		CHECK(strcmp(list.messages[3].label, "   1.5K  400.d.host") == 0);
+		CHECK(strcmp(list.messages[0].label, "N    31B  100.a.host") == 0);
+		CHECK(strcmp(list.messages[1].label, "     31B  200.b.host") == 0);
+		CHECK(strcmp(list.messages[2].label, "U    16B  300.c.host") == 0);
+		CHECK(strcmp(list.messages[3].label, "UF  1.5K  400.d.host") == 0);
+		CHECK(clif_maildir_flags("200.b.host:2,S") == CLIF_FLAG_SEEN);
+		CHECK(clif_maildir_flags("400.d.host:2,F") == CLIF_FLAG_FLAGGED);
+		CHECK(clif_maildir_flags("100.a.host") == 0);
 	}
 
 	struct clif_raw raw;
@@ -174,7 +178,7 @@ static void test_rescan(int box)
 	CHECK(!clif_state_is_marked(&state, "050.z.host"));
 	CHECK(find(&after, "100.a.host:2,S") != NULL);
 	const struct clif_message *moved = find(&after, "100.a.host:2,S");
-	CHECK(moved && moved->label[0] == ' ');
+	CHECK(moved && moved->label[0] == ' ' && moved->label[1] == ' ');
 
 	/* The same raw bytes are found under the new name. */
 	struct clif_raw raw;
@@ -220,30 +224,30 @@ static void test_describe(int rootfd)
 	CHECK(list.count == 5);
 	if (list.count == 5) {
 		CHECK(strcmp(list.messages[0].label,
-		             "N 2026-01-02  Ana Lima              Hello") == 0);
+		             "N  2026-01-02  Ana Lima              Hello") == 0);
 		/* No Date: the delivery time in the name. An escape inside an
 		 * encoded word is shown as U+FFFD. */
 		CHECK(strcmp(list.messages[1].label,
-		             "  2025-11-29  bare@example.org      Caf\xc3\xa9 "
+		             "   2025-11-29  bare@example.org      Caf\xc3\xa9 "
 		             "\xef\xbf\xbd[2J") == 0);
 		/* A bad Date also falls back; wide names fit 20 cells. */
 		CHECK(strcmp(list.messages[2].label,
-		             "  2025-11-29  \xe5\xbc\xb5\xe5\x81\x89\xe5\xbc\xb5"
+		             "   2025-11-29  \xe5\xbc\xb5\xe5\x81\x89\xe5\xbc\xb5"
 		             "\xe5\x81\x89\xe5\xbc\xb5\xe5\x81\x89\xe5\xbc\xb5"
 		             "\xe5\x81\x89\xe5\xbc\xb5\xe5\x81\x89  wide") == 0);
 		/* Unreadable: the size-and-key label (root reads it anyway). */
 		if (geteuid() != 0)
 			CHECK(strcmp(list.messages[3].label,
-			             "    17B  1764407200.M3.host") == 0);
+			             "     17B  1764407200.M3.host") == 0);
 		CHECK(strcmp(list.messages[4].label,
-		             "  ----------                        (no subject)") == 0);
+		             "   ----------                        (no subject)") == 0);
 	}
 	clif_maildir_list_free(&list);
 
 	/* Without the option the labels stay size and key. */
 	CHECK(clif_maildir_scan(fd, 0, &list) == 0);
 	CHECK(list.count == 5 &&
-	      strcmp(list.messages[0].label, "N   91B  1764400000.M1.host") == 0);
+	      strcmp(list.messages[0].label, "N    91B  1764400000.M1.host") == 0);
 	clif_maildir_list_free(&list);
 	CHECK(chmod(path, 0600) == 0);
 	close(fd);
@@ -260,6 +264,104 @@ static void test_empty(int rootfd)
 	CHECK(clif_maildir_scan(fd, 0, &list) == 0);
 	CHECK(list.count == 0 && list.messages == NULL && list.skipped == 0);
 	clif_maildir_list_free(&list);
+	close(fd);
+}
+
+static int rename_fail_count;
+static int rename_fail_after;
+
+static int failing_renameat(int olddirfd, const char *oldpath, int newdirfd,
+                            const char *newpath)
+{
+	(void)olddirfd;
+	(void)oldpath;
+	(void)newdirfd;
+	(void)newpath;
+	if (rename_fail_count++ >= rename_fail_after) {
+		errno = EIO;
+		return -1;
+	}
+	return renameat(olddirfd, oldpath, newdirfd, newpath);
+}
+
+static void test_flags(int rootfd)
+{
+	char path[256], newname[CLIF_MAILDIR_NAME_MAX];
+	struct stat st;
+
+	mkbox(".Flags");
+	put(".Flags/new/500.e.host", "Subject: fresh\n\n");
+	put(".Flags/cur/600.f.host:2,RS", "Subject: replied seen\n\n");
+	put(".Flags/cur/700.g.host:2,FS", "Subject: flagged seen\n\n");
+	put(".Flags/cur/800.h.host:2,F", "Subject: flagged unread\n\n");
+
+	int fd = clif_maildir_open(rootfd, ".Flags");
+	CHECK(fd >= 0);
+	if (fd < 0)
+		return;
+
+	/* new/ → cur/:2,S when marking Seen. */
+	CHECK(clif_maildir_set_flags(fd, "500.e.host", CLIF_FLAG_SEEN, 0,
+	                             newname, sizeof newname) == 0);
+	CHECK(strcmp(newname, "500.e.host:2,S") == 0);
+	snprintf(path, sizeof path, "%s/.Flags/cur/500.e.host:2,S", root);
+	CHECK(stat(path, &st) == 0);
+	snprintf(path, sizeof path, "%s/.Flags/new/500.e.host", root);
+	CHECK(stat(path, &st) < 0 && errno == ENOENT);
+
+	/* Clearing Seen keeps Replied (RS → R). */
+	CHECK(clif_maildir_set_flags(fd, "600.f.host:2,RS", 0, CLIF_FLAG_SEEN,
+	                             newname, sizeof newname) == 0);
+	CHECK(strcmp(newname, "600.f.host:2,R") == 0);
+	CHECK(clif_maildir_flags(newname) == CLIF_FLAG_REPLIED);
+
+	/* Flagged toggles preserve Seen (FS ↔ S). */
+	CHECK(clif_maildir_set_flags(fd, "700.g.host:2,FS", 0, CLIF_FLAG_FLAGGED,
+	                             newname, sizeof newname) == 0);
+	CHECK(strcmp(newname, "700.g.host:2,S") == 0);
+	CHECK(clif_maildir_set_flags(fd, "700.g.host:2,S", CLIF_FLAG_FLAGGED, 0,
+	                             newname, sizeof newname) == 0);
+	CHECK(strcmp(newname, "700.g.host:2,FS") == 0);
+
+	/* Unchanged name is a no-op success. */
+	CHECK(clif_maildir_set_flags(fd, "700.g.host:2,FS", CLIF_FLAG_FLAGGED, 0,
+	                             newname, sizeof newname) == 0);
+	CHECK(strcmp(newname, "700.g.host:2,FS") == 0);
+
+	/* Collision: target exists → EEXIST, source kept. */
+	put(".Flags/cur/800.h.host:2,FS", "collider\n");
+	errno = 0;
+	CHECK(clif_maildir_set_flags(fd, "800.h.host:2,F", CLIF_FLAG_SEEN, 0,
+	                             newname, sizeof newname) == -1 &&
+	      errno == EEXIST);
+	snprintf(path, sizeof path, "%s/.Flags/cur/800.h.host:2,F", root);
+	CHECK(stat(path, &st) == 0);
+
+	/* Escapes and unsafe names are refused. */
+	errno = 0;
+	CHECK(clif_maildir_set_flags(fd, "../tmp/x", CLIF_FLAG_SEEN, 0,
+	                             newname, sizeof newname) == -1 &&
+	      errno == EINVAL);
+	errno = 0;
+	CHECK(clif_maildir_set_flags(fd, "bad name", CLIF_FLAG_SEEN, 0,
+	                             newname, sizeof newname) == -1 &&
+	      errno == EINVAL);
+
+	/* Injected rename failure leaves the original file. */
+	put(".Flags/cur/900.i.host:2,S", "inject\n");
+	rename_fail_count = 0;
+	rename_fail_after = 0;
+	clif_maildir_renameat_hook = failing_renameat;
+	errno = 0;
+	CHECK(clif_maildir_set_flags(fd, "900.i.host:2,S", 0, CLIF_FLAG_SEEN,
+	                             newname, sizeof newname) == -1 &&
+	      errno == EIO);
+	clif_maildir_renameat_hook = NULL;
+	snprintf(path, sizeof path, "%s/.Flags/cur/900.i.host:2,S", root);
+	CHECK(stat(path, &st) == 0);
+	snprintf(path, sizeof path, "%s/.Flags/cur/900.i.host:2,", root);
+	CHECK(stat(path, &st) < 0 && errno == ENOENT);
+
 	close(fd);
 }
 
@@ -286,6 +388,7 @@ int main(void)
 		}
 		test_empty(rootfd);
 		test_describe(rootfd);
+		test_flags(rootfd);
 		close(rootfd);
 	}
 	int tmp = open("/tmp", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -299,6 +402,6 @@ int main(void)
 		fprintf(stderr, "test_maildir: %d failure(s)\n", failures);
 		return 1;
 	}
-	printf("test_maildir: open, scan, raw lookup and rescan identity passed\n");
+	printf("test_maildir: open, scan, flags, raw lookup and rescan identity passed\n");
 	return 0;
 }

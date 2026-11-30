@@ -9,6 +9,9 @@
  */
 #include "session.h"
 
+#include "accounts.h"
+#include "maildir.h"
+
 #include <errno.h>
 #include <limits.h>
 #include <stdarg.h>
@@ -38,8 +41,9 @@ static const struct clif_mailbox demo_mailboxes[] = {
 };
 
 static const struct clif_account demo_accounts[] = {
-	{ "personal", "personal", demo_mailboxes, sizeof demo_mailboxes / sizeof demo_mailboxes[0] },
-	{ "work", "work", NULL, 0 },
+	{ "personal", "personal", demo_mailboxes,
+	  sizeof demo_mailboxes / sizeof demo_mailboxes[0], NULL },
+	{ "work", "work", NULL, 0, NULL },
 };
 
 static const struct clif_snapshot demo_snapshot = {
@@ -109,6 +113,66 @@ static long page_rows(const struct clif_session *s)
 	return rows > 1 ? rows : 1;
 }
 
+/* Toggle Seen or Flagged on the cursor message and refresh the mailbox. */
+static int toggle_cursor_flag(struct clif_session *s, unsigned flag)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	const struct clif_message *msg = NULL;
+	int rootfd = -1, boxfd = -1;
+	char newname[CLIF_MAILDIR_NAME_MAX];
+	unsigned have;
+	int rc = -1;
+
+	if (!s->snapshot || !s->state.cursor_key)
+		return -1;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box)
+		return -1;
+	for (size_t i = 0; i < box->message_count; i++) {
+		if (clif_state_at_cursor(&s->state, box->messages[i].filename)) {
+			msg = &box->messages[i];
+			break;
+		}
+	}
+	if (!msg)
+		return -1;
+
+	have = clif_maildir_flags(msg->filename);
+
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0)
+		return -1;
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd < 0)
+		goto done;
+	if (have & flag)
+		rc = clif_maildir_set_flags(boxfd, msg->filename, 0, flag,
+		                            newname, sizeof newname);
+	else
+		rc = clif_maildir_set_flags(boxfd, msg->filename, flag, 0,
+		                            newname, sizeof newname);
+	if (rc < 0)
+		goto done;
+	if (clif_accounts_refresh_mailbox(s->snapshot, account->id, box->id) < 0) {
+		rc = -1;
+		goto done;
+	}
+	rc = clif_state_reconcile(&s->state, s->snapshot);
+
+done:
+	{
+		int saved = errno;
+		if (boxfd >= 0)
+			close(boxfd);
+		if (rootfd >= 0)
+			close(rootfd);
+		errno = saved;
+	}
+	return rc;
+}
+
 /* Cursor step for a [messages] navigation key, or 0 for another key. */
 static long message_step(const struct clif_session *s, const tam_key_event_t *ev)
 {
@@ -176,6 +240,13 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 				s->need_draw = true;
 			return CLIF_KEY_MOVE;
 		}
+		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		    (ev->codepoint == 'u' || ev->codepoint == '*')) {
+			if (toggle_cursor_flag(s, ev->codepoint == 'u' ?
+			                       CLIF_FLAG_SEEN : CLIF_FLAG_FLAGGED) == 0)
+				s->need_draw = true;
+			return CLIF_KEY_FLAG;
+		}
 	}
 	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
 		switch (ev->codepoint) {
@@ -238,11 +309,13 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 }
 
 int clif_session_run(const struct clif_config *cfg,
-                     const struct clif_snapshot *snapshot, char *err, size_t errlen)
+                     struct clif_snapshot *snapshot, char *err, size_t errlen)
 {
 	struct clif_session s;
 	unsigned char buf[512];
 	int status = 0;
+	/* Demo is const; flag toggles no-op without a maildir path. */
+	static struct clif_snapshot demo = { 0 };
 
 	clif_session_init(&s, cfg, getenv("TERM"), getenv("NO_COLOR"));
 	if (tam_tty_open(&s.tty, STDIN_FILENO, STDOUT_FILENO) < 0) {
@@ -254,8 +327,10 @@ int clif_session_run(const struct clif_config *cfg,
 		return 0;
 	}
 
-	if (!snapshot || snapshot->account_count == 0)
-		snapshot = &demo_snapshot;
+	if (!snapshot || snapshot->account_count == 0) {
+		demo = demo_snapshot;
+		snapshot = &demo;
+	}
 	s.snapshot = snapshot;
 	if (clif_state_reconcile(&s.state, snapshot) < 0) {
 		set_err(err, errlen, "cannot initialize mailbox state: out of memory");

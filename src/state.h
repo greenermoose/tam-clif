@@ -33,6 +33,8 @@ struct clif_account {
 	const char *label;
 	const struct clif_mailbox *mailboxes;
 	size_t mailbox_count;
+	/* Configured Maildir++ root (owned with the account), or NULL. */
+	const char *maildir;
 };
 
 struct clif_snapshot {

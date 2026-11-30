@@ -27,6 +27,7 @@ void clif_accounts_free(struct clif_snapshot *snapshot)
 		}
 		free((void *)account->mailboxes);
 		free((char *)account->id);
+		free((char *)account->maildir);
 	}
 	free((void *)snapshot->accounts);
 	*snapshot = (struct clif_snapshot){ 0 };
@@ -237,6 +238,12 @@ static int account_key(void *user, const char *section, const char *key,
 	else if (discover(p->current, value, p->snapshot.account_count == 1) < 0) {
 		snprintf(p->detail, sizeof p->detail, "'maildir': %s", strerror(errno));
 		p->problem = p->detail;
+	} else {
+		char *path = strdup(value);
+		if (!path)
+			p->problem = "out of memory";
+		else
+			p->current->maildir = path;
 	}
 	return p->problem != NULL;
 }
@@ -307,4 +314,60 @@ int clif_accounts_load_default(struct clif_snapshot *out, char *err,
 	int rc = clif_accounts_load(path, out, err, errlen);
 	free(path);
 	return rc;
+}
+
+int clif_accounts_refresh_mailbox(struct clif_snapshot *snapshot,
+                                  const char *account_id,
+                                  const char *mailbox_id)
+{
+	if (!snapshot || !account_id || !mailbox_id)
+		return -1;
+
+	struct clif_account *account = NULL;
+	for (size_t i = 0; i < snapshot->account_count; i++) {
+		if (strcmp(snapshot->accounts[i].id, account_id) == 0) {
+			account = (struct clif_account *)&snapshot->accounts[i];
+			break;
+		}
+	}
+	if (!account || !account->maildir) {
+		errno = ENOENT;
+		return -1;
+	}
+
+	struct clif_mailbox *box = NULL;
+	for (size_t i = 0; i < account->mailbox_count; i++) {
+		if (strcmp(account->mailboxes[i].id, mailbox_id) == 0) {
+			box = (struct clif_mailbox *)&account->mailboxes[i];
+			break;
+		}
+	}
+	if (!box) {
+		errno = ENOENT;
+		return -1;
+	}
+
+	int rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0)
+		return -1;
+	int boxfd = clif_maildir_open(rootfd, mailbox_id);
+	int saved = errno;
+	close(rootfd);
+	errno = saved;
+	if (boxfd < 0)
+		return -1;
+
+	unsigned opts = strcmp(mailbox_id, ".") == 0 ? CLIF_SCAN_DESCRIBE : 0;
+	struct clif_maildir_list list;
+	int rc = clif_maildir_scan(boxfd, opts, &list);
+	saved = errno;
+	close(boxfd);
+	errno = saved;
+	if (rc < 0)
+		return -1;
+
+	clif_maildir_free_messages(box->messages, box->message_count);
+	box->messages = list.messages;
+	box->message_count = list.count;
+	return 0;
 }

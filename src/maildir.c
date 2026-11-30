@@ -4,6 +4,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,6 +14,17 @@
 #include <unistd.h>
 
 #include "header.h"
+
+int (*clif_maildir_renameat_hook)(int, const char *, int, const char *) = NULL;
+
+static int do_renameat(int olddirfd, const char *oldpath, int newdirfd,
+                       const char *newpath)
+{
+	if (clif_maildir_renameat_hook)
+		return clif_maildir_renameat_hook(olddirfd, oldpath, newdirfd,
+		                                  newpath);
+	return renameat(olddirfd, oldpath, newdirfd, newpath);
+}
 
 int clif_maildir_open_root(const char *value)
 {
@@ -261,16 +273,32 @@ static void format_size(char out[24], off_t size)
 		snprintf(out, 24, "%4llu%c", n, units[u]);
 }
 
+/* First status cell: N (new/), U (unread in cur/), space (Seen). Second: F or
+ * space. Marks stay in the layout's separate column. */
+static void status_chars(const struct entry *e, char *a, char *b)
+{
+	unsigned flags = clif_maildir_flags(e->name);
+
+	if (e->is_new)
+		*a = 'N';
+	else if (flags & CLIF_FLAG_SEEN)
+		*a = ' ';
+	else
+		*a = 'U';
+	*b = (flags & CLIF_FLAG_FLAGGED) ? 'F' : ' ';
+}
+
 static char *message_label(const struct entry *e)
 {
-	char size[24];
+	char size[24], st0, st1;
 	format_size(size, e->size);
+	status_chars(e, &st0, &st1);
 	size_t cells = strlen(size) > 5 ? strlen(size) : 5;
-	size_t len = 2 + cells + 2 + e->key + 1;
+	size_t len = 3 + cells + 2 + e->key + 1;
 	char *label = malloc(len);
 	if (label)
-		snprintf(label, len, "%c %5s  %.*s", e->is_new ? 'N' : ' ', size,
-		         (int)e->key, e->name);
+		snprintf(label, len, "%c%c %5s  %.*s", st0, st1, size, (int)e->key,
+		         e->name);
 	return label;
 }
 
@@ -309,22 +337,23 @@ static void format_date(char out[16], const struct clif_header *h,
 		strcpy(out, "----------");
 }
 
-/* "N 2026-11-29  Sender               Subject" from a parsed header. */
+/* "NF 2026-11-29  Sender               Subject" from a parsed header. */
 static char *described_label(const struct entry *e, const struct clif_header *h)
 {
-	char date[16], who[4 * SENDER_CELLS + 1];
+	char date[16], who[4 * SENDER_CELLS + 1], st0, st1;
 	const char *from = h->from.name[0] ? h->from.name : h->from.addr;
 	const char *subject = h->subject[0] ? h->subject : "(no subject)";
 
 	format_date(date, h, e->name);
+	status_chars(e, &st0, &st1);
 	int width = tam_uni_fit(from, strlen(from), SENDER_CELLS, who, sizeof who);
 	int pad = width >= 0 && width < SENDER_CELLS ? SENDER_CELLS - width : 0;
-	size_t len = 2 + strlen(date) + 2 + strlen(who) + (size_t)pad + 2 +
+	size_t len = 3 + strlen(date) + 2 + strlen(who) + (size_t)pad + 2 +
 	             strlen(subject) + 1;
 	char *label = malloc(len);
 	if (label)
-		snprintf(label, len, "%c %s  %s%*s  %s", e->is_new ? 'N' : ' ', date,
-		         who, pad, "", subject);
+		snprintf(label, len, "%c%c %s  %s%*s  %s", st0, st1, date, who, pad,
+		         "", subject);
 	return label;
 }
 
@@ -446,4 +475,206 @@ int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
 	}
 	errno = ENOENT;
 	return -1;
+}
+
+static char flag_letter(unsigned bit)
+{
+	switch (bit) {
+	case CLIF_FLAG_DRAFT:
+		return 'D';
+	case CLIF_FLAG_FLAGGED:
+		return 'F';
+	case CLIF_FLAG_REPLIED:
+		return 'R';
+	case CLIF_FLAG_SEEN:
+		return 'S';
+	case CLIF_FLAG_TRASHED:
+		return 'T';
+	default:
+		return '\0';
+	}
+}
+
+static unsigned flag_bit(unsigned char c)
+{
+	switch (c) {
+	case 'D':
+		return CLIF_FLAG_DRAFT;
+	case 'F':
+		return CLIF_FLAG_FLAGGED;
+	case 'R':
+		return CLIF_FLAG_REPLIED;
+	case 'S':
+		return CLIF_FLAG_SEEN;
+	case 'T':
+		return CLIF_FLAG_TRASHED;
+	default:
+		return 0;
+	}
+}
+
+unsigned clif_maildir_flags(const char *filename)
+{
+	const char *suffix;
+	unsigned flags = 0;
+
+	if (!filename)
+		return 0;
+	suffix = strstr(filename, ":2,");
+	if (!suffix)
+		return 0;
+	for (suffix += 3; *suffix; suffix++)
+		flags |= flag_bit((unsigned char)*suffix);
+	return flags;
+}
+
+/* Collect every flag letter (known and unknown) after ":2,". */
+static void read_flag_letters(const char *filename, bool present[128])
+{
+	const char *suffix = strstr(filename, ":2,");
+
+	memset(present, 0, 128 * sizeof *present);
+	if (!suffix)
+		return;
+	for (suffix += 3; *suffix; suffix++) {
+		unsigned char c = (unsigned char)*suffix;
+		if (c < 128)
+			present[c] = true;
+	}
+}
+
+static void apply_flag_bits(bool present[128], unsigned set, unsigned clear)
+{
+	static const unsigned bits[] = {
+		CLIF_FLAG_DRAFT, CLIF_FLAG_FLAGGED, CLIF_FLAG_REPLIED,
+		CLIF_FLAG_SEEN, CLIF_FLAG_TRASHED
+	};
+
+	for (size_t i = 0; i < sizeof bits / sizeof bits[0]; i++) {
+		char c = flag_letter(bits[i]);
+		if (set & bits[i])
+			present[(unsigned char)c] = true;
+		if (clear & bits[i])
+			present[(unsigned char)c] = false;
+	}
+}
+
+/* Build key:2,<flags in ASCII order>. Returns length, or -1 if it will not
+ * fit. */
+static int format_flagged_name(const char *filename, const bool present[128],
+                               char *out, size_t outlen)
+{
+	size_t key = key_length(filename);
+	size_t n = 0;
+	char flags[128];
+	size_t nflags = 0;
+
+	for (int c = 0; c < 128; c++)
+		if (present[c])
+			flags[nflags++] = (char)c;
+	if (key > SIZE_MAX - 4 || key + 3 + nflags + 1 > outlen) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	memcpy(out, filename, key);
+	n = key;
+	out[n++] = ':';
+	out[n++] = '2';
+	out[n++] = ',';
+	memcpy(out + n, flags, nflags);
+	n += nflags;
+	out[n] = '\0';
+	return (int)n;
+}
+
+/* Open cur/ then new/ and find filename. Sets *subdir to "cur" or "new". */
+static int locate_message(int mailboxfd, const char *filename, int *dirfd,
+                          const char **subdir)
+{
+	static const char *const subs[] = { "cur", "new" };
+
+	for (size_t i = 0; i < sizeof subs / sizeof subs[0]; i++) {
+		int fd = openat(mailboxfd, subs[i], CLIF_DIR_FLAGS);
+		if (fd < 0)
+			return -1;
+		if (faccessat(fd, filename, F_OK, AT_SYMLINK_NOFOLLOW) == 0) {
+			*dirfd = fd;
+			*subdir = subs[i];
+			return 0;
+		}
+		int saved = errno;
+		close(fd);
+		if (saved != ENOENT) {
+			errno = saved;
+			return -1;
+		}
+	}
+	errno = ENOENT;
+	return -1;
+}
+
+int clif_maildir_set_flags(int mailboxfd, const char *filename,
+                           unsigned set, unsigned clear,
+                           char *out, size_t outlen)
+{
+	bool present[128];
+	char newname[CLIF_MAILDIR_NAME_MAX];
+	int srcfd = -1, curfd = -1, destfd;
+	const char *subdir = NULL;
+	int rc = -1;
+
+	if (!safe_name(filename) || (set & clear) != 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	read_flag_letters(filename, present);
+	apply_flag_bits(present, set, clear);
+	if (format_flagged_name(filename, present, newname, sizeof newname) < 0)
+		return -1;
+	if (locate_message(mailboxfd, filename, &srcfd, &subdir) < 0)
+		return -1;
+
+	/* Flag changes always land in cur/; new/ has no info suffix. */
+	if (strcmp(subdir, "cur") == 0) {
+		destfd = srcfd;
+	} else {
+		curfd = openat(mailboxfd, "cur", CLIF_DIR_FLAGS);
+		if (curfd < 0)
+			goto done;
+		destfd = curfd;
+	}
+
+	if (out && outlen < strlen(newname) + 1) {
+		errno = ENAMETOOLONG;
+		goto done;
+	}
+	if (destfd == srcfd && strcmp(filename, newname) == 0) {
+		rc = 0;
+		goto done;
+	}
+
+	/* Refuse to replace an existing different file. */
+	if (faccessat(destfd, newname, F_OK, AT_SYMLINK_NOFOLLOW) == 0) {
+		errno = EEXIST;
+		goto done;
+	}
+	if (errno != ENOENT)
+		goto done;
+
+	if (do_renameat(srcfd, filename, destfd, newname) < 0)
+		goto done;
+	rc = 0;
+
+done:
+	if (rc == 0 && out)
+		memcpy(out, newname, strlen(newname) + 1);
+	{
+		int saved = errno;
+		if (srcfd >= 0)
+			close(srcfd);
+		if (curfd >= 0)
+			close(curfd);
+		errno = saved;
+	}
+	return rc;
 }

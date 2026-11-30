@@ -110,9 +110,9 @@ static void test_navigation(void)
 		snprintf(names[i], sizeof names[i], "m%02d", i);
 		messages[i] = (struct clif_message){ names[i], names[i] };
 	}
-	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 30 }};
-	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
-	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 30 }};
+	struct clif_account accounts[] = {{ "personal", "personal", boxes, 1, NULL }};
+	struct clif_snapshot snapshot = { accounts, 1 };
 	struct clif_config cfg;
 	struct clif_session s;
 	tam_key_parser_t p;
@@ -153,6 +153,14 @@ static void test_navigation(void)
 			        clif_state_cursor_index(&s.state, &boxes[0]), want);
 		CHECK(clif_state_cursor_index(&s.state, &boxes[0]) == (size_t)want);
 	}
+
+	/* u and * report FLAG even without a maildir path to rename. */
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "u*", 2) == 2);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FLAG);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FLAG);
 	clif_state_free(&s.state);
 	clif_config_free(&cfg);
 }
@@ -385,7 +393,7 @@ static bool run_pty_linux(const char *bin)
 		if (!first || !second || first >= second || !inbox || !nested ||
 		    inbox >= nested || !strstr(out, "Caf?") || !strstr(out, "Bad?Name") ||
 		    strstr(out, "SecondOnly") ||
-		    !strstr(out, "N 2026-01-01  Fixture Sender        Fixture") ||
+		    !strstr(out, "N  2026-01-01  Fixture Sender        Fixture") ||
 		    strstr(out, "second-account-message") ||
 		    strstr(out, "Welcome to tam-clif"))
 			goto cleanup;

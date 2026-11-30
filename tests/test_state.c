@@ -34,7 +34,7 @@ static void test_rescan(void)
 {
 	const struct clif_message shared[] = {{ "marked", "Other copy" }};
 	const struct clif_mailbox work[] = {{ "inbox", "Inbox", shared, 1 }};
-	const struct clif_account other = { "work", "Work", work, 1 };
+	const struct clif_account other = { "work", "Work", work, 1, NULL };
 	char account_id[] = "personal";
 	char box_id[] = "inbox";
 	char cursor_name[] = "cursor";
@@ -45,7 +45,7 @@ static void test_rescan(void)
 	};
 	const struct clif_mailbox orig_boxes[] = {{ box_id, "Inbox", original, 4 }};
 	const struct clif_account orig_accounts[] = {
-		{ account_id, "Personal", orig_boxes, 1 }, other
+		{ account_id, "Personal", orig_boxes, 1, NULL }, other
 	};
 	const struct clif_snapshot initial = { orig_accounts, 2 };
 	struct clif_state state = {0};
@@ -73,7 +73,7 @@ static void test_rescan(void)
 		{ "archive", "Archive", shared, 1 }, { "inbox", "Inbox", rebuilt, 4 },
 	};
 	const struct clif_account accounts[] = {
-		other, { "personal", "Personal", boxes, 2 },
+		other, { "personal", "Personal", boxes, 2, NULL },
 	};
 	const struct clif_snapshot reordered = { accounts, 2 };
 
@@ -89,7 +89,7 @@ static void test_rescan(void)
 		{ "inbox", "Inbox", shared, 1 }, { "archive", "Archive", shared, 1 },
 	};
 	const struct clif_account reduced[] = {
-		{ "personal", "Personal", remaining, 2 },
+		{ "personal", "Personal", remaining, 2, NULL },
 	};
 	const struct clif_snapshot missing_cursor = { reduced, 1 };
 	CHECK(clif_state_reconcile(&state, &missing_cursor) == 0);
@@ -100,7 +100,7 @@ static void test_rescan(void)
 	CHECK(clif_state_set_mark(&state, &missing_cursor, "marked", true) == 0);
 
 	const struct clif_account no_inbox[] = {
-		{ "personal", "Personal", &remaining[1], 1 },
+		{ "personal", "Personal", &remaining[1], 1, NULL },
 	};
 	const struct clif_snapshot missing_box = { no_inbox, 1 };
 	CHECK(clif_state_reconcile(&state, &missing_box) == 0);
@@ -115,7 +115,7 @@ static void test_rescan(void)
 	CHECK(clif_state_reconcile(&state, &reordered) == 0);
 	CHECK(clif_state_reconcile(&state, &missing_box) == 0);
 	CHECK(clif_state_reconcile(&state, &missing_cursor) == 0);
-	const struct clif_account inbox_only = { "personal", "Personal", remaining, 1 };
+	const struct clif_account inbox_only = { "personal", "Personal", remaining, 1, NULL };
 	const struct clif_snapshot only_inbox = { &inbox_only, 1 };
 	CHECK(clif_state_reconcile(&state, &only_inbox) == 0);
 	CHECK(clif_state_set_mark(&state, &only_inbox, "marked", true) == 0);
@@ -140,8 +140,8 @@ static void test_move(void)
 		messages[i] = (struct clif_message){ names[i], names[i] };
 	const struct clif_mailbox boxes[] = {{ "inbox", "Inbox", messages, 5 }};
 	const struct clif_mailbox empty_box[] = {{ "inbox", "Inbox", NULL, 0 }};
-	const struct clif_account accounts[] = {{ "a", "A", boxes, 1 }};
-	const struct clif_account empty_acct[] = {{ "a", "A", empty_box, 1 }};
+	const struct clif_account accounts[] = {{ "a", "A", boxes, 1, NULL }};
+	const struct clif_account empty_acct[] = {{ "a", "A", empty_box, 1, NULL }};
 	const struct clif_snapshot snapshot = { accounts, 1 };
 	const struct clif_snapshot empty = { empty_acct, 1 };
 	struct clif_state state = {0};

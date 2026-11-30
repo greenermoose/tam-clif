@@ -65,4 +65,31 @@ void clif_maildir_list_free(struct clif_maildir_list *list);
 int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
                      struct clif_raw *out);
 
+/* Known Maildir info flags after ":2,". Unknown letters are kept on rewrite. */
+enum clif_mail_flag {
+	CLIF_FLAG_SEEN = 1u << 0,	/* S */
+	CLIF_FLAG_REPLIED = 1u << 1,	/* R */
+	CLIF_FLAG_FLAGGED = 1u << 2,	/* F */
+	CLIF_FLAG_TRASHED = 1u << 3,	/* T */
+	CLIF_FLAG_DRAFT = 1u << 4	/* D */
+};
+
+/* Basename buffer for a rewritten Maildir name (key + ":2," + flags). */
+#define CLIF_MAILDIR_NAME_MAX 256
+
+/* Known flags from the ":2," suffix, or 0 when the name has none. */
+unsigned clif_maildir_flags(const char *filename);
+
+/* Set and clear known flags with one atomic renameat under mailboxfd.
+ * new/ mail moves to cur/. Unchanged names return 0 without renaming.
+ * On success, writes the new basename into out when out is not NULL.
+ * Collision (EEXIST) and bad names leave the file untouched. */
+int clif_maildir_set_flags(int mailboxfd, const char *filename,
+                           unsigned set, unsigned clear,
+                           char *out, size_t outlen);
+
+/* Tests may point this at a stub; NULL uses renameat. */
+extern int (*clif_maildir_renameat_hook)(int olddirfd, const char *oldpath,
+                                         int newdirfd, const char *newpath);
+
 #endif

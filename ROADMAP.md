@@ -96,7 +96,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.2.1** | Raw-source message records: bounded reads, raw bytes authoritative, stable Maildir filename and `Message-ID` identity, no derived state treated as canonical | Done |
 | **0.2.2** | Message-list cursor keys: `Up`/`Down`, `j`/`k`, `Home`/`End`, `g`/`G`, `PageUp`/`PageDown`, `b`/`Space` move the cursor by stable key, and the pane scrolls to keep it in view | Done |
 | **0.2.3** | Bounded RFC 5322 / RFC 2047 header parsing: `From`, `To`, `Cc`, `Date`, `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word decoding and adversarial header fixtures; INBOX labels show date, sender and subject | Done |
-| **0.2.4** | Maildir flags and atomic updates: `S`/`R`/`F`/`T`/`D` parsing, Seen and Flagged toggles, collision-safe atomic rename inside the account tree | Planned |
+| **0.2.4** | Maildir flags and atomic updates: `S`/`R`/`F`/`T`/`D` parsing, Seen and Flagged toggles, collision-safe atomic rename inside the account tree | Done |
 | **0.2.5** | Virtualized message list and folder switching: `[messages]` sort keys, folder-list navigation, large-store viewport, mark-read-on-open path, cursor and marks stable across background rescan | Planned |
 
 ### Phase P3: MIME viewer and filter pipeline (0.3.0–0.3.3) — [P3-mime-and-filters.md](plans/P3-mime-and-filters.md)

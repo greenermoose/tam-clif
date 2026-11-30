@@ -24,8 +24,9 @@ enum clif_key_action {
 	CLIF_KEY_QUIT,		/* Ctrl+Q: leave the session */
 	CLIF_KEY_FOCUS_NEXT,	/* Tab: next pane */
 	CLIF_KEY_FOCUS_PREV,	/* Shift+Tab or Alt+I: previous pane */
-	CLIF_KEY_MOVE		/* message list: Up/Down, j/k, Home/End, g/G,
+	CLIF_KEY_MOVE,		/* message list: Up/Down, j/k, Home/End, g/G,
 				 * PageUp/PageDown, b/Space */
+	CLIF_KEY_FLAG		/* message list: u Seen, * Flagged */
 };
 
 struct clif_display {
@@ -41,7 +42,9 @@ struct clif_session {
 	struct clif_display display;
 	struct clif_layout layout;
 	struct clif_state state;
-	const struct clif_snapshot *snapshot;	/* borrowed; NULL in key tests */
+	/* Borrowed; owned snapshots may be refreshed after flag renames.
+	 * NULL in key tests. */
+	struct clif_snapshot *snapshot;
 	bool running;
 	bool need_draw;
 	bool clear_screen;
@@ -65,9 +68,10 @@ enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev);
 
 /* Run the interactive session on stdin/stdout, borrowing the snapshot.
- * An empty or NULL snapshot selects the demo. Without a terminal, return 0.
- * 0 on success, -1 with a message in err otherwise. */
+ * An empty or NULL snapshot selects the demo. Owned account snapshots may
+ * be refreshed in place after Seen/Flagged toggles. Without a terminal,
+ * return 0. 0 on success, -1 with a message in err otherwise. */
 int clif_session_run(const struct clif_config *cfg,
-                     const struct clif_snapshot *snapshot, char *err, size_t errlen);
+                     struct clif_snapshot *snapshot, char *err, size_t errlen);
 
 #endif

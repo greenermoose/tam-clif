@@ -92,7 +92,7 @@ static void test_render(void)
 	const char *status = "STATUS-LINE";
 	const struct clif_message messages[] = {{ "a", "Example message" }};
 	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 1 }};
-	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1, NULL }};
 	const struct clif_snapshot snapshot = { accounts, 1 };
 	struct clif_state state = {0};
 
@@ -158,7 +158,7 @@ static void test_scroll(void)
 		messages[i] = (struct clif_message){ names[i], labels[i] };
 	}
 	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 40 }};
-	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1, NULL }};
 	const struct clif_snapshot snapshot = { accounts, 1 };
 	struct clif_state state = {0};
 	struct clif_config cfg;

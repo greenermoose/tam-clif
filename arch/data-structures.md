@@ -82,11 +82,16 @@ isolates become U+FFFD, so an escape hidden in an encoded word cannot
 reach the terminal. No iconv: results match on glibc and musl.
 
 `clif_maildir_scan` takes `CLIF_SCAN_DESCRIBE` to read each header
-while listing and label the message `N 2026-11-29  <sender in 20
+while listing and label the message `N  2026-11-29  <sender in 20
 cells>  <subject>`, with the date in local time. Without a usable Date
 the delivery time at the start of the Maildir name is shown; a header
 that cannot be read keeps the size-and-key label. Startup describes
 INBOX. In 0.2.5 the virtualized list describes only the visible rows.
+
+The two status cells before the date are new/unread/seen and flagged:
+`N` for `new/`, `U` for unread mail in `cur/`, a space when Seen is
+set, and `F` in the second cell when Flagged is set. The layout's mark
+column is separate and still shows selection marks.
 
 ## Cursor movement (0.2.2)
 
@@ -96,3 +101,15 @@ message's key, never its row. The renderer finds the cursor's row when
 it draws and scrolls the message pane just far enough to show it. The
 scroll position is not stored; the virtualized viewport in 0.2.5 owns
 it.
+
+## Maildir flags (0.2.4)
+
+`clif_maildir_flags` reads the known letters after `:2,`
+(`S`/`R`/`F`/`T`/`D`). `clif_maildir_set_flags` applies set and clear
+masks with one `renameat` under the mailbox's `cur/` and `new/`
+descriptors (`O_NOFOLLOW`). Mail in `new/` moves to `cur/` with an
+info suffix. Unknown flag letters are kept and rewritten in ASCII
+order. A colliding target name fails with `EEXIST` and leaves the
+source file. `u` toggles Seen and `*` toggles Flagged on the cursor
+message; the account loader rescans that mailbox and reconciles state
+by key. Bulk actions and undo arrive in P4.

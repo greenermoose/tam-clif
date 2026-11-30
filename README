@@ -10,7 +10,8 @@ with sub-megabyte memory overhead and first-class Linux virtual console
 
 Status: early development (0.2.x). It reads accounts.ini, discovers
 Maildir++ folders and lists the first account's INBOX with each
-message's date, sender and subject; it cannot yet show or send a
+message's date, sender and subject; `u` and `*` toggle Seen and
+Flagged by atomic Maildir rename. It cannot yet show or send a
 message. See ROADMAP.md for the phases and milestones.
 
 Follows the tam-idol 1.3.0 standard
