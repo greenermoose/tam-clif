@@ -3,6 +3,7 @@ W14 HEADER PARSER AND MESSAGE LABELS
 Date: 2026-11-30
 AI harness: Claude Code 2.1.332
 AI model: claude-opus-5-5
+Commits: 130256c
 Continues: W13
 
 GUIDANCE
@@ -11,6 +12,8 @@ GUIDANCE
   Fred chose two things for 0.2.3: INBOX labels show date, sender and
   subject now ("Show them now"), and charsets are built in ("Built-in
   four": UTF-8, US-ASCII, ISO-8859-1, Windows-1252; no iconv).
+  Fred, after running sh playpen/try.sh on 0.2.3 (130256c): "Works."
+  This accepts 0.2.3.
 
 DONE
 
@@ -45,5 +48,5 @@ FAILED
 
 HANDOFF
 
-  - 0.2.3 waits for Fred to try sh playpen/try.sh. Then 0.2.4: Maildir
-    flags and atomic Seen/Flagged renames.
+  - 0.2.3 is accepted. Next is 0.2.4: Maildir flags and atomic
+    Seen/Flagged renames.

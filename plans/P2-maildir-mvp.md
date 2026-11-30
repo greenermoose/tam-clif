@@ -1,7 +1,6 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0–0.2.2 done; 0.2.3 built, waiting for
-  Fred's trial
+- **Status:** In progress. 0.2.0–0.2.3 done; 0.2.4 is next
 - **Versions:** 0.2.0–0.2.5
 
 ## Goal

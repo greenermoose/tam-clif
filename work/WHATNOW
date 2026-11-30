@@ -8,7 +8,7 @@ Updated: 2026-11-30, with W14
 
 STATE
 
-  0.2.3 on dev, waiting for Fred's trial. P1 and 0.2.0-0.2.2 are done.
+  0.2.3 on dev. P1 and 0.2.0-0.2.3 are done (Fred: "Works.").
   Startup loads strict accounts.ini, discovers Maildir++ folders and
   lists the first account's INBOX, labelled with date, sender and
   subject from each header (src/header.c, src/text.c; RFC 2047 with
@@ -20,21 +20,17 @@ STATE
 
 NEXT
 
-  1. When Fred accepts 0.2.3, mark it Done in ROADMAP.md and
-     plans/P2-maildir-mvp.md.
-  2. 0.2.4 in plans/P2-maildir-mvp.md: parse Maildir flags (S, R, F,
+  1. 0.2.4 in plans/P2-maildir-mvp.md: parse Maildir flags (S, R, F,
      T, D) from the ":2," suffix and toggle Seen and Flagged by atomic
      rename inside cur/, never writing outside the account tree. Test
      with failure injection on synthetic stores.
-  3. Before using an aerc idea in code, run tools/pull-references and
+  2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  Try 0.2.3: sh playpen/try.sh, Tab twice, End. The last five messages
-  show encoded-word senders and subjects, an unknown charset left as
-  written, "(no subject)" and escapes shown as marks.
+  Nothing. sh playpen/try.sh opens a made-up store for later trials.
 
 
 WATCH OUT
