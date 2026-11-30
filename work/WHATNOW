@@ -8,9 +8,9 @@ Updated: 2026-11-30, with W13 (continued)
 
 STATE
 
-  0.2.2 on dev. P1 and 0.2.0-0.2.2 are done (Fred: "Works."). Startup loads strict
-  accounts.ini, discovers Maildir++ folders and lists the first
-  account's INBOX (N for new/, size, key). Up/Down, j/k, Home/End,
+  0.2.2 on dev. P1 and 0.2.0-0.2.2 are done (Fred: "Works."). Startup
+  loads strict accounts.ini, discovers Maildir++ folders and lists the
+  first account's INBOX (N for new/, size, key). Up/Down, j/k, Home/End,
   g/G, PageUp/PageDown and b/Space move the message cursor by stable
   key; the pane scrolls to keep it in view. src/raw.c reads bounded raw
   header records on demand; src/maildir.c scans without opening mail.
