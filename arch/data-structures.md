@@ -24,3 +24,31 @@ Terminal resize recomputes geometry independently of pane focus.
 
 The separation of state by lifetime follows the ownership and identity
 principles in [Omamail's architecture](https://github.com/huacnlee/omamail/blob/main/docs/ARCHITECTURE.md#state-ownership).
+
+## Maildir messages and raw records (0.2.1)
+
+`src/maildir.c` lists a mailbox's `new/` and `cur/` without opening any
+message. Every directory is opened relative to the pinned account root
+with `O_NOFOLLOW`. Only regular files with printable ASCII names that do
+not start with a period are listed; links, other file types and unsafe
+names are counted as skipped. A message's key is its name before `:2,`.
+When the same key is in both `new/` and `cur/` (mid-move), the `cur/`
+file is listed and the other one counted as skipped. Messages are sorted
+by key, which for Maildir unique names is roughly arrival order. The
+label shows `N` for `new/`, the size and the key.
+
+`src/raw.c` reads one message's header section on demand, in 4 KiB
+reads that stop at the blank line, never past a cap (256 KiB by
+default). The body is not read. The record keeps the exact header bytes
+and flags a missing blank line within the cap (truncated), NUL bytes and
+bare CRs. The raw bytes are the only authority: field values are derived
+from them each time and never written back, so a parser fix applies to
+mail already on disk. A field lookup unfolds continuation lines and
+refuses a value holding NUL, CR, LF or another control byte, or one
+longer than the RFC 5322 line limit of 998 bytes.
+
+Because the key ignores flags and the `new/`/`cur/` directory, a rescan
+after `mbsync` renames a message keeps its cursor and marks. Raw access
+looks in `cur/` and then `new/` by name, so a move between scan and read
+is still found. `Message-ID` is read from the raw record when threading
+needs it (P4); it is not the list key.

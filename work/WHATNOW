@@ -3,22 +3,25 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W12
+Updated: 2026-11-30, with W13
 
 
 STATE
 
-  0.2.0 on dev. Fred passed the 0.1.5 terminal trial and P1 is done.
-  Startup loads strict accounts.ini and discovers Maildir++ folders.
-  The terminal shows account tabs and the first account's folders.
+  0.2.1 on dev. P1 and 0.2.0 are done. Startup loads strict
+  accounts.ini, discovers Maildir++ folders and lists the first
+  account's INBOX (N for new/, size, key). src/raw.c reads bounded raw
+  header records on demand; src/maildir.c scans without opening mail.
   Without accounts it shows the demo. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. After the synthetic-store trial, start 0.2.1 in
-     plans/P2-maildir-mvp.md. Build bounded raw-message records from
-     synthetic cur and new entries, preserving identity across rescans.
+  1. After the 0.2.1 trial, start 0.2.2 in plans/P2-maildir-mvp.md:
+     RFC 5322 / RFC 2047 parsing of From, To, Cc, Date, Subject,
+     Message-ID, In-Reply-To and References on top of clif_raw_field
+     (src/raw.c), with an adversarial header fixture set. Labels can
+     then show date and subject instead of the key.
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
@@ -26,8 +29,9 @@ NEXT
 WAITING FOR FRED
 
   - Try build/tam-clif with a temporary XDG_CONFIG_HOME and a made-up
-    Maildir store. See arch/accounts-and-sync.md for the file format.
-    Check the account tab, INBOX and any Maildir++ folders. Ctrl+Q quits.
+    Maildir store with a few files in new/ and cur/. See
+    arch/accounts-and-sync.md for the file format. INBOX should list
+    them sorted by name, N on new/ mail. Ctrl+Q quits.
 
 
 WATCH OUT
@@ -37,3 +41,5 @@ WATCH OUT
   - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
   - binds.ini stays unprobed until P6.
+  - The snapshot structs in state.h are initialized positionally in
+    session.c and the tests; a new field breaks -Werror there.

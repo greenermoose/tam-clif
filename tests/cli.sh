@@ -58,6 +58,8 @@ mkdir -p "$unsafe/cur" "$unsafe/new" "$unsafe/tmp"
 mkdir -p "$HOME/one/.Projects" "$HOME/one/metadata" "$HOME/one/cur/ignored"
 ln -s "$HOME/two" "$HOME/one/cur/ignored/.outside"
 printf 'synthetic\n' > "$HOME/one/new/fixture-message"
+printf 'other\n' > "$HOME/two/new/second-account-message"
+ln -s "$HOME/two/new/second-account-message" "$HOME/one/cur/linked-message"
 cat > "$accounts" <<INI
 [account.fixture-one]
 maildir = ~/one/

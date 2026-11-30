@@ -1,6 +1,7 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** In progress. 0.2.0 implemented, awaiting Fred’s synthetic-store trial
+- **Status:** In progress. 0.2.0 done; 0.2.1 implemented, awaiting Fred’s
+  synthetic-store trial
 - **Versions:** 0.2.0–0.2.4
 
 ## Goal

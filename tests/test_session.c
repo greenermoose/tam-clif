@@ -329,7 +329,9 @@ static bool run_pty_linux(const char *bin)
 		const char *nested = strstr(out, "Projects/Linux");
 		if (!first || !second || first >= second || !inbox || !nested ||
 		    inbox >= nested || !strstr(out, "Caf?") || !strstr(out, "Bad?Name") ||
-		    strstr(out, "SecondOnly") || strstr(out, "fixture-message") ||
+		    strstr(out, "SecondOnly") ||
+		    !strstr(out, "N   10B  fixture-message") ||
+		    strstr(out, "second-account-message") ||
 		    strstr(out, "Welcome to tam-clif"))
 			goto cleanup;
 	} else if (!strstr(out, "Welcome to tam-clif")) {

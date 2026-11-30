@@ -33,10 +33,12 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_DEFAULT_SOURCE -DTAM_CLIF_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/accounts.c src/config.c src/layout.c src/session.c src/state.c
+CORE_SRCS = src/accounts.c src/config.c src/layout.c src/maildir.c src/raw.c \
+	src/session.c src/state.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_config test_layout test_session test_state test_version
+TEST_NAMES = test_config test_layout test_maildir test_raw test_session \
+	test_state test_version
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 .PHONY: all check test sanitize install uninstall clean

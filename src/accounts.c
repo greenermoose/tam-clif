@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "accounts.h"
 #include "config.h"
+#include "maildir.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -13,13 +14,14 @@
 #include <unistd.h>
 
 #define ACCOUNT_NAME_MAX 64
-#define DIR_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
 
 void clif_accounts_free(struct clif_snapshot *snapshot)
 {
 	for (size_t i = 0; i < snapshot->account_count; i++) {
 		const struct clif_account *account = &snapshot->accounts[i];
 		for (size_t j = 0; j < account->mailbox_count; j++) {
+			clif_maildir_free_messages(account->mailboxes[j].messages,
+			                           account->mailboxes[j].message_count);
 			free((char *)account->mailboxes[j].id);
 			free((char *)account->mailboxes[j].label);
 		}
@@ -28,81 +30,6 @@ void clif_accounts_free(struct clif_snapshot *snapshot)
 	}
 	free((void *)snapshot->accounts);
 	*snapshot = (struct clif_snapshot){ 0 };
-}
-
-static int open_root(const char *value)
-{
-	for (const unsigned char *p = (const unsigned char *)value; *p; p++) {
-		if (*p < 0x20 || *p == 0x7f) {
-			errno = EINVAL;
-			return -1;
-		}
-	}
-	char *path = NULL;
-	if (value[0] == '/') {
-		path = strdup(value);
-	} else if (strncmp(value, "~/", 2) == 0) {
-		const char *home = getenv("HOME");
-		if (home && home[0] == '/')
-			path = tam_path_join(home, value + 2);
-		else
-			errno = EINVAL;
-	} else {
-		errno = EINVAL;
-	}
-	if (!path)
-		return -1;
-
-	char *rest = path;
-	char *part = strtok_r(rest, "/", &rest);
-	int fd = -1;
-	if (!part) {
-		errno = EINVAL;
-		goto done;
-	}
-	fd = open("/", DIR_FLAGS);
-	while (fd >= 0 && part) {
-		int child = -1;
-		if (strcmp(part, ".") == 0 || strcmp(part, "..") == 0)
-			errno = EINVAL;
-		else
-			child = openat(fd, part, DIR_FLAGS);
-		int saved = errno;
-		close(fd);
-		errno = saved;
-		fd = child;
-		part = strtok_r(NULL, "/", &rest);
-	}
-done:
-	free(path);
-	return fd;
-}
-
-/* 1 for a complete mailbox, 0 for an incomplete directory, -1 for an
- * unsafe or inaccessible component. Inspect every marker, even if one is
- * missing, so an incomplete mailbox cannot conceal an unsafe marker. */
-static int mailbox_at(int fd, dev_t device)
-{
-	static const char *const markers[] = { "cur", "new", "tmp" };
-	bool complete = true;
-	for (size_t i = 0; i < sizeof markers / sizeof markers[0]; i++) {
-		int child = openat(fd, markers[i], DIR_FLAGS);
-		if (child < 0) {
-			if (errno != ENOENT)
-				return -1;
-			complete = false;
-			continue;
-		}
-		struct stat st;
-		int rc = fstat(child, &st);
-		int saved = errno;
-		close(child);
-		if (rc < 0 || st.st_dev != device) {
-			errno = rc < 0 ? saved : EXDEV;
-			return -1;
-		}
-	}
-	return complete ? 1 : 0;
 }
 
 static char *folder_label(const char *name)
@@ -177,7 +104,7 @@ static int visit_folder(const tam_walk_entry_t *entry, void *user)
 	}
 	if (!S_ISDIR(entry->st->st_mode))
 		return TAM_WALK_SKIP;
-	int fd = openat(entry->dirfd, entry->name, DIR_FLAGS);
+	int fd = openat(entry->dirfd, entry->name, CLIF_DIR_FLAGS);
 	if (fd < 0)
 		return errno == ENOENT ? TAM_WALK_SKIP : -1;
 	struct stat st;
@@ -188,7 +115,7 @@ static int visit_folder(const tam_walk_entry_t *entry, void *user)
 			errno = ESTALE;
 			rc = -1;
 		} else {
-			rc = mailbox_at(fd, scan->device);
+			rc = clif_maildir_is_mailbox(fd, scan->device);
 		}
 	}
 	int saved = errno;
@@ -199,9 +126,12 @@ static int visit_folder(const tam_walk_entry_t *entry, void *user)
 	return TAM_WALK_SKIP;
 }
 
-static int discover(struct clif_account *account, const char *value)
+/* Find the folders under a root. With `messages`, also list INBOX, which is
+ * the root itself, while the root is still pinned. */
+static int discover(struct clif_account *account, const char *value,
+                    bool messages)
 {
-	int fd = open_root(value);
+	int fd = clif_maildir_open_root(value);
 	if (fd < 0)
 		return -1;
 	struct folder_scan scan = { 0 };
@@ -209,7 +139,7 @@ static int discover(struct clif_account *account, const char *value)
 	int rc = fstat(fd, &st);
 	if (rc == 0) {
 		scan.device = st.st_dev;
-		rc = mailbox_at(fd, st.st_dev);
+		rc = clif_maildir_is_mailbox(fd, st.st_dev);
 		if (rc == 0) {
 			errno = ENOENT;
 			rc = -1;
@@ -221,6 +151,13 @@ static int discover(struct clif_account *account, const char *value)
 		char pinned[64];
 		snprintf(pinned, sizeof pinned, "/proc/self/fd/%d", fd);
 		rc = tam_fs_walk(pinned, 0, visit_folder, &scan);
+		struct clif_maildir_list inbox;
+		if (rc == 0 && messages && clif_maildir_scan(fd, &inbox) == 0) {
+			scan.folders[0].messages = inbox.messages;
+			scan.folders[0].message_count = inbox.count;
+		} else if (rc == 0 && messages) {
+			rc = -1;
+		}
 	} else {
 		rc = -1;
 	}
@@ -297,7 +234,7 @@ static int account_key(void *user, const char *section, const char *key,
 		p->problem = "unknown account key (expected 'maildir')";
 	else if (p->current->mailbox_count != 0)
 		p->problem = "'maildir' is given twice";
-	else if (discover(p->current, value) < 0) {
+	else if (discover(p->current, value, p->snapshot.account_count == 1) < 0) {
 		snprintf(p->detail, sizeof p->detail, "'maildir': %s", strerror(errno));
 		p->problem = p->detail;
 	}

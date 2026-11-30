@@ -1,0 +1,224 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "raw.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define RAW_CHUNK 4096u
+
+static size_t min_size(size_t a, size_t b)
+{
+	return a < b ? a : b;
+}
+
+static ssize_t pread_full(int fd, char *buf, size_t len, off_t offset)
+{
+	for (;;) {
+		ssize_t n = pread(fd, buf, len, offset);
+		if (n >= 0 || errno != EINTR)
+			return n;
+	}
+}
+
+static unsigned scan_flags(const char *buf, size_t len, bool truncated)
+{
+	unsigned flags = truncated ? CLIF_RAW_TRUNCATED : 0;
+
+	if (memchr(buf, '\0', len))
+		flags |= CLIF_RAW_HAS_NUL;
+	for (size_t i = 0; i < len; i++) {
+		if (buf[i] != '\r')
+			continue;
+		/* A CR cut off by the cap may be half of a CRLF. */
+		if (i + 1 == len ? !truncated : buf[i + 1] != '\n')
+			flags |= CLIF_RAW_BARE_CR;
+	}
+	return flags;
+}
+
+int clif_raw_load(int dirfd, const char *name, size_t cap, struct clif_raw *out)
+{
+	if (cap == 0)
+		cap = CLIF_HEADER_MAX;
+	int fd = openat(dirfd, name,
+	                O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+	if (fd < 0)
+		return -1;
+
+	char *buf = NULL;
+	struct stat st;
+	if (fstat(fd, &st) < 0)
+		goto fail;
+	if (!S_ISREG(st.st_mode)) {
+		errno = EINVAL;
+		goto fail;
+	}
+
+	size_t alloc = min_size(cap, RAW_CHUNK);
+	buf = malloc(alloc + 1);
+	if (!buf)
+		goto fail;
+
+	size_t len = 0, line = 0, header = 0, body = 0;
+	bool done = false, eof = false;
+	while (!done && len < cap) {
+		if (len == alloc) {
+			size_t grown = min_size(cap, alloc * 2);
+			char *next = realloc(buf, grown + 1);
+			if (!next)
+				goto fail;
+			buf = next;
+			alloc = grown;
+		}
+		ssize_t n = pread_full(fd, buf + len, min_size(alloc - len, RAW_CHUNK),
+		                       (off_t)len);
+		if (n < 0)
+			goto fail;
+		if (n == 0) {
+			eof = true;
+			break;
+		}
+		for (size_t i = len; i < len + (size_t)n; i++) {
+			if (buf[i] != '\n')
+				continue;
+			if (i == line || (i == line + 1 && buf[line] == '\r')) {
+				header = line;
+				body = i + 1;
+				done = true;
+				break;
+			}
+			line = i + 1;
+		}
+		len += (size_t)n;
+	}
+
+	bool truncated = false;
+	if (!done) {
+		char probe;
+		ssize_t more = eof ? 0 : pread_full(fd, &probe, 1, (off_t)len);
+		if (more < 0)
+			goto fail;
+		truncated = more > 0;
+		header = len;
+		body = truncated ? 0 : len;
+	}
+	close(fd);
+
+	char *shrunk = realloc(buf, header + 1);
+	if (shrunk)
+		buf = shrunk;
+	buf[header] = '\0';
+	*out = (struct clif_raw){
+		.bytes = buf,
+		.len = header,
+		.body_offset = body,
+		.file_size = st.st_size,
+		.flags = scan_flags(buf, header, truncated),
+	};
+	return 0;
+
+fail:;
+	int saved = errno;
+	free(buf);
+	close(fd);
+	errno = saved;
+	return -1;
+}
+
+static bool is_wsp(char c)
+{
+	return c == ' ' || c == '\t';
+}
+
+/* Offset of the value after "field:" (white space allowed before the
+ * colon, as in RFC 5322 obsolete syntax), or 0 when the line is another
+ * field. */
+static size_t match_name(const char *line, size_t len, const char *field,
+                         size_t flen)
+{
+	if (len <= flen)
+		return 0;
+	for (size_t i = 0; i < flen; i++) {
+		unsigned char a = (unsigned char)line[i];
+		unsigned char b = (unsigned char)field[i];
+		if (a >= 'A' && a <= 'Z')
+			a = (unsigned char)(a - 'A' + 'a');
+		if (b >= 'A' && b <= 'Z')
+			b = (unsigned char)(b - 'A' + 'a');
+		if (a != b)
+			return 0;
+	}
+	size_t i = flen;
+	while (i < len && is_wsp(line[i]))
+		i++;
+	return i < len && line[i] == ':' ? i + 1 : 0;
+}
+
+int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
+                   size_t outlen)
+{
+	const char *b = raw->bytes;
+	size_t end = raw->len;
+	size_t flen = strlen(field);
+
+	/* The last line of a truncated header is incomplete. */
+	if (raw->flags & CLIF_RAW_TRUNCATED)
+		while (end > 0 && b[end - 1] != '\n')
+			end--;
+
+	for (size_t i = 0; i < end;) {
+		const char *nl = memchr(b + i, '\n', end - i);
+		size_t eol = nl ? (size_t)(nl - b) : end;
+		size_t value = is_wsp(b[i]) ? 0 : match_name(b + i, eol - i, field, flen);
+		if (value == 0) {
+			i = eol + 1;
+			continue;
+		}
+
+		char val[CLIF_FIELD_MAX + 1];
+		size_t n = 0;
+		for (size_t p = i + value; p < end; p++) {
+			char c = b[p];
+			if (c == '\r' && p + 1 < end && b[p + 1] == '\n')
+				continue;
+			if (c == '\n') {
+				if (p + 1 < end && is_wsp(b[p + 1]))
+					continue;	/* folded: drop the line break */
+				break;
+			}
+			if ((unsigned char)c < 0x20 ? c != '\t' : c == 0x7f) {
+				errno = EINVAL;
+				return -1;
+			}
+			if (n == 0 && is_wsp(c))
+				continue;
+			if (n == CLIF_FIELD_MAX) {
+				errno = ERANGE;
+				return -1;
+			}
+			val[n++] = c;
+		}
+		while (n > 0 && is_wsp(val[n - 1]))
+			n--;
+		if (n >= outlen) {
+			errno = ERANGE;
+			return -1;
+		}
+		memcpy(out, val, n);
+		out[n] = '\0';
+		return 0;
+	}
+	errno = ENOENT;
+	return -1;
+}
+
+void clif_raw_free(struct clif_raw *raw)
+{
+	free(raw->bytes);
+	*raw = (struct clif_raw){ 0 };
+}

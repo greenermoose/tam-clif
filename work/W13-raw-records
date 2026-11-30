@@ -1,0 +1,42 @@
+W13 RAW MESSAGE RECORDS
+
+Date: 2026-11-30
+AI harness: Claude Code 2.1.332
+AI model: claude-opus-5-5
+Continues: W12
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-clif"
+  Fred confirmed the 0.2.0 synthetic-store trial passed and chose to
+  start 0.2.1.
+
+DONE
+
+  - Recorded 0.2.0 as done and implemented 0.2.1 on dev.
+  - src/maildir.c: root and mailbox opening moved out of accounts.c,
+    plus a scan of new/ and cur/ that opens no message. Keys are the
+    name before ":2,"; cur/ wins over new/; links, non-regular files
+    and non-ASCII names are counted as skipped.
+  - src/raw.c: bounded header reads (4 KiB steps, 256 KiB cap, body
+    never read), truncated/NUL/bare-CR flags, and a field lookup that
+    unfolds and refuses control bytes or values over 998 bytes.
+  - The first account's INBOX now fills the message pane.
+  - tests/test_raw.c and tests/test_maildir.c, including a rescan after
+    mbsync-style renames that keeps the cursor and a mark. make test
+    passed plain and with ASan/UBSan and leak checking (libtam 0.20.8).
+
+FAILED
+
+  - O_DIRECTORY|O_NOFOLLOW on a symlink gives ENOTDIR, not ELOOP; the
+    first test expected ELOOP.
+  - tam_fs_remove_tree takes a directory descriptor and a name; an
+    absolute path with AT_FDCWD gives EINVAL.
+  - Adding fields to the snapshot structs would break -Werror on the
+    positional initializers in session.c and the tests, so state.h is
+    unchanged; the label carries the N marker and size.
+
+HANDOFF
+
+  - 0.2.1 awaits Fred's synthetic-store trial. Next is the 0.2.2
+    header parser, built on clif_raw_field in src/raw.c.
