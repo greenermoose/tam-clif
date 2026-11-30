@@ -1,7 +1,7 @@
 # P5: Composition, templates, and sending
 
-- **Status:** not started (target version 0.5.0)
-- **Versions:** 0.5.0
+- **Status:** not started (target versions 0.5.0–0.5.4; 0.5.0 next)
+- **Versions:** 0.5.0–0.5.4
 
 ## Goal
 
@@ -14,23 +14,44 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - Compose new, reply, reply-all, forward, and edit draft.
   - Lightweight template substitution (`{{From}}`, `{{Date}}`,
     `{{Subject}}`, quoted body).
+  - `[compose]` keys are accepted in this version: `editor`,
+    `quote_prefix`, `signature_file` and `templates_dir`.
+- **0.5.1:**
   - Clean `$EDITOR` handoff (suspending and restoring `tam_tty` raw
-    mode), attachment picker, and Drafts Maildir persistence.
+    mode), with `$EDITOR` falling back to `tam-edit`.
+  - Drafts Maildir persistence: atomic writes, resume, and a prompt
+    before closing an unsaved buffer.
+- **0.5.2:**
+  - Attachment picker and detach (`a` / `d`), with validated paths.
+  - Outbound safety: strip CR, LF, and NUL from header values, enforce
+    line and size bounds, and validate attachment filenames before
+    submission. (omamail #1)
+- **0.5.3:**
   - Outgoing submission via `tam_exec` (`msmtp`/`sendmail`) paired with
-    `tam-ring access <account>` for OAuth2 credentials.
-  - Sendmail-compatible submission so scripts and cron can use the same
-    path. (s-nail #1)
+    `tam-ring access <account>` for OAuth2 credentials or app passwords.
   - Secrets via password command or `tam-ring`; never on `argv`, in logs,
     or in world-readable config. (Himalaya #2, Matcha #2, nmail #3)
-  - Outbound safety: strip CR, LF, and NUL from header values and validate
-    attachment filenames before submission. (omamail #1)
+  - Bounded `msmtp` stderr, one-line status per failure and
+    `copy_to_sent` behavior from `accounts.ini`
+    ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).
+- **0.5.4:**
+  - Sendmail-compatible submission so scripts and cron can use the same
+    sanitizer, credential path and status reporting as the TUI.
+    (s-nail #1)
 
 ## Acceptance
 
-- End-to-end compose/reply/draft/send tests pass against a mock
-  submission script.
-- Secrets do not appear in `argv`, logs, or config in tests.
-- Header injection fixtures are rejected or sanitized.
+- **0.5.0:** generated new/reply/reply-all/forward headers and quoted
+  bodies match fixtures under ASan/UBSan.
+- **0.5.1:** a fake editor round trip restores the terminal on success
+  and failure; an interrupted draft resumes from Drafts.
+- **0.5.2:** header-injection fixtures are rejected or sanitized, and
+  unsafe attachment paths never reach submission.
+- **0.5.3:** end-to-end compose/reply/draft/send tests pass against a mock
+  submission script; secrets do not appear in `argv`, logs or config.
+- **0.5.4:** a noninteractive sendmail-style invocation uses the same mock
+  path and reports success or credential failure the same way. Fred tries
+  the build before the phase is done.
 
 ## Dependencies
 

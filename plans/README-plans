@@ -49,10 +49,10 @@ KEEPING PLANS CURRENT
 
 IN THIS REPOSITORY
 
-  P1-foundation.md            0.1.0: build, config, terminal compositor
-  P2-maildir-mvp.md           0.2.0: Maildir engine and message list MVP
-  P3-mime-and-filters.md      0.3.0: MIME viewer and filter pipeline
-  P4-threading-and-search.md  0.4.0: JWZ threading, search, bulk actions
-  P5-compose-and-send.md      0.5.0: composition, templates, sending
-  P6-async-and-commands.md    0.6.0: async workers, ex-commands, binds
-  P7-hardening.md             1.0.0: PGP, git patches, mbox, hardening
+  P1-foundation.md            0.1.0–0.1.4: build, config, compositor
+  P2-maildir-mvp.md           0.2.0–0.2.4: Maildir engine and list MVP
+  P3-mime-and-filters.md      0.3.0–0.3.3: MIME viewer and filters
+  P4-threading-and-search.md  0.4.0–0.4.4: threading, search, actions
+  P5-compose-and-send.md      0.5.0–0.5.4: templates, editor, sending
+  P6-async-and-commands.md    0.6.0–0.6.6: workers, commands, binds
+  P7-hardening.md             0.7.0–1.0.0: PGP, patches, hardening

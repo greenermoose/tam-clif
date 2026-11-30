@@ -5,9 +5,10 @@
 bare Linux virtual consoles (`TERM=linux`).
 
 - **Current version:** `0.0.0` (branch `dev`; planning only, no code yet)
-- **Progress:** 0 of 7 phases done (P1 next)
-- **Versioning:** Semantic versioning; pre-1.0 minor versions mark
-  phases, culminating in `1.0.0` for daily-driver hardening.
+- **Progress:** 0 of 7 phases done; P1 (`0.1.0`) next
+- **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
+  phase and the patch a milestone inside it. `1.0.0` is the daily-driver
+  release.
 - **Idea provenance:** adopted, rejected, and open ideas are tracked in
   `ideas/synthesis.md` and the per-project files in `ideas/`. An `adopt`
   verdict becomes a plan work item; a `consider` verdict stays in a plan's
@@ -19,13 +20,13 @@ bare Linux virtual consoles (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **P1** | 0.1.0 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | Planned |
-| **P2** | 0.2.0 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Planned |
-| **P3** | 0.3.0 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Planned |
-| **P4** | 0.4.0 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Planned |
-| **P5** | 0.5.0 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | Planned |
-| **P6** | 0.6.0 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P6-async-and-commands.md](plans/P6-async-and-commands.md) | Planned |
-| **P7** | 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P7-hardening.md](plans/P7-hardening.md) | Planned |
+| **P1** | 0.1.0–0.1.4 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | Planned |
+| **P2** | 0.2.0–0.2.4 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Planned |
+| **P3** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Planned |
+| **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Planned |
+| **P5** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | Planned |
+| **P6** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P6-async-and-commands.md](plans/P6-async-and-commands.md) | Planned |
+| **P7** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P7-hardening.md](plans/P7-hardening.md) | Planned |
 
 ## Decided
 
@@ -67,52 +68,85 @@ bare Linux virtual consoles (`TERM=linux`).
 - **Optional external tools only:** `notmuch`, SQLite, Xapian, and other
   indexers/search tools may be used externally or behind an explicit
   build boundary, but never become hard dependencies of the core binary.
+- **Patch versions are milestones (2026-11-29):** before `1.0.0`, the
+  minor marks a phase and the patch one testable milestone inside it. A
+  code change bumps `VERSION` when the milestone lands.
 - **Ideas are starter notes:** every `adopt` is checked against source and
   recorded in `UPSTREAM.md` if code is taken before it lands.
 
 ## Phases and milestones
 
-### Phase P1: Foundation and terminal compositor (0.1.0) — [P1-foundation.md](plans/P1-foundation.md)
+### Phase P1: Foundation and terminal compositor (0.1.0–0.1.4) — [P1-foundation.md](plans/P1-foundation.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.1.0** | Repo skeleton, C17 Makefile, ASan/UBSan test harness, `tam_ini` config, `tam_tty` multi-pane shell, state ownership and stable identity types, secret-free config, `NO_COLOR`/ASCII fallback | Planned |
+| **0.1.0** | Strict C17 build skeleton: `Makefile`, `src/`, `tests/`, `VERSION`, `--version`, `make test` under ASan/UBSan, static `libtam` link and `readelf` dependency check | Planned |
+| **0.1.1** | Strict config loader: XDG paths, `tam_ini` schema, built-in defaults, `[ui]` only, unknown/repeated/bad values named with file and line, no secrets in config or logs | Planned |
+| **0.1.2** | Terminal session and input: `tam_tty` raw-mode init/restore, resize, `Ctrl+L` redraw, `Ctrl+P` suspend/resume, `tam_key`/`tam_uni` decoding, `NO_COLOR` and `TERM=linux` detection | Planned |
+| **0.1.3** | Four-pane compositor with placeholder data: account tab bar, folder list, message list/view pane, status and `:` prompt line, focus cycling, ASCII/box-drawing and color/synchronized-output rendering | Planned |
+| **0.1.4** | State ownership and stable identity skeleton: one owner per mutable value, account/mailbox/message keys, cursor/marks/focus state, fake-data rescan test proving no row-index state | Planned |
 
-### Phase P2: Maildir engine and message list MVP (0.2.0) — [P2-maildir-mvp.md](plans/P2-maildir-mvp.md)
-
-| Version | Milestone | Status |
-| --- | --- | --- |
-| **0.2.0** | Maildir/Maildir++ scanner, RFC 5322/2047 header parser, atomic flag updates, virtualized message list, raw-source records, bounded parsing, stable message identity | Planned |
-
-### Phase P3: MIME viewer and filter pipeline (0.3.0) — [P3-mime-and-filters.md](plans/P3-mime-and-filters.md)
+### Phase P2: Maildir engine and message list MVP (0.2.0–0.2.4) — [P2-maildir-mvp.md](plans/P2-maildir-mvp.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.0** | Recursive MIME parser, embedded pager, timeout-bounded `[filters]` pipeline with safe external command quoting, atomic attachment saving, raw-source caching | Planned |
+| **0.2.0** | `accounts.ini` account roots and Maildir++ discovery: strict account keys, path validation and confinement, `cur/`, `new/` and `tmp/` walking for synthetic stores | Planned |
+| **0.2.1** | Raw-source message records: bounded reads, raw bytes authoritative, stable Maildir filename and `Message-ID` identity, no derived state treated as canonical | Planned |
+| **0.2.2** | Bounded RFC 5322 / RFC 2047 header parsing: `From`, `To`, `Cc`, `Date`, `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word decoding and adversarial header fixtures | Planned |
+| **0.2.3** | Maildir flags and atomic updates: `S`/`R`/`F`/`T`/`D` parsing, Seen and Flagged toggles, collision-safe atomic rename inside the account tree | Planned |
+| **0.2.4** | Virtualized message list and folder switching: `[messages]` sort keys, navigation, large-store viewport, mark-read-on-open path, cursor and marks stable across background rescan | Planned |
 
-### Phase P4: Threading, search, and mailbox actions (0.4.0) — [P4-threading-and-search.md](plans/P4-threading-and-search.md)
-
-| Version | Milestone | Status |
-| --- | --- | --- |
-| **0.4.0** | Client-side JWZ threading, incremental search and `:filter`, stable cursor/marks/collapse state, multi-select and undoable Maildir actions | Planned |
-
-### Phase P5: Composition, templates, and sending (0.5.0) — [P5-compose-and-send.md](plans/P5-compose-and-send.md)
+### Phase P3: MIME viewer and filter pipeline (0.3.0–0.3.3) — [P3-mime-and-filters.md](plans/P3-mime-and-filters.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.5.0** | Compose/reply/forward with templates, `$EDITOR` handoff, Drafts persistence, `msmtp` + `tam-ring` sending, outbound header sanitization | Planned |
+| **0.3.0** | Recursive bounded MIME parser: `multipart/mixed`, `multipart/alternative`, `text/plain`, `text/html`, quoted-printable and base64, depth/size caps, raw source retained | Planned |
+| **0.3.1** | Embedded pager: `[view]` headers/wrap keys, scrolling, MIME-part cycling, raw-header toggle, next/previous message, plain-text rendering on both VT and modern terminals | Planned |
+| **0.3.2** | Safe `[filters]` pipeline: MIME type to command, `%1` escaped file placeholder, no shell interpolation, deadline, output cap, visible filtering status and fake-filter tests | Planned |
+| **0.3.3** | Attachments: part listing with type/filename/size, sanitized names, path confinement and atomic extraction; shell-metacharacter and traversal fixtures rejected | Planned |
 
-### Phase P6: Async workers, ex-commands, and keybinds (0.6.0) — [P6-async-and-commands.md](plans/P6-async-and-commands.md)
-
-| Version | Milestone | Status |
-| --- | --- | --- |
-| **0.6.0** | Non-blocking `poll()` sync/filter workers, `:` ex-command bar with completion, context-aware `binds.ini`, intent dispatch, on-screen help, terminal parity | Planned |
-
-### Phase P7: PGP, patch workflows, and v1.0.0 hardening (1.0.0) — [P7-hardening.md](plans/P7-hardening.md)
+### Phase P4: Threading, search, and mailbox actions (0.4.0–0.4.4) — [P4-threading-and-search.md](plans/P4-threading-and-search.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **1.0.0** | PGP/MIME via `gpg`, git-patch workflow (`:pipe`), read-only `mbox`, fuzz/sanitizer hardening, adversarial fixtures, benchmarks | Planned |
+| **0.4.0** | Intent dispatch and context guards: built-in action names for the four contexts and prompt, universal `Ctrl` map, forbidden `Alt+[`/`Alt+]`/VT chords refused; `binds.ini` stays in P6 | Planned |
+| **0.4.1** | JWZ-style threading: `Message-ID`, `References`, `In-Reply-To`, subject fallback, cycle and broken-reference handling, collapsible trees and stable collapse state | Planned |
+| **0.4.2** | Incremental search and `:filter`: `/`, `?`, `n`, `N`, bounded header/body matcher and virtual filtered view; full ex-command bar arrives in `0.6.2` | Planned |
+| **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Planned |
+| **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Planned |
+
+### Phase P5: Composition, templates, and sending (0.5.0–0.5.4) — [P5-compose-and-send.md](plans/P5-compose-and-send.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.5.0** | Compose buffers and templates: new, reply, reply-all, forward and edit-draft paths, `{{From}}`, `{{Date}}`, `{{Subject}}` and quoted-body substitution, `[compose]` keys | Planned |
+| **0.5.1** | `$EDITOR` handoff and Drafts persistence: suspend/restore `tam_tty`, `$EDITOR`/`tam-edit`, atomic draft writes, resume and unsaved-buffer prompt | Planned |
+| **0.5.2** | Attachments and outbound safety: picker and detach, sanitized attachment paths, CR/LF/NUL stripped from header values and validation before submission | Planned |
+| **0.5.3** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
+| **0.5.4** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
+
+### Phase P6: Async workers, ex-commands, and keybinds (0.6.0–0.6.6) — [P6-async-and-commands.md](plans/P6-async-and-commands.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.6.0** | Non-blocking event loop: integrate `tam_tty` input with `tam_loop`/poll, timers and child watchers, `Ctrl+U` sync, async filters and sends, `Ctrl+\` cancel, bounded pipes and clean child reaping | Planned |
+| **0.6.1** | `binds.ini`: strict context sections, physical key names, `unbind`, Meta and reserved-chord rejection, tam-keys-compatible format and mapping to the P4 intent table | Planned |
+| **0.6.2** | `:` ex-command bar: verb/object/flag grammar, history, tab completion and the documented commands, each guarded by the active context | Planned |
+| **0.6.3** | On-screen help bar and `Ctrl+G` contextual guidance, accurate in every context and checked against the VT key collisions list | Planned |
+| **0.6.4** | Multi-account tabs and isolation: `Alt+1`–`Alt+0`, `Alt+P`/`Alt+N`, independent folder, cursor, search and draft state, per-account sync status | Planned |
+| **0.6.5** | Terminal parity completion: `NO_COLOR`, ASCII-only mode, synchronized output, 256/truecolor and conditional OSC-8/OSC-52 on a modern-terminal versus `TERM=linux` matrix | Planned |
+| **0.6.6** | Sync setup assets: provider template blocks for `.mbsyncrc`, `msmtprc` and `accounts.ini`, systemd user timer/service units, and distinct transient versus credential-failure reports | Planned |
+
+### Phase P7: PGP, patch workflows, and v1.0.0 hardening (0.7.0–0.7.4, 1.0.0) — [P7-hardening.md](plans/P7-hardening.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.7.0** | PGP/MIME read path: signature verification and decryption through bounded external `gpg`, with status shown in the viewer and no passphrase on `argv` | Planned |
+| **0.7.1** | PGP send path: signing and encryption through the same external `gpg` boundary, integrated with the P5 send pipeline and mock submission tests | Planned |
+| **0.7.2** | Git patch workflow: `:pipe git am`, `:pipe git apply --check`, diff-color via filters and bounded output from the child process | Planned |
+| **0.7.3** | Read-only `mbox` viewer for archives; send and move actions hidden for that view. The full provider capability model remains an open point | Planned |
+| **0.7.4** | Fuzz and sanitizer corpus: RFC 5322, MIME and Maildir seeds, adversarial CRLF/charset/attachment/MIME fixtures, cold-start and large-Maildir benchmarks recorded | Planned |
+| **1.0.0** | Daily-driver release: no new features, fixes from the corpus, final optional-tool documentation and Fred's acceptance of daily use | Planned |
 
 ## Out of scope
 
@@ -131,7 +165,8 @@ bare Linux virtual consoles (`TERM=linux`).
 ## How a milestone is done
 
 A milestone is done when its acceptance checks in the phase plan pass and
-Fred has tried the build. When a milestone lands, bump `VERSION`, update
-the phase plan's status, and update this roadmap in the same change. When
-an idea moves from `consider` to `adopt`, update the idea file's verdict
-and the plan in the same change.
+Fred has tried the build. The plan holds the work items and acceptance
+checks for each version in the phase. When a milestone lands, bump
+`VERSION`, update the phase plan's status, and update this roadmap in the
+same change. When an idea moves from `consider` to `adopt`, update the idea
+file's verdict and the plan in the same change.

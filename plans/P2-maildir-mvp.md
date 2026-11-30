@@ -1,7 +1,7 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** not started (target version 0.2.0)
-- **Versions:** 0.2.0
+- **Status:** not started (target versions 0.2.0–0.2.4; 0.2.0 next)
+- **Versions:** 0.2.0–0.2.4
 
 ## Goal
 
@@ -10,35 +10,55 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
 ## Versions
 
 - **0.2.0:**
+  - Extend the strict config loader to `accounts.ini`: account names,
+    Maildir++ roots and path validation, with no secrets in the file.
   - Maildir/Maildir++ discovery (`cur/`, `new/`, `tmp/`) via
-    `tam_fs_walk` and buffered/`mmap` header scanning.
-  - Fast RFC 5322 / RFC 2047 header parser (`From`, `To`, `Subject`,
-    `Date`, `Message-ID`, `In-Reply-To`, `References`, encoded-word UTF-8
-    decoding).
-  - Maildir flag parsing (`S`, `R`, `F`, `T`, `D`) and atomic
-    flag-rename updates.
-  - Virtualized message-list viewport with navigation and folder
-    switching.
+    `tam_fs_walk`, confined to each account root.
   - One file per message remains the storage model, so ordinary tools
     (`grep`, `find`, `git`) can work on mail directly. (mblaze #1, nmh #1)
-  - Raw-source records: scanning and parsing operate on raw Maildir bytes;
-    no derived rendering is authoritative, so parser fixes apply
-    retroactively. (omamail #2)
-  - Bounded parsing: header length, recursion, and size limits; CR, LF,
-    and NUL validation before any header value is used. (omamail #1/#2)
-  - Stable identity: message and folder keys survive background rescans;
-    marks and cursor state key off stable Maildir filenames or
-    `Message-ID`. (omamail #4, notmuch #2)
   - No indexer hard dependency: Maildir is primary and `notmuch` stays an
     optional external tool. (notmuch #3)
+- **0.2.1:**
+  - Raw-source records: scanning and parsing operate on raw Maildir
+    bytes; no derived rendering is authoritative, so parser fixes apply
+    retroactively. (omamail #2)
+  - Bounded reads and buffered/`mmap` header scanning, with size limits
+    and CR, LF and NUL validation before a value is used. (omamail #1/#2)
+  - Stable identity: message and folder keys derive from Maildir filenames
+    or `Message-ID` and survive rescans. (omamail #4, notmuch #2)
+- **0.2.2:**
+  - Fast RFC 5322 / RFC 2047 header parser (`From`, `To`, `Cc`, `Date`,
+    `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word
+    UTF-8 decoding).
+  - Adversarial fixtures for malformed headers, non-UTF-8 charsets,
+    oversized headers and CR/LF/NUL injection. (omamail #1/#2)
+- **0.2.3:**
+  - Maildir flag parsing (`S`, `R`, `F`, `T`, `D`) and atomic
+    flag-rename updates for Seen and Flagged.
+  - Collision-safe renames inside `cur/`; no write escapes the account
+    tree. Bulk and undoable mutations arrive in P4.
+- **0.2.4:**
+  - Virtualized message-list viewport with navigation and folder
+    switching, using P1's compositor and state types.
+  - Marks and cursor key off stable Maildir filenames or `Message-ID`
+    values, so background `mbsync` rescans do not shift selections.
+    (omamail #4, notmuch #2)
 
 ## Acceptance
 
-- Unit and fixture tests against synthetic Maildir stores pass under
-  ASan/UBSan.
-- Adversarial header fixtures pass (malformed RFC 5322, non-UTF-8
-  charsets, oversized headers, CR/LF/NUL injection).
-- Cursor and marks remain stable across a background rescan in tests.
+- **0.2.0:** synthetic multi-account Maildir stores are discovered through
+  `cur/` and `new/`; bad roots and paths outside an account root fail with
+  file and line under ASan/UBSan.
+- **0.2.1:** raw bytes remain available after parsing; oversized and
+  malformed records are bounded without crashing; identity stays the same
+  after a rescan.
+- **0.2.2:** unit and fixture tests against synthetic Maildir stores pass
+  under ASan/UBSan, including the adversarial header corpus.
+- **0.2.3:** flag renames are atomic under failure injection and do not
+  write outside the account tree.
+- **0.2.4:** a large synthetic folder scrolls without loading every row;
+  cursor and marks remain stable across a background rescan. Fred tries
+  the build before the phase is done.
 
 ## Dependencies
 

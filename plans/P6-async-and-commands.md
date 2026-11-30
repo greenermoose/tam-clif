@@ -1,7 +1,7 @@
 # P6: Async workers, ex-commands, and custom keybinds
 
-- **Status:** not started (target version 0.6.0)
-- **Versions:** 0.6.0
+- **Status:** not started (target versions 0.6.0–0.6.6; 0.6.0 next)
+- **Versions:** 0.6.0–0.6.6
 
 ## Goal
 
@@ -10,35 +10,73 @@ Make `tam-clif` responsive under background sync and fully scriptable.
 ## Versions
 
 - **0.6.0:**
-  - Non-blocking `poll()` event loop integrating `tam_tty` input with
-    child process pipes (background `mbsync`, periodic refresh, async
-    filters).
-  - `:` ex-command parser with tab-completion and history (`:check-mail`,
-    `:cf`, `:filter`, `:pipe`, `:save`, `:compose`, account switching).
+  - Non-blocking event loop: integrate `tam_tty` input with `tam_loop`
+    (poll fd watches, timers and child watchers) rather than a second,
+    private loop; move P3 filters and P5 sends onto it.
+  - `Ctrl+U` runs `mbsync <account>` for the current account as a child
+    with a deadline; `Ctrl+\` cancels a running worker. Handle `SIGCHLD`
+    and bounded pipe buffers without deadlocks or zombies.
+  - Show one-line progress and completion status for each worker.
+- **0.6.1:**
+  - Context-aware keybinding engine loaded from `binds.ini`
+    (`[default]`, `[messages]`, `[view]`, `[compose]`), with physical key
+    names, `unbind`, Meta rejection and reserved-chord rejection.
+  - Map bindings to the intent table from `0.4.0`; keep the file format
+    compatible with tam-keys so it can rewrite `binds.ini` without
+    touching the other config files.
+- **0.6.2:**
+  - `:` ex-command parser with tab-completion and history
+    (`:check-mail`, `:cf`, `:filter`, `:pipe`, `:save`, `:compose`,
+    account switching).
   - Uniform verb/object/flag command grammar for ex-commands and any
-    scripting surface. (Himalaya #1)
-  - Context-aware keybinding engine loaded from `binds.ini` (`[default]`,
-    `[messages]`, `[view]`, `[compose]`).
-  - Intent-based actions and context guards: one dispatch table for
-    keybindings and ex-commands, guarded by the active context.
-    (omamail #3)
+    scripting surface. (Himalaya #1) Route commands through the same
+    intent table and context guards as keybindings.
+- **0.6.3:**
   - On-screen help bar listing available commands on every screen.
     (alpine #1)
-  - Multi-account tabs and per-account isolation. (aerc, meli, NeoMutt
-    sidebar)
-  - Terminal parity: `NO_COLOR`, ASCII-only rendering, synchronized
-    output, and OSC-8 hyperlinks only where the terminal supports them;
-    no inline image rendering. (meli #1)
-  - External hook table: named, documented actions and commands rather
-    than an embedded scripting runtime. (alot #3, NeoMutt #3, considered)
+  - `Ctrl+G` contextual guidance overlay, checked against the key file
+    so no Meta bindings or kernel VT/legacy ASCII collisions are
+    introduced.
+- **0.6.4:**
+  - Multi-account tabs and per-account isolation (aerc, meli, NeoMutt
+    sidebar): `Alt+1`–`Alt+0`, `Alt+P` / `Alt+N`, independent folder,
+    cursor, search and draft state, and per-account sync status.
+- **0.6.5:**
+  - Terminal parity completion: `NO_COLOR`, ASCII-only rendering,
+    synchronized output, 256/truecolor and OSC-8 hyperlinks only where
+    the terminal supports them; no inline image rendering. (meli #1)
+  - Verify the same help bar and guidance overlay on `TERM=linux`.
+- **0.6.6:**
+  - Provider template blocks for `.mbsyncrc`, `msmtprc` and
+    `accounts.ini`, plus the systemd user timer and service units for
+    `mbsync -a`; tam-clif ships them but does not run the timer itself.
+  - Report temporary failures and credential failures differently, with
+    a pointer to `tam-ring authorize <account>` for the latter
+    ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).
+  - External hook table, provider detection and per-account overrides
+    stay open; no embedded scripting runtime. (alot #3, NeoMutt #3,
+    considered)
 
 ## Acceptance
 
-- Background workers never block keystrokes or redraws.
-- Ex-command and keybind tests pass under ASan/UBSan.
-- Context guards prevent actions from running in the wrong mode.
-- Help bar is visible and accurate on every screen.
-- No Meta bindings or kernel VT collisions are introduced.
+- **0.6.0:** with a slow fake `mbsync`, filter and send child, keystrokes
+  and redraws continue; no pipe deadlocks, zombies or missed deadlines
+  appear under ASan/UBSan.
+- **0.6.1:** `binds.ini` loads strict context sections; unknown keys,
+  repeated keys, Meta chords and reserved chords fail with file and line;
+  valid overrides call the expected intents.
+- **0.6.2:** ex-command parsing, completion, history and the documented
+  commands pass tests; context guards prevent actions in the wrong mode.
+- **0.6.3:** the help bar is visible and accurate on every screen and
+  every context; a key-binding audit finds no Meta or VT collisions.
+- **0.6.4:** two synthetic accounts keep independent state through tab
+  switches and syncs.
+- **0.6.5:** a modern-terminal versus `TERM=linux` matrix confirms
+  colors, ASCII fallback, synchronized output and conditional OSC-8/OSC-52
+  with no inline images.
+- **0.6.6:** template blocks contain placeholders only; fake `mbsync`
+  credential and transient failures produce the two distinct reports.
+  Fred tries the build before the phase is done.
 
 ## Dependencies
 

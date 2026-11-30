@@ -1,7 +1,7 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** not started (target version 0.1.0)
-- **Versions:** 0.1.0
+- **Status:** not started (target versions 0.1.0–0.1.4; 0.1.0 next)
+- **Versions:** 0.1.0–0.1.4
 
 ## Goal
 
@@ -14,25 +14,39 @@ foundations borrowed from the mail-client survey.
 - **0.1.0:**
   - `Makefile` with strict C17 flags (`-std=c17 -Wall -Wextra -Werror`)
     and `make test` under ASan/UBSan.
+  - `src/` and `tests/` skeleton, `VERSION` and `tam-clif --version`.
+  - Static link against `libtam.a`; `readelf -d` shows libc only.
+  - `arch/dependencies.md` and `arch/principles.md` land with the first
+    code. Minimal dependency discipline and UI/indexer separation remain
+    explicit: no `notmuch`, Xapian, or SQLite hard dependency.
+    (mblaze #5, notmuch #3)
+- **0.1.1:**
   - Config loader using `tam_ini` and `tam_xdg_path` (`tam-clif.ini`,
     `accounts.ini`, `binds.ini`), following "Configuration" below. In
-    0.1.0 it accepts only the `[ui]` keys.
-  - Multi-pane screen compositor built on `tam_tty`, `tam_key`, and
-    `tam_uni`: top account tab bar, left folder list, main message
-    list/viewer pane, and bottom status / `:` ex-command line.
-  - State ownership and stable identity types: every mutable value has one
-    authoritative owner by lifetime, and list/pane state keys off stable
-    Maildir filenames or `Message-ID` values rather than display row
-    indexes. (omamail #4)
+    0.1.1 it accepts only the `[ui]` keys.
   - Secret-free configuration: config files and logs contain no secrets;
     `tam-ring` or documented password commands are the only secret
     source, and secrets never appear on `argv`. (omamail #1)
-  - Terminal parity foundations: `NO_COLOR`, ASCII-only rendering, and
-    synchronized-output detection in `tam_tty`, with clean `TERM=linux`
-    fallback. Embedded terminal emulators remain out of scope. (meli #1)
-  - Minimal dependency discipline and UI/indexer separation remain
-    explicit: no `notmuch`, Xapian, or SQLite hard dependency. (mblaze #5,
-    notmuch #3)
+- **0.1.2:**
+  - `tam_tty` raw-mode init and restore, resize handling, `Ctrl+L`
+    clear-screen redraw and `Ctrl+P` suspend/resume.
+  - `tam_key` and `tam_uni` input decoding, with `NO_COLOR` and
+    `TERM=linux` detection.
+- **0.1.3:**
+  - Multi-pane screen compositor built on `tam_tty`, `tam_key`, and
+    `tam_uni`: top account tab bar, left folder list, main message
+    list/view pane, and bottom status / `:` ex-command line, driven by
+    placeholder data.
+  - Terminal parity foundations: ASCII-only rendering, UTF-8 box
+    drawing, colors and synchronized-output detection, with clean
+    `TERM=linux` fallback. Embedded terminal emulators remain out of
+    scope. (meli #1)
+- **0.1.4:**
+  - State ownership and stable identity types: every mutable value has
+    one authoritative owner by lifetime, and list/pane state keys off
+    stable Maildir filenames or `Message-ID` values rather than display
+    row indexes. (omamail #4)
+  - Fake-data rescan exercises cursor, marks and focus across a rebuild.
 
 ## Configuration (decided 2026-11-29)
 
@@ -42,7 +56,7 @@ Fred accepted these rules:
    file holds only what the user changes; no long default file is
    installed.
 2. **Each phase adds its own section.** A version accepts only the keys
-   it actually uses: 0.1.0 has `[ui]` only, and later phases add their
+   it actually uses: 0.1.1 has `[ui]` only, and later phases add their
    sections when their code lands.
 3. **Strict checking.** An unknown, misspelled or repeated key, or a bad
    value, stops tam-clif with an error naming the file and line, as
@@ -89,12 +103,20 @@ secrets (tam-ring holds them).
 
 ## Acceptance
 
-- `make` and `make test` pass cleanly under ASan/UBSan.
-- `tam-clif --version` prints `VERSION`; `readelf -d` lists libc only.
-- `TERM=linux` smoke test covers the `NO_COLOR`/ASCII fallback path.
-- Config and logging contain no secrets; the secret source is documented.
-- With no config file, tam-clif starts on built-in defaults. An unknown
-  key, a repeated key and a bad value each fail with the file and line.
+- **0.1.0:** `make` and `make test` pass cleanly under ASan/UBSan;
+  `tam-clif --version` prints `VERSION`; `readelf -d` lists libc only.
+- **0.1.1:** with no config file, tam-clif starts on built-in defaults.
+  An unknown key, a repeated key and a bad value each fail with the file
+  and line. Config and logging contain no secrets; the secret source is
+  documented.
+- **0.1.2:** raw mode is restored on normal exit, `Ctrl+P` suspend and
+  resize; key and resize tests pass under ASan/UBSan.
+- **0.1.3:** `TERM=linux` smoke test covers the `NO_COLOR`/ASCII fallback;
+  the same compositor renders with UTF-8 box drawing and color in a
+  modern terminal, and focus cycles through all four panes.
+- **0.1.4:** fake-data rescans preserve cursor, marks and focus; no
+  mutable state is keyed by row index. Fred tries the build before the
+  phase is done.
 
 ## Dependencies
 
