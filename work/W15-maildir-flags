@@ -11,6 +11,7 @@ GUIDANCE
   Fred: "Do the next work slice of tam-clif"
   Plan: 0.2.4 Maildir flags and atomic Seen/Flagged renames, with u/*
   wired for the cursor message so playpen can try them.
+  Fred, after trying 0.2.4 (f6d63d0): "Worked." This accepts 0.2.4.
 
 
 DONE
@@ -40,5 +41,5 @@ FAILED
 
 HANDOFF
 
-  - 0.2.4 needs Fred to try sh playpen/try.sh (u and *). Next is
-    0.2.5: virtualized list and folder switching.
+  - 0.2.4 is accepted. Next is 0.2.5: virtualized list and folder
+    switching.

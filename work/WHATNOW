@@ -8,12 +8,12 @@ Updated: 2026-11-30, with W15
 
 STATE
 
-  0.2.4 on dev. P1 and 0.2.0-0.2.4 are done. Startup loads strict
-  accounts.ini, discovers Maildir++ folders and lists the first
-  account's INBOX with date, sender and subject. Cursor keys move by
-  stable key. u and * toggle Seen and Flagged by atomic rename under
-  the account tree (new/ moves to cur/); labels show N/U/seen and F.
-  libtam 0.20.7 is the minimum.
+  0.2.4 on dev. P1 and 0.2.0-0.2.4 are done (Fred: "Worked.").
+  Startup loads strict accounts.ini, discovers Maildir++ folders and
+  lists the first account's INBOX with date, sender and subject.
+  Cursor keys move by stable key. u and * toggle Seen and Flagged by
+  atomic rename under the account tree (new/ moves to cur/); labels
+  show N/U/seen and F. libtam 0.20.7 is the minimum.
 
 
 NEXT
@@ -28,8 +28,7 @@ NEXT
 
 WAITING FOR FRED
 
-  Try 0.2.4: sh playpen/try.sh, then u and * on a message. Say whether
-  the unread/flagged markers and renames look right.
+  Nothing. sh playpen/try.sh opens a made-up store for later trials.
 
 
 WATCH OUT
