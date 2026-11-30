@@ -29,6 +29,9 @@ static void test_defaults(void)
 	CHECK(cfg.ui.date_format != NULL);
 	CHECK(strcmp(cfg.ui.date_format, "%Y-%m-%d %H:%M") == 0);
 	CHECK(cfg.ui.ascii == CLIF_ASCII_AUTO);
+	CHECK(cfg.view.headers != NULL);
+	CHECK(strcmp(cfg.view.headers, "From To Cc Date Subject") == 0);
+	CHECK(cfg.view.wrap == 80);
 	clif_config_free(&cfg);
 }
 
@@ -57,7 +60,10 @@ static void test_good(void)
 		"help_bar = no\n"
 		"sidebar_width = 32\n"
 		"date_format = %H:%M\n"
-		"ascii = yes\n";
+		"ascii = yes\n"
+		"[view]\n"
+		"headers = From Subject\n"
+		"wrap = 72\n";
 	struct clif_config cfg;
 	char err[256] = "";
 	CHECK(clif_config_init(&cfg) == 0);
@@ -67,6 +73,8 @@ static void test_good(void)
 	CHECK(cfg.ui.sidebar_width == 32);
 	CHECK(strcmp(cfg.ui.date_format, "%H:%M") == 0);
 	CHECK(cfg.ui.ascii == CLIF_ASCII_YES);
+	CHECK(strcmp(cfg.view.headers, "From Subject") == 0);
+	CHECK(cfg.view.wrap == 72);
 	clif_config_free(&cfg);
 }
 
@@ -81,6 +89,8 @@ static void test_partial_keeps_defaults(void)
 	CHECK(cfg.ui.sidebar_width == 40);
 	CHECK(strcmp(cfg.ui.date_format, "%Y-%m-%d %H:%M") == 0);
 	CHECK(cfg.ui.ascii == CLIF_ASCII_AUTO);
+	CHECK(strcmp(cfg.view.headers, "From To Cc Date Subject") == 0);
+	CHECK(cfg.view.wrap == 80);
 	clif_config_free(&cfg);
 }
 
@@ -131,6 +141,15 @@ static void test_refusals(void)
 	refused("[ui]\ndate_format =\n", "has no value");
 	refused("[ui]\nthis line has no equals\n", "line 2: not a");
 	refused("[ui]\nhelp_bar = LEAKME\x01\n", "control character");
+	refused("[view]\nunknown = 1\n", "unknown key 'unknown'");
+	refused("[view]\nheaders = From\nheaders = To\n", "given twice");
+	refused("[view]\nwrap = 80\nwrap = 72\n", "given twice");
+	refused("[view]\nwrap = 0\n", "must be a number");
+	refused("[view]\nwrap = 513\n", "must be a number");
+	refused("[view]\nheaders =\n", "has no value");
+	refused("[view]\nheaders = LEAKME\x01\n", "control character");
+	refused("[filters]\ntext/html = w3m\n", "unknown section [filters]");
+	refused("[messages]\nsort = date\n", "unknown section [messages]");
 }
 
 static void test_load_reports_file_and_line(void)

@@ -141,5 +141,17 @@ quoted-printable or base64 is applied (`tam_b64_decode` for base64).
 subtypes still split on a boundary but set `CLIF_MIME_UNKNOWN`. Depth
 stops at `CLIF_MIME_DEPTH_MAX` (16). Total decoded bytes stop at
 `CLIF_MIME_DECODED_MAX` (4 MiB). Bad input sets problem bits and never
-crashes; the raw bytes are never modified. The pager that walks this
-tree arrives in 0.3.1.
+crashes; the raw bytes are never modified.
+
+## Embedded pager (0.3.1)
+
+`clif_view` is session-owned and ephemeral (not stable-identity state).
+Enter or `Ctrl+O` loads the cursor message with
+`clif_maildir_raw_full`, parses MIME, and replaces the Messages list
+with a scrollable pager in the same pane. Leaf parts are collected
+depth-first; opening prefers the first `text/plain` under a
+`multipart/alternative` ancestor. `text/plain` bodies render with soft
+wrap from `[view] wrap`; other types show a one-line stub until
+filters (0.3.2). Configured `[view] headers` (or raw headers via `H`)
+sit above the body. `J`/`K` move to the next or previous message;
+`q` / `Ctrl+D` closes back to the list.

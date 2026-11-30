@@ -268,12 +268,14 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
                      enum clif_pane pane, const struct clif_account *account,
                      const struct clif_mailbox *box,
                      const struct clif_mailbox *folder,
-                     const struct clif_state *state)
+                     const struct clif_state *state,
+                     const struct clif_view *view)
 {
 	struct glyphs g;
 	bool focused = p->focus == pane;
+	bool viewing = pane == CLIF_PANE_MESSAGES && view && view->open;
 	int inner;
-	char head[96];
+	char head[160];
 	int head_cells = 0;
 
 	if (r->rows <= 0 || r->cols <= 0)
@@ -291,29 +293,45 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 		return;
 	}
 	if (inner > 0) {
-		int n = snprintf(head, sizeof head, " %s%s ",
-		                 focused ? "*" : " ", clif_pane_title(pane));
+		int n;
+		if (viewing)
+			n = snprintf(head, sizeof head, " %sView %s ",
+			             focused ? "*" : " ",
+			             view->title[0] ? view->title : "");
+		else
+			n = snprintf(head, sizeof head, " %s%s ",
+			             focused ? "*" : " ", clif_pane_title(pane));
 
 		if (n > 0 && (size_t)n < sizeof head) {
 			head_cells = tam_uni_str_width(head, (size_t)n);
-			if (head_cells > inner)
+			if (head_cells < 0)
 				head_cells = 0;
+			if (head_cells > inner)
+				head_cells = inner;
 		}
 	}
 	text(p, g.tl);
 	if (head_cells > 0)
-		text(p, head);
+		cell_text(p, head, head_cells);
 	repeat(p, g.h, inner - head_cells);
 	text(p, g.tr);
 
-	/* Messages use the stored viewport; the session keeps the cursor in
-	 * view before each draw. Folders start at the first row. */
-	size_t top = pane == CLIF_PANE_MESSAGES ? state->viewport_top : 0;
+	/* Messages use the stored viewport or the pager scroll offset.
+	 * Folders start at the first row. */
+	size_t top = viewing ? view->offset
+		: (pane == CLIF_PANE_MESSAGES ? state->viewport_top : 0);
 	for (int i = 1; i < r->rows - 1; i++) {
 		cursor(p, r->row + i, r->col);
 		text(p, g.v);
-		draw_box_row(p, inner, top + (size_t)(i - 1), account, box,
-		             folder, state, pane);
+		if (viewing) {
+			size_t idx = top + (size_t)(i - 1);
+			const char *line = idx < view->line_count
+				? view->lines[idx] : "";
+			cell_text(p, line, inner);
+		} else {
+			draw_box_row(p, inner, top + (size_t)(i - 1), account,
+			             box, folder, state, pane);
+		}
 		text(p, g.v);
 	}
 	if (r->rows > 1) {
@@ -327,10 +345,11 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 }
 
 static void draw_prompt(struct painter *p, const struct clif_layout *l,
-                        const char *status)
+                        const struct clif_view *view, const char *status)
 {
 	const struct clif_rect *r = &l->panes[CLIF_PANE_PROMPT];
 	bool focused = p->focus == CLIF_PANE_PROMPT;
+	bool viewing = view && view->open;
 
 	if (r->rows <= 0 || r->cols <= 0)
 		return;
@@ -343,9 +362,12 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 	if (r->rows >= 2) {
 		cursor(p, r->row + 1, r->col);
 		const char *help = focused ? ": "
+			: viewing && p->focus == CLIF_PANE_MESSAGES
+			? "  j/k scroll  J/K next  [/] part  H headers  "
+			  "q close  Ctrl+Q quit"
 			: p->focus == CLIF_PANE_MESSAGES
-			? "  Up/Down move  Tab focus  Ctrl+L redraw  "
-			  "Ctrl+P pause  Ctrl+Q quit"
+			? "  Up/Down move  Enter open  Tab focus  "
+			  "Ctrl+L redraw  Ctrl+Q quit"
 			: p->focus == CLIF_PANE_FOLDERS
 			? "  Up/Down folder  Enter open  Tab focus  "
 			  "Ctrl+Q quit"
@@ -358,6 +380,7 @@ int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_display *d,
                      const struct clif_state *state,
                      const struct clif_snapshot *snapshot,
+                     const struct clif_view *view,
                      const char *status, clif_sink_t sink, void *ctx)
 {
 	struct painter p;
@@ -376,9 +399,9 @@ int clif_layout_draw(const struct clif_layout *l,
 	const struct clif_mailbox *folder = clif_state_folder(state, account);
 	draw_tabs(&p, &l->panes[CLIF_PANE_TABS], snapshot, account);
 	draw_box(&p, &l->panes[CLIF_PANE_FOLDERS], CLIF_PANE_FOLDERS,
-	         account, box, folder, state);
+	         account, box, folder, state, NULL);
 	draw_box(&p, &l->panes[CLIF_PANE_MESSAGES], CLIF_PANE_MESSAGES,
-	         account, box, folder, state);
-	draw_prompt(&p, l, status);
+	         account, box, folder, state, view);
+	draw_prompt(&p, l, view, status);
 	return p.failed ? -1 : 0;
 }

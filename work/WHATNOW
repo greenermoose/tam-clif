@@ -3,32 +3,31 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W17
+Updated: 2026-11-30, with W18
 
 
 STATE
 
-  0.3.0 on dev. P1 and P2 done; P3 started. Recursive bounded MIME
-  parser is in (multipart/mixed and alternative, text/plain and
-  text/html, QP and base64, depth and decoded-size caps). Full raw
-  load keeps the body for parsing; list describe still uses
-  header-only reads. No pager yet. libtam 0.20.7 is the minimum.
+  0.3.1 on dev. P1 and P2 done; P3 through the embedded pager. Enter
+  or Ctrl+O opens a scrollable MIME view in the Messages pane with
+  part cycling, raw-header toggle, next/previous message, and [view]
+  headers/wrap. Non-plain parts are stubs until filters. libtam
+  0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.3.1 in plans/P3-mime-and-filters.md: embedded scrollable pager
-     with MIME part cycling, raw-header toggle, next/previous message,
-     and [view] headers/wrap keys; plain-text on VT and modern
-     terminals.
+  1. 0.3.2 in plans/P3-mime-and-filters.md: safe [filters] pipeline
+     (MIME type to command, %1 escaped file, no shell, deadline,
+     output cap, visible status, fake-filter tests).
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  0.3.0 is parser-only (no UI open path). He can try after 0.3.1 if he
-  wants a visible trial, or ask for a small fixture driver sooner.
+  Try 0.3.1: sh playpen/try.sh, open a folder, Enter on a message
+  (including the multipart alternative near the end of INBOX).
 
 
 WATCH OUT
@@ -50,3 +49,4 @@ WATCH OUT
     Enter copies folder_id to mailbox_id and refreshes.
   - clif_raw.total is bytes held; len stays header-only. MIME needs
     clif_raw_load_full so total covers the body.
+  - View state lives on clif_session (ephemeral), not clif_state.

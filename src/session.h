@@ -16,6 +16,7 @@
 
 #include "config.h"
 #include "layout.h"
+#include "view.h"
 
 enum clif_key_action {
 	CLIF_KEY_NONE = 0,
@@ -26,9 +27,13 @@ enum clif_key_action {
 	CLIF_KEY_FOCUS_PREV,	/* Shift+Tab or Alt+I: previous pane */
 	CLIF_KEY_MOVE,		/* message or folder list: Up/Down, j/k,
 				 * and message Home/End, g/G, PageUp/PageDown,
-				 * b/Space */
+				 * b/Space; view scroll uses the same */
 	CLIF_KEY_SWITCH,	/* folders: Enter opens the highlighted folder */
-	CLIF_KEY_FLAG		/* message list: u Seen, * Flagged */
+	CLIF_KEY_FLAG,		/* message list: u Seen, * Flagged */
+	CLIF_KEY_OPEN,		/* messages: Enter/Ctrl+O open in [view] */
+	CLIF_KEY_CLOSE,		/* view: q / Ctrl+D return to the list */
+	CLIF_KEY_PART,		/* view: Alt+J/K or [/] cycle MIME parts */
+	CLIF_KEY_HEADERS	/* view: H toggle raw headers */
 };
 
 struct clif_display {
@@ -44,6 +49,7 @@ struct clif_session {
 	struct clif_display display;
 	struct clif_layout layout;
 	struct clif_state state;
+	struct clif_view view;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */
 	struct clif_snapshot *snapshot;

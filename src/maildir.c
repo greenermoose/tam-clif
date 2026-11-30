@@ -531,8 +531,8 @@ int clif_maildir_scan(int mailboxfd, unsigned opts,
 	return 0;
 }
 
-int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
-                     struct clif_raw *out)
+static int maildir_raw_load(int mailboxfd, const char *filename, size_t cap,
+                            struct clif_raw *out, int full)
 {
 	static const char *const subs[] = { "cur", "new" };
 
@@ -544,7 +544,8 @@ int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
 		int fd = openat(mailboxfd, subs[i], CLIF_DIR_FLAGS);
 		if (fd < 0)
 			return -1;
-		int rc = clif_raw_load(fd, filename, cap, out);
+		int rc = full ? clif_raw_load_full(fd, filename, cap, out)
+		              : clif_raw_load(fd, filename, cap, out);
 		int saved = errno;
 		close(fd);
 		if (rc == 0 || saved != ENOENT) {
@@ -554,6 +555,18 @@ int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
 	}
 	errno = ENOENT;
 	return -1;
+}
+
+int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
+                     struct clif_raw *out)
+{
+	return maildir_raw_load(mailboxfd, filename, cap, out, 0);
+}
+
+int clif_maildir_raw_full(int mailboxfd, const char *filename, size_t cap,
+                          struct clif_raw *out)
+{
+	return maildir_raw_load(mailboxfd, filename, cap, out, 1);
 }
 
 static char flag_letter(unsigned bit)

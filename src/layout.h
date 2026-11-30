@@ -14,6 +14,7 @@
 
 #include "config.h"
 #include "state.h"
+#include "view.h"
 
 struct clif_display; /* defined in session.h */
 
@@ -40,13 +41,15 @@ void clif_layout_compute(struct clif_layout *l, int rows, int cols,
 /* Pane title used in the border and by tests. */
 const char *clif_pane_title(enum clif_pane pane);
 
-/* Write one whole frame. status is a caller-built single-line string. A
- * failing sink makes the frame fail. 0 on success, -1 otherwise. */
+/* Write one whole frame. status is a caller-built single-line string.
+ * When view is open, the Messages pane shows the pager instead of the
+ * list. A failing sink makes the frame fail. 0 on success, -1 otherwise. */
 typedef int (*clif_sink_t)(void *ctx, const char *buf, size_t len);
 int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_display *d,
                      const struct clif_state *state,
                      const struct clif_snapshot *snapshot,
+                     const struct clif_view *view,
                      const char *status, clif_sink_t sink, void *ctx);
 
 #endif

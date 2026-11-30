@@ -100,9 +100,65 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	tam_key_init(&s->keys);
 	s->display = clif_display_detect(cfg, term, no_color, 0, false);
 	clif_layout_compute(&s->layout, 24, 80, cfg);
+	clif_view_init(&s->view);
 	s->running = true;
 	s->need_draw = true;
 	s->clear_screen = true;
+}
+
+static int view_cols(const struct clif_session *s)
+{
+	int cols = s->layout.panes[CLIF_PANE_MESSAGES].cols - 2;
+
+	return cols > 1 ? cols : 1;
+}
+
+/* Open the cursor message in the embedded pager. */
+static int open_message(struct clif_session *s)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	const struct clif_message *msg = NULL;
+	int rootfd = -1, boxfd = -1;
+	int rc = -1;
+
+	if (!s->snapshot || !s->state.cursor_key || !s->cfg)
+		return -1;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box)
+		return -1;
+	for (size_t i = 0; i < box->message_count; i++) {
+		if (clif_state_at_cursor(&s->state, box->messages[i].filename)) {
+			msg = &box->messages[i];
+			break;
+		}
+	}
+	if (!msg)
+		return -1;
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0)
+		return -1;
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd < 0)
+		goto done;
+	rc = clif_view_open(&s->view, boxfd, msg->filename, s->cfg,
+	                    view_cols(s));
+done:
+	{
+		int saved = errno;
+		if (boxfd >= 0)
+			close(boxfd);
+		if (rootfd >= 0)
+			close(rootfd);
+		errno = saved;
+	}
+	return rc;
+}
+
+static void close_view(struct clif_session *s)
+{
+	clif_view_close(&s->view);
 }
 
 /* Rows the message pane shows, for a page step and visible describe. */
@@ -319,6 +375,90 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
 	}
+
+	/* Universal Ctrl chords that apply in every context. */
+	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
+		switch (ev->codepoint) {
+		case 'l':
+			s->need_draw = true;
+			s->clear_screen = true;
+			return CLIF_KEY_REDRAW;
+		case 'p':
+			return CLIF_KEY_PAUSE;
+		case 'q':
+			s->running = false;
+			return CLIF_KEY_QUIT;
+		case 'd':
+			if (s->view.open) {
+				close_view(s);
+				s->need_draw = true;
+				return CLIF_KEY_CLOSE;
+			}
+			break;
+		case 'o':
+			if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+			    !s->view.open) {
+				if (open_message(s) == 0)
+					s->need_draw = true;
+				return CLIF_KEY_OPEN;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
+	/* Embedded pager: scroll, part cycle, headers, next/prev, close. */
+	if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES) {
+		long step = message_step(s, ev);
+		if (step != 0) {
+			if (clif_view_scroll(&s->view, step, shown_rows(s)) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_MOVE;
+		}
+		if (ev->type == TAM_KEY_CHAR && ev->mods == 0) {
+			if (ev->codepoint == 'q') {
+				close_view(s);
+				s->need_draw = true;
+				return CLIF_KEY_CLOSE;
+			}
+			if (ev->codepoint == 'H') {
+				if (clif_view_toggle_headers(&s->view, s->cfg,
+				                             view_cols(s)) > 0)
+					s->need_draw = true;
+				return CLIF_KEY_HEADERS;
+			}
+			if (ev->codepoint == ']' || ev->codepoint == '[') {
+				int dir = ev->codepoint == ']' ? 1 : -1;
+				if (clif_view_cycle_part(&s->view, dir, s->cfg,
+				                         view_cols(s)) > 0)
+					s->need_draw = true;
+				return CLIF_KEY_PART;
+			}
+			if (ev->codepoint == 'J' || ev->codepoint == 'K') {
+				long move = ev->codepoint == 'J' ? 1 : -1;
+				if (clif_state_move_cursor(&s->state, s->snapshot,
+				                           move) > 0) {
+					close_view(s);
+					if (open_message(s) == 0)
+						s->need_draw = true;
+					else
+						s->need_draw = true;
+				}
+				return CLIF_KEY_OPEN;
+			}
+		}
+		if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) != 0 &&
+		    (ev->codepoint == 'j' || ev->codepoint == 'k')) {
+			int dir = ev->codepoint == 'j' ? 1 : -1;
+			if (clif_view_cycle_part(&s->view, dir, s->cfg,
+			                         view_cols(s)) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_PART;
+		}
+		return CLIF_KEY_NONE;
+	}
+
 	if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
 		long step = folder_step(ev);
 		if (step != 0) {
@@ -343,27 +483,19 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			}
 			return CLIF_KEY_MOVE;
 		}
+		if ((ev->type == TAM_KEY_ENTER) ||
+		    (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+		     (ev->codepoint == '\r' || ev->codepoint == '\n'))) {
+			if (open_message(s) == 0)
+				s->need_draw = true;
+			return CLIF_KEY_OPEN;
+		}
 		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
 		    (ev->codepoint == 'u' || ev->codepoint == '*')) {
 			if (toggle_cursor_flag(s, ev->codepoint == 'u' ?
 			                       CLIF_FLAG_SEEN : CLIF_FLAG_FLAGGED) == 0)
 				s->need_draw = true;
 			return CLIF_KEY_FLAG;
-		}
-	}
-	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
-		switch (ev->codepoint) {
-		case 'l':
-			s->need_draw = true;
-			s->clear_screen = true;
-			return CLIF_KEY_REDRAW;
-		case 'p':
-			return CLIF_KEY_PAUSE;
-		case 'q':
-			s->running = false;
-			return CLIF_KEY_QUIT;
-		default:
-			break;
 		}
 	}
 	return CLIF_KEY_NONE;
@@ -410,7 +542,7 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
 	if (clif_layout_draw(&s->layout, &s->display, &s->state,
-	                     snapshot, status,
+	                     snapshot, &s->view, status,
 	                     tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
@@ -492,7 +624,11 @@ int clif_session_run(const struct clif_config *cfg,
 		if (n == TAM_TTY_RESIZED) {
 			clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols,
 			                    cfg);
-			describe_visible(&s);
+			if (s.view.open)
+				(void)clif_view_rebuild(&s.view, cfg,
+				                        view_cols(&s));
+			else
+				describe_visible(&s);
 			s.need_draw = true;
 			s.clear_screen = true;
 			continue;
@@ -524,6 +660,7 @@ done:
 	(void)tam_tty_cursor_visible(&s.tty, true);
 	(void)tam_tty_alt_screen(&s.tty, false);
 	tam_tty_close(&s.tty);
+	clif_view_close(&s.view);
 	clif_state_free(&s.state);
 	return status;
 }

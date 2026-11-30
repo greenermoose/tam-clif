@@ -28,8 +28,15 @@ struct clif_ui {
 	enum clif_ascii ascii;
 };
 
+/* Message pager (0.3.1). headers is a space-separated list of field names. */
+struct clif_view_cfg {
+	char *headers;
+	int wrap;
+};
+
 struct clif_config {
 	struct clif_ui ui;
+	struct clif_view_cfg view;
 };
 
 /* Fill cfg with built-in defaults. 0 on success, -1 on out of memory. */

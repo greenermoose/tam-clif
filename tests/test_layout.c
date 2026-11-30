@@ -106,7 +106,7 @@ static void test_render(void)
 	d.color = false;
 
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
 	CHECK(cap.len > 0);
 	CHECK(strstr(cap.buf, status) != NULL);
 	CHECK(strstr(cap.buf, "Folders") != NULL);
@@ -120,7 +120,7 @@ static void test_render(void)
 	d.ascii = false;
 	d.color = true;
 	clif_state_focus(&state, 1);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Folders") != NULL);
 	CHECK(strstr(cap.buf, "┌") != NULL);
 	CHECK(strstr(cap.buf, "│") != NULL);
@@ -129,19 +129,19 @@ static void test_render(void)
 
 	clif_state_focus(&state, 2);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Messages") != NULL);
 
 	clif_state_focus(&state, 1);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "\033[7m") != NULL);
 
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, fail_sink, NULL) == -1);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, fail_sink, NULL) == -1);
 
 	clif_layout_compute(&l, 1, 1, &cfg);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
 	clif_state_free(&state);
 	clif_config_free(&cfg);
 }
@@ -172,7 +172,7 @@ static void test_scroll(void)
 	state.focus = CLIF_PANE_MESSAGES;
 
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, ">  Row 00 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 39 label") == NULL);
 	CHECK(strstr(cap.buf, "Up/Down move") != NULL);
@@ -181,14 +181,14 @@ static void test_scroll(void)
 	clif_state_ensure_viewport(&state, &boxes[0],
 	                           (size_t)(l.panes[CLIF_PANE_MESSAGES].rows - 2));
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, ">  Row 39 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 00 label") == NULL);
 	CHECK(state.viewport_top > 0);
 
 	state.focus = CLIF_PANE_FOLDERS;
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "Up/Down folder") != NULL);
 	clif_state_free(&state);
 	clif_config_free(&cfg);

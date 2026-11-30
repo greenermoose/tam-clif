@@ -91,6 +91,30 @@ headers 95 'From: Escape Artist <esc@example.org>' \
 	'Subject: =?utf-8?q?=1B[31mnot_red=1B[0m?= (escapes become marks)' \
 	'Date: Sun, 30 Nov 2025 16:00:00 +0000'
 
+# One multipart/alternative so Enter can exercise the pager.
+multipart_alt() {
+	file="$one/new/$((1764400000 + 96 * 3600)).M96P4242.playpen"
+	{
+		printf 'From: Mime Demo <mime@example.org>\n'
+		printf 'To: you@example.org\n'
+		printf 'Subject: Multipart alternative for the pager\n'
+		printf 'Date: Sun, 30 Nov 2025 17:00:00 +0000\n'
+		printf 'MIME-Version: 1.0\n'
+		printf 'Content-Type: multipart/alternative; boundary="bnd"\n'
+		printf '\n'
+		printf '--bnd\n'
+		printf 'Content-Type: text/plain; charset=utf-8\n'
+		printf '\n'
+		printf 'Plain part: open with Enter, cycle with ] and [.\n'
+		printf '--bnd\n'
+		printf 'Content-Type: text/html; charset=utf-8\n'
+		printf '\n'
+		printf '<p>HTML part (stub until filters)</p>\n'
+		printf '--bnd--\n'
+	} > "$file"
+}
+multipart_alt
+
 message "$one/.Lists.Tamlinux" 1 "List traffic about Tamlinux"
 message "$one/.Lists.Tamlinux" 2 "Another list post" S
 message "$one/.Lists.Tamlinux" 3 "Unread on the list"
@@ -113,7 +137,8 @@ INI
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*."
-echo "Ctrl+Q quits."
+echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"
+echo "J/K next/prev message, q closes. Ctrl+Q quits."
 echo "Press Enter to start."
 read -r _
 "$bin"

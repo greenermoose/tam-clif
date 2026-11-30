@@ -5,6 +5,8 @@
 #define _GNU_SOURCE
 #include "session.h"
 
+#include "maildir.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
@@ -13,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
@@ -117,7 +120,7 @@ static void test_navigation(void)
 	struct clif_session s;
 	tam_key_parser_t p;
 	tam_key_event_t ev;
-	/* Down, j, k, End, Home, G, g, PageDown, PageUp, Space, b, Ctrl+J */
+	/* Down, j, k, End, Home, G, g, PageDown, PageUp, Space, b, Enter */
 	static const char keys[] = "\033[Bjk\033[F\033[HGg\033[6~\033[5~ b\x0a";
 	static const long expect[] = { 1, 2, 1, 29, 0, 29, 0, -1, 0, -1, 0, 0 };
 
@@ -144,7 +147,9 @@ static void test_navigation(void)
 		enum clif_key_action action = clif_session_key(&s, &ev);
 		long want = expect[i] < 0 ? page : expect[i];
 		if (i + 1 == sizeof expect / sizeof expect[0]) {
-			CHECK(action == CLIF_KEY_NONE);
+			/* Enter opens; without a maildir the pager stays closed. */
+			CHECK(action == CLIF_KEY_OPEN);
+			CHECK(s.view.open == false);
 		} else {
 			CHECK(action == CLIF_KEY_MOVE);
 		}
@@ -202,6 +207,133 @@ static void test_folder_keys(void)
 
 	clif_state_free(&s.state);
 	clif_config_free(&cfg);
+}
+
+static void write_file(const char *path, const char *text)
+{
+	FILE *f = fopen(path, "w");
+	CHECK(f != NULL);
+	if (f) {
+		fputs(text, f);
+		fclose(f);
+	}
+}
+
+/* Open a real Maildir message, exercise pager keys, and close. */
+static void test_view_keys(void)
+{
+	char dir[] = "/tmp/tam-clif-session-view-XXXXXX";
+	char path[512];
+	struct clif_message messages[2];
+	char name0[] = "1000.M1P1.host:2,S";
+	char name1[] = "1001.M2P1.host:2,S";
+	static const char msg0[] =
+		"MIME-Version: 1.0\n"
+		"From: a@example.org\n"
+		"Subject: First\n"
+		"Content-Type: multipart/alternative; boundary=\"b\"\n"
+		"\n"
+		"--b\n"
+		"Content-Type: text/plain\n"
+		"\n"
+		"plain-a\n"
+		"--b\n"
+		"Content-Type: text/html\n"
+		"\n"
+		"<p>html-a</p>\n"
+		"--b--\n";
+	static const char msg1[] =
+		"From: b@example.org\n"
+		"Subject: Second\n"
+		"\n"
+		"body-b\n";
+	struct clif_mailbox boxes[] = {{ ".", "INBOX", messages, 2 }};
+	struct clif_account accounts[] = {
+		{ "personal", "personal", boxes, 1, NULL }
+	};
+	struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_config cfg;
+	struct clif_session s;
+	tam_key_parser_t p;
+	tam_key_event_t ev;
+
+	CHECK(mkdtemp(dir) != NULL);
+	snprintf(path, sizeof path, "%s/cur", dir);
+	CHECK(mkdir(path, 0700) == 0);
+	snprintf(path, sizeof path, "%s/new", dir);
+	CHECK(mkdir(path, 0700) == 0);
+	snprintf(path, sizeof path, "%s/tmp", dir);
+	CHECK(mkdir(path, 0700) == 0);
+	snprintf(path, sizeof path, "%s/cur/%s", dir, name0);
+	write_file(path, msg0);
+	snprintf(path, sizeof path, "%s/cur/%s", dir, name1);
+	write_file(path, msg1);
+	messages[0] = (struct clif_message){ name0, "First" };
+	messages[1] = (struct clif_message){ name1, "Second" };
+	accounts[0].maildir = dir;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	s.snapshot = &snapshot;
+	CHECK(clif_state_reconcile(&s.state, &snapshot) == 0);
+	s.state.focus = CLIF_PANE_MESSAGES;
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\r", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_OPEN);
+	CHECK(s.view.open);
+	CHECK(strstr(s.view.title, "First") != NULL);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "j", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_MOVE);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "]", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_PART);
+	CHECK(clif_view_current_part(&s.view) != NULL);
+	CHECK(strcmp(clif_view_current_part(&s.view)->subtype, "html") == 0);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "H", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_HEADERS);
+	CHECK(s.view.show_raw_headers);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "J", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_OPEN);
+	CHECK(s.view.open);
+	CHECK(strstr(s.view.title, "Second") != NULL);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "q", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_CLOSE);
+	CHECK(s.view.open == false);
+
+	/* Ctrl+O opens again. */
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\x0f", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_OPEN);
+	CHECK(s.view.open);
+
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\x04", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_CLOSE);
+	CHECK(s.view.open == false);
+
+	clif_view_close(&s.view);
+	clif_state_free(&s.state);
+	clif_config_free(&cfg);
+	snprintf(path, sizeof path, "rm -rf '%s'", dir);
+	(void)system(path);
 }
 
 static void nap(int ms)
@@ -478,6 +610,7 @@ int main(int argc, char **argv)
 	test_keys();
 	test_navigation();
 	test_folder_keys();
+	test_view_keys();
 	CHECK(run_pty_session() == true);
 	CHECK(run_pty_linux(NULL) == true);
 	if (failures != 0) {

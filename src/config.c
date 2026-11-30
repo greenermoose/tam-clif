@@ -24,6 +24,10 @@
 #define SIDEBAR_WIDTH_MIN 1
 #define SIDEBAR_WIDTH_MAX 512
 #define DATE_FORMAT_MAX 128
+#define VIEW_HEADERS_MAX 256
+#define VIEW_WRAP_MIN 1
+#define VIEW_WRAP_MAX 512
+#define VIEW_HEADERS_DEFAULT "From To Cc Date Subject"
 
 struct parse_ctx {
 	struct clif_config *cfg;
@@ -34,6 +38,8 @@ struct parse_ctx {
 	bool seen_sidebar_width;
 	bool seen_date_format;
 	bool seen_ascii;
+	bool seen_view_headers;
+	bool seen_view_wrap;
 };
 
 static void set_err(char *err, size_t errlen, const char *fmt, ...)
@@ -56,7 +62,15 @@ int clif_config_init(struct clif_config *cfg)
 	cfg->ui.sidebar_width = 24;
 	cfg->ui.date_format = strdup("%Y-%m-%d %H:%M");
 	cfg->ui.ascii = CLIF_ASCII_AUTO;
-	return cfg->ui.date_format ? 0 : -1;
+	cfg->view.headers = strdup(VIEW_HEADERS_DEFAULT);
+	cfg->view.wrap = 80;
+	if (!cfg->ui.date_format || !cfg->view.headers) {
+		free(cfg->ui.date_format);
+		free(cfg->view.headers);
+		memset(cfg, 0, sizeof *cfg);
+		return -1;
+	}
+	return 0;
 }
 
 void clif_config_free(struct clif_config *cfg)
@@ -64,6 +78,7 @@ void clif_config_free(struct clif_config *cfg)
 	if (!cfg)
 		return;
 	free(cfg->ui.date_format);
+	free(cfg->view.headers);
 	memset(cfg, 0, sizeof *cfg);
 }
 
@@ -200,6 +215,40 @@ static int handle_ui(struct parse_ctx *ctx, const char *section,
 	FAIL("unknown key '%s' in [%s]", name, section);
 }
 
+static int handle_view(struct parse_ctx *ctx, const char *section,
+                       const char *name, const char *value)
+{
+	const char *why = check_text(value);
+	if (why)
+		FAIL("'%s' in [%s] %s", name, section, why);
+
+	if (strcmp(name, "headers") == 0) {
+		if (ctx->seen_view_headers)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_view_headers = true;
+		if (strlen(value) > VIEW_HEADERS_MAX)
+			FAIL("'%s' in [%s] is too long", name, section);
+		char *dup = strdup(value);
+		if (!dup)
+			FAIL("out of memory");
+		free(ctx->cfg->view.headers);
+		ctx->cfg->view.headers = dup;
+		return 0;
+	}
+	if (strcmp(name, "wrap") == 0) {
+		if (ctx->seen_view_wrap)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_view_wrap = true;
+		if (parse_int_range(value, VIEW_WRAP_MIN, VIEW_WRAP_MAX,
+		                    &ctx->cfg->view.wrap) < 0)
+			FAIL("'%s' in [%s] must be a number from %d to %d",
+			     name, section, VIEW_WRAP_MIN, VIEW_WRAP_MAX);
+		return 0;
+	}
+
+	FAIL("unknown key '%s' in [%s]", name, section);
+}
+
 static int handler(void *user, const char *section, const char *name,
                    const char *value)
 {
@@ -210,6 +259,8 @@ static int handler(void *user, const char *section, const char *name,
 
 	if (strcmp(section, "ui") == 0)
 		return handle_ui(ctx, section, name, value);
+	if (strcmp(section, "view") == 0)
+		return handle_view(ctx, section, name, value);
 
 	FAIL("unknown section [%s]", section);
 }

@@ -1,6 +1,6 @@
 # P3: MIME viewer and filter pipeline
 
-- **Status:** in progress (0.3.0 done; 0.3.1 next)
+- **Status:** in progress (0.3.0–0.3.1 done; 0.3.2 next)
 - **Versions:** 0.3.0–0.3.3
 
 ## Goal

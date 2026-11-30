@@ -70,6 +70,10 @@ void clif_maildir_list_free(struct clif_maildir_list *list);
 int clif_maildir_raw(int mailboxfd, const char *filename, size_t cap,
                      struct clif_raw *out);
 
+/* Same lookup as clif_maildir_raw, but keep the body for MIME parsing. */
+int clif_maildir_raw_full(int mailboxfd, const char *filename, size_t cap,
+                          struct clif_raw *out);
+
 /* Known Maildir info flags after ":2,". Unknown letters are kept on rewrite. */
 enum clif_mail_flag {
 	CLIF_FLAG_SEEN = 1u << 0,	/* S */
