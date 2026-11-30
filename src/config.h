@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * tam-clif: tam-clif.ini configuration.
+ *
+ * Built-in defaults mean no config file is required. The file holds only
+ * what the user changes. Parsing is strict: unknown sections or keys,
+ * repeated keys, and bad values are errors that name the file and line.
+ * Config files and logs contain no secrets.
+ */
+#ifndef TAM_CLIF_CONFIG_H
+#define TAM_CLIF_CONFIG_H
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#define CLIF_CONFIG_MAX (64 * 1024) /* bytes */
+
+enum clif_ascii {
+	CLIF_ASCII_AUTO = 0,
+	CLIF_ASCII_YES,
+	CLIF_ASCII_NO
+};
+
+struct clif_ui {
+	bool help_bar;
+	int sidebar_width;
+	char *date_format;
+	enum clif_ascii ascii;
+};
+
+struct clif_config {
+	struct clif_ui ui;
+};
+
+/* Fill cfg with built-in defaults. 0 on success, -1 on out of memory. */
+int clif_config_init(struct clif_config *cfg);
+
+/* Free owned strings in cfg and restore defaults. Safe on a zeroed cfg. */
+void clif_config_free(struct clif_config *cfg);
+
+/* Parse INI text into cfg (initialized by the caller). 0 on success;
+ * -1 with a message in err ("line N: ...") otherwise. cfg must be freed
+ * either way. */
+int clif_config_parse(const char *text, struct clif_config *cfg, char *err,
+                      size_t errlen);
+
+/* Read path and parse it into cfg. A missing file is not an error: cfg
+ * stays at defaults and *found is false. 0 on success; -1 with a message
+ * in err ("<path>: ...") otherwise. */
+int clif_config_load(const char *path, struct clif_config *cfg, bool *found,
+                     char *err, size_t errlen);
+
+/* Load the default tam-clif.ini from $XDG_CONFIG_HOME/tamlinux/tam-clif/
+ * (or the XDG fallback). path_out, when not NULL, receives a malloc'd copy
+ * of the path used (even when the file is missing); the caller frees it.
+ * 0 on success; -1 with a message in err otherwise. */
+int clif_config_load_default(struct clif_config *cfg, bool *found,
+                             char **path_out, char *err, size_t errlen);
+
+const char *clif_ascii_name(enum clif_ascii a);
+
+#endif

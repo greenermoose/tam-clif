@@ -1,0 +1,47 @@
+W8 CONFIG LOADER AND VERSION 0.1.1
+
+Date: 2026-11-30
+AI harness: OpenCode
+AI model: big-pickle
+Continues: W7
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-clif" then "Make it so".
+
+DONE
+
+  - Claimed tam-clif paths for the 0.1.1 slice (opencode, shared).
+  - Added strict config loader: src/config.h and src/config.c.
+    Built-in defaults, no config file required. Loads tam-clif.ini
+    from $XDG_CONFIG_HOME/tamlinux/tam-clif/ via tam_xdg_path.
+  - 0.1.1 accepts [ui] only: help_bar, sidebar_width, date_format,
+    ascii. Unknown section/key, repeated key, bad value, malformed
+    line, NUL/control chars and oversized files fail with file and
+    line; error messages name keys/sections, never values.
+  - main.c loads default config on startup; bad config exits 1 with
+    the error. --version/-V still prints version. Bad args still give
+    usage/exit 2. No args with missing config exits 0 on defaults.
+  - tests/test_config.c covers defaults, missing file, valid/partial
+    config, refusals, file+line reporting, and XDG default loading.
+    tests/cli.sh isolates XDG_CONFIG_HOME and checks default start,
+    bad arg, and bad-config file+line reporting.
+  - VERSION bumped to 0.1.1; ROADMAP.md and plans/P1-foundation.md
+    mark 0.1.1 done and 0.1.2 next.
+  - make test passes: plain and ASan/UBSan, including cli.sh and
+    readelf libc-only check (libtam 0.20.7 at test time).
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - 0.1.2 is the terminal session and input milestone from
+    plans/P1-foundation.md: tam_tty raw mode init/restore, resize,
+    Ctrl+L redraw, Ctrl+P suspend/resume, tam_key/tam_uni decoding,
+    NO_COLOR and TERM=linux detection.
+  - Decide before coding: 0.1.1 knows the three-file layout but only
+    loads tam-clif.ini; accounts.ini and binds.ini remain for P2/P6.
+    Confirm whether they should be probed/ignored if present before
+    their phases land.

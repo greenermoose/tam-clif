@@ -1,21 +1,61 @@
-/* tam-clif: terminal mail client. P1/0.1.0 is the build skeleton only. */
+/* tam-clif: terminal mail client. */
+#include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <tam.h>
+
+#include "config.h"
 
 #ifndef TAM_CLIF_VERSION
 #define TAM_CLIF_VERSION "unknown"
 #endif
 
+static void usage(FILE *out)
+{
+	fprintf(out, "usage: tam-clif [--version]\n");
+}
+
 int main(int argc, char **argv)
 {
-	if (argc != 2 || (strcmp(argv[1], "--version") != 0 &&
-			  strcmp(argv[1], "-V") != 0)) {
-		fprintf(stderr, "usage: tam-clif --version\n");
-		return 2;
+	bool want_version = false;
+
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--version") == 0 ||
+		    strcmp(argv[i], "-V") == 0) {
+			want_version = true;
+		} else {
+			usage(stderr);
+			return 2;
+		}
 	}
 
-	printf("tam-clif %s (libtam %s)\n", TAM_CLIF_VERSION, tam_version());
+	if (want_version) {
+		printf("tam-clif %s (libtam %s)\n", TAM_CLIF_VERSION,
+		       tam_version());
+		return 0;
+	}
+
+	struct clif_config cfg;
+	if (clif_config_init(&cfg) < 0) {
+		fprintf(stderr, "tam-clif: out of memory\n");
+		return 1;
+	}
+
+	bool found = false;
+	char err[300] = "";
+	char *path = NULL;
+	int rc = clif_config_load_default(&cfg, &found, &path, err, sizeof err);
+	if (rc < 0) {
+		fprintf(stderr, "tam-clif: %s\n", err[0] ? err :
+		        "cannot load config");
+		free(path);
+		clif_config_free(&cfg);
+		return 1;
+	}
+	(void)found;
+	free(path);
+	clif_config_free(&cfg);
 	return 0;
 }

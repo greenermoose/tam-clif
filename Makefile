@@ -33,8 +33,10 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_DEFAULT_SOURCE -DTAM_CLIF_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
+CORE_SRCS = src/config.c
+CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_version
+TEST_NAMES = test_config test_version
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 .PHONY: all check test sanitize install uninstall clean
@@ -45,12 +47,12 @@ $(B)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/tam-clif: $(MAIN_OBJ)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LIBTAM_LIBS)
+$(B)/tam-clif: $(MAIN_OBJ) $(CORE_OBJS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_LIBS)
 
-$(B)/tests/%: tests/%.c Makefile VERSION
+$(B)/tests/%: tests/%.c $(CORE_OBJS) Makefile VERSION
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
 
 # Run every test against the build in $(B).
 check: $(B)/tam-clif $(TEST_BINS)
@@ -74,4 +76,4 @@ uninstall:
 clean:
 	rm -rf $(B)
 
--include $(MAIN_OBJ:.o=.d) $(addsuffix .d,$(TEST_BINS))
+-include $(MAIN_OBJ:.o=.d) $(CORE_OBJS:.o=.d) $(addsuffix .d,$(TEST_BINS))
