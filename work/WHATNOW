@@ -3,37 +3,31 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W11
+Updated: 2026-11-30, with W12
 
 
 STATE
 
-  0.1.5 on dev. P1 implementation is complete and awaits Fred's terminal
-  trial. libtam 0.20.7 is the minimum supported version.
-
-  The four panes draw from synthetic records. The session keeps pane
-  focus, cursor and marks by stable identity across rebuilt snapshots.
-  Terminal resize preserves pane focus. See arch/data-structures.md.
-
-  How mail moves is decided (W6). mbsync syncs, msmtp sends, tam-ring
-  supplies credentials, and a systemd user timer runs the sync.
-  See arch/accounts-and-sync.md.
+  0.2.0 on dev. Fred passed the 0.1.5 terminal trial and P1 is done.
+  Startup loads strict accounts.ini and discovers Maildir++ folders.
+  The terminal shows account tabs and the first account's folders.
+  Without accounts it shows the demo. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. After the terminal trial, start 0.2.0 in plans/P2-maildir-mvp.md.
-     Load strict accounts.ini and discover Maildir++ folders in
-     synthetic account roots using tam_fs_walk.
+  1. After the synthetic-store trial, start 0.2.1 in
+     plans/P2-maildir-mvp.md. Build bounded raw-message records from
+     synthetic cur and new entries, preserving identity across rescans.
   2. Before using an aerc idea in code, run tools/pull-references and
      check the idea against aerc's source.
 
 
 WAITING FOR FRED
 
-  - Try build/tam-clif in a terminal. Tab and Shift+Tab (Alt+I on Linux
-    VT) cycle focus. Resize with the folder or message pane focused and
-    confirm it stays focused. Ctrl+Q quits. The data is synthetic.
+  - Try build/tam-clif with a temporary XDG_CONFIG_HOME and a made-up
+    Maildir store. See arch/accounts-and-sync.md for the file format.
+    Check the account tab, INBOX and any Maildir++ folders. Ctrl+Q quits.
 
 
 WATCH OUT
@@ -42,4 +36,4 @@ WATCH OUT
     with synthetic Maildir stores and fake mbsync, msmtp and tam-ring.
   - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
-  - accounts.ini and binds.ini stay unprobed until P2 and P6.
+  - binds.ini stays unprobed until P6.

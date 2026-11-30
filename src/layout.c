@@ -106,8 +106,22 @@ static void cell_text(struct painter *p, const char *s, int cells)
 	if (cells <= 0)
 		return;
 	memset(spaces, ' ', sizeof spaces);
-	width = tam_uni_fit(s ? s : "", strlen(s ? s : ""), cells,
-	                    fitted, sizeof fitted);
+	if (!s)
+		s = "";
+	size_t len = strlen(s);
+	if (p->ascii) {
+		width = 0;
+		while (len && width < cells && (size_t)width < sizeof fitted - 1) {
+			uint32_t cp;
+			size_t n = tam_utf8_decode(s, len, &cp);
+			fitted[width++] = cp < 0x80 ? (char)cp : '?';
+			s += n;
+			len -= n;
+		}
+		fitted[width] = '\0';
+	} else {
+		width = tam_uni_fit(s, len, cells, fitted, sizeof fitted);
+	}
 	if (width < 0)
 		width = 0;
 	text(p, fitted);

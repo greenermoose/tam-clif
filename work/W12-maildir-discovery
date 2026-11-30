@@ -1,0 +1,32 @@
+W12 MAILDIR DISCOVERY
+
+Date: 2026-11-30
+AI harness: codex 0.172.0
+AI model: gpt-6.2-sol
+Continues: W11
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-clif"
+  Fred: "Implement the plan."
+  Fred confirmed the P1 trial passed and chose to show discovered
+  folders in the terminal.
+
+DONE
+
+  - Recorded P1 acceptance and implemented 0.2.0 on dev.
+  - Startup loads strict accounts.ini, checks each opened Maildir root
+    and shows the first account's folders without reading messages.
+  - The CLI and PTY checks use synthetic stores. make test passed
+    plain and with ASan/UBSan and leak checking against libtam 0.20.7.
+
+FAILED
+
+  - The first ASCII formatter passed a null output pointer to the
+    UTF-8 decoder. The layout suite caught it and passed after the fix.
+  - LeakSanitizer requires execution outside the sandbox's tracing.
+
+HANDOFF
+
+  - 0.2.0 awaits Fred's synthetic-store terminal trial. The next
+    milestone is bounded raw-message records in 0.2.1.

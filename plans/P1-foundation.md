@@ -1,6 +1,6 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** 0.1.5 implemented, awaiting Fred’s terminal trial
+- **Status:** Done. Fred passed the 0.1.5 terminal trial on 2026-11-30
 - **Versions:** 0.1.0–0.1.5
 
 ## Goal

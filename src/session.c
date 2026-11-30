@@ -154,7 +154,7 @@ static int tty_sink(void *ctx, const char *buf, size_t len)
 	return tam_tty_write(&s->tty, buf, len);
 }
 
-static int draw(struct clif_session *s)
+static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 {
 	char status[192];
 	int len = snprintf(status, sizeof status,
@@ -171,7 +171,7 @@ static int draw(struct clif_session *s)
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
 	if (clif_layout_draw(&s->layout, &s->display, &s->state,
-	                     &demo_snapshot, status,
+	                     snapshot, status,
 	                     tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
@@ -179,7 +179,8 @@ static int draw(struct clif_session *s)
 	return 0;
 }
 
-int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
+int clif_session_run(const struct clif_config *cfg,
+                     const struct clif_snapshot *snapshot, char *err, size_t errlen)
 {
 	struct clif_session s;
 	unsigned char buf[512];
@@ -195,7 +196,9 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 		return 0;
 	}
 
-	if (clif_state_reconcile(&s.state, &demo_snapshot) < 0) {
+	if (!snapshot || snapshot->account_count == 0)
+		snapshot = &demo_snapshot;
+	if (clif_state_reconcile(&s.state, snapshot) < 0) {
 		set_err(err, errlen, "cannot initialize mailbox state: out of memory");
 		tam_tty_close(&s.tty);
 		return -1;
@@ -221,7 +224,7 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 		int n;
 
 		if (s.need_draw) {
-			if (draw(&s) < 0) {
+			if (draw(&s, snapshot) < 0) {
 				set_err(err, errlen, "cannot draw the screen");
 				status = -1;
 				break;

@@ -1,6 +1,6 @@
 # P2: Maildir engine and message list MVP
 
-- **Status:** not started (target versions 0.2.0–0.2.4; 0.2.0 next)
+- **Status:** In progress. 0.2.0 implemented, awaiting Fred’s synthetic-store trial
 - **Versions:** 0.2.0–0.2.4
 
 ## Goal
@@ -13,7 +13,9 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
   - Extend the strict config loader to `accounts.ini`: account names,
     Maildir++ roots and path validation, with no secrets in the file.
   - Maildir/Maildir++ discovery (`cur/`, `new/`, `tmp/`) via
-    `tam_fs_walk`, confined to each account root.
+    `tam_fs_walk`, confined to each account root. Show the account tabs
+    and the first account’s folders in the existing panes. See the
+    [account format](../arch/accounts-and-sync.md#accountsini-in-020).
   - One file per message remains the storage model, so ordinary tools
     (`grep`, `find`, `git`) can work on mail directly. (mblaze #1, nmh #1)
   - No indexer hard dependency: Maildir is primary and `notmuch` stays an
@@ -46,9 +48,9 @@ Open and browse real local Maildir/Maildir++ mailboxes quickly and safely.
 
 ## Acceptance
 
-- **0.2.0:** synthetic multi-account Maildir stores are discovered through
-  `cur/` and `new/`; bad roots and paths outside an account root fail with
-  file and line under ASan/UBSan.
+- **0.2.0:** discover synthetic multi-account stores with `cur/`, `new/` and
+  `tmp/`. Verify account order and folder labels in the terminal, and
+  file and line diagnostics for bad roots and escapes under ASan/UBSan.
 - **0.2.1:** raw bytes remain available after parsing; oversized and
   malformed records are bounded without crashing; identity stays the same
   after a rescan.

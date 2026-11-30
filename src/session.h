@@ -61,9 +61,10 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev);
 
-/* Run the interactive session on stdin/stdout. With no terminal, load
- * nothing extra and return 0; scripted config checks use that path.
+/* Run the interactive session on stdin/stdout, borrowing the snapshot.
+ * An empty or NULL snapshot selects the demo. Without a terminal, return 0.
  * 0 on success, -1 with a message in err otherwise. */
-int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen);
+int clif_session_run(const struct clif_config *cfg,
+                     const struct clif_snapshot *snapshot, char *err, size_t errlen);
 
 #endif

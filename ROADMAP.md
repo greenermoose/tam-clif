@@ -4,8 +4,8 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.1.5` (branch `dev`)
-- **Progress:** P1 implementation complete, awaiting Fred’s terminal trial
+- **Current version:** `0.2.0` (branch `dev`)
+- **Progress:** P1 accepted. P2 discovery awaits Fred’s synthetic-store trial
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -20,8 +20,8 @@ bare Linux virtual consoles (`TERM=linux`).
 
 | Phase | Versions | Goal | Plan | Status |
 | --- | --- | --- | --- | --- |
-| **P1** | 0.1.0–0.1.5 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | Awaiting Fred’s terminal trial |
-| **P2** | 0.2.0–0.2.4 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Planned |
+| **P1** | 0.1.0–0.1.5 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | Done |
+| **P2** | 0.2.0–0.2.4 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | In progress |
 | **P3** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Planned |
 | **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Planned |
 | **P5** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | Planned |
@@ -85,13 +85,13 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.1.2** | Terminal session and input: `tam_tty` raw-mode init/restore, resize, `Ctrl+L` redraw, `Ctrl+P` suspend/resume, `tam_key`/`tam_uni` decoding, `NO_COLOR` and `TERM=linux` detection | Done |
 | **0.1.3** | Four-pane compositor with placeholder data: account tab bar, folder list, message list/view pane, status and `:` prompt line, focus cycling, ASCII/box-drawing and color/synchronized-output rendering | Done |
 | **0.1.4** | Build and test against libtam 0.20.7 | Done |
-| **0.1.5** | State ownership and stable identity skeleton: one owner per mutable value, account/mailbox/message keys, cursor/marks/focus state, fake-data rescan test proving no row-index state | Implemented |
+| **0.1.5** | State ownership and stable identity skeleton: one owner per mutable value, account/mailbox/message keys, cursor/marks/focus state, fake-data rescan test proving no row-index state | Done |
 
 ### Phase P2: Maildir engine and message list MVP (0.2.0–0.2.4) — [P2-maildir-mvp.md](plans/P2-maildir-mvp.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.2.0** | `accounts.ini` account roots and Maildir++ discovery: strict account keys, path validation and confinement, `cur/`, `new/` and `tmp/` walking for synthetic stores | Planned |
+| **0.2.0** | `accounts.ini` account roots and Maildir++ discovery: strict account keys, path validation and confinement, `cur/`, `new/` and `tmp/` walking for synthetic stores | Implemented |
 | **0.2.1** | Raw-source message records: bounded reads, raw bytes authoritative, stable Maildir filename and `Message-ID` identity, no derived state treated as canonical | Planned |
 | **0.2.2** | Bounded RFC 5322 / RFC 2047 header parsing: `From`, `To`, `Cc`, `Date`, `Subject`, `Message-ID`, `In-Reply-To`, `References`, encoded-word decoding and adversarial header fixtures | Planned |
 | **0.2.3** | Maildir flags and atomic updates: `S`/`R`/`F`/`T`/`D` parsing, Seen and Flagged toggles, collision-safe atomic rename inside the account tree | Planned |

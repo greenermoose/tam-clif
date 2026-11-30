@@ -208,7 +208,7 @@ static bool run_pty_session(void)
 		if (clif_config_init(&cfg) < 0)
 			_exit(2);
 		char err[300] = "";
-		int rc = clif_session_run(&cfg, err, sizeof err);
+		int rc = clif_session_run(&cfg, NULL, err, sizeof err);
 		clif_config_free(&cfg);
 		_exit(rc == 0 ? 0 : 3);
 	}
@@ -277,7 +277,7 @@ cleanup:
 }
 
 /* Drive a TERM=linux session with NO_COLOR: ASCII borders, no colour. */
-static bool run_pty_linux(void)
+static bool run_pty_linux(const char *bin)
 {
 	int slave = -1;
 	int master = open_pty(&slave);
@@ -304,11 +304,15 @@ static bool run_pty_linux(void)
 		(void)close(slave);
 		(void)setenv("TERM", "linux", 1);
 		(void)setenv("NO_COLOR", "1", 1);
+		if (bin) {
+			execl(bin, bin, (char *)NULL);
+			_exit(2);
+		}
 		struct clif_config cfg;
 		if (clif_config_init(&cfg) < 0)
 			_exit(2);
 		char err[300] = "";
-		int rc = clif_session_run(&cfg, err, sizeof err);
+		int rc = clif_session_run(&cfg, NULL, err, sizeof err);
 		clif_config_free(&cfg);
 		_exit(rc == 0 ? 0 : 3);
 	}
@@ -317,6 +321,20 @@ static bool run_pty_linux(void)
 		goto cleanup;
 	if (strstr(out, "┌") != NULL || strstr(out, "Folders") == NULL)
 		goto cleanup;
+
+	if (bin) {
+		const char *first = strstr(out, ">fixture-one ");
+		const char *second = strstr(out, "fixture-two ");
+		const char *inbox = strstr(out, "> INBOX");
+		const char *nested = strstr(out, "Projects/Linux");
+		if (!first || !second || first >= second || !inbox || !nested ||
+		    inbox >= nested || !strstr(out, "Caf?") || !strstr(out, "Bad?Name") ||
+		    strstr(out, "SecondOnly") || strstr(out, "fixture-message") ||
+		    strstr(out, "Welcome to tam-clif"))
+			goto cleanup;
+	} else if (!strstr(out, "Welcome to tam-clif")) {
+		goto cleanup;
+	}
 
 	len = 0;
 	out[0] = '\0';
@@ -343,12 +361,19 @@ cleanup:
 	return ok;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+	if (argc == 3 && strcmp(argv[1], "--accounts") == 0) {
+		if (run_pty_linux(argv[2]))
+			return 0;
+		fprintf(stderr, "test_session: configured Maildir frame failed\n");
+		return 1;
+	}
+
 	test_display();
 	test_keys();
 	CHECK(run_pty_session() == true);
-	CHECK(run_pty_linux() == true);
+	CHECK(run_pty_linux(NULL) == true);
 	if (failures != 0) {
 		fprintf(stderr, "test_session: %d failure(s)\n", failures);
 		return 1;

@@ -4,7 +4,8 @@ How mail gets from a provider into a Maildir that tam-clif reads, and
 back out again. tam-clif itself never opens a network connection; this
 document names the tools that do and how they fit together.
 
-Status: design, no code yet. Provider facts were noted on 2026-11-29 and
+Status: 0.2.0 implements local account and folder discovery. Mail
+transfer remains at the design stage. Provider facts were noted on 2026-11-29 and
 must be checked against each provider's own help pages when an account
 is set up.
 
@@ -61,6 +62,29 @@ mbsync PassCmd and msmtp passwordeval  -->  tam-ring access <account>
   cases differ: a temporary failure (network down) retries next time; a
   credential failure (`tam-ring` asks for a new sign-in) tells the user
   to run `tam-ring authorize <account>`.
+
+## accounts.ini in 0.2.0
+
+Place the file under `$XDG_CONFIG_HOME/tamlinux/tam-clif/`. For a
+synthetic-store trial, use one section per fixture:
+
+```ini
+[account.fixture]
+maildir = /tmp/tam-clif-fixture
+```
+
+An account name is case-sensitive, up to 64 ASCII letters, digits or
+`@._+-`, and starts with a character other than a period. The only
+key is `maildir`, an absolute path or a path starting with `~/`.
+Each root needs `cur/`, `new/` and `tmp/`. Put flat Maildir++ folders
+such as `.Projects.Linux` directly under the root with their own
+`cur/`, `new/` and `tmp/`. Discovery refuses symlinked root components
+and mailbox directories. It uses Linux procfs to keep the scan anchored
+to the opened root.
+
+The terminal shows the account names in file order and the first
+account's folders with INBOX first. The message pane is empty. A missing
+or empty account file still opens the demo.
 
 ## Credentials
 

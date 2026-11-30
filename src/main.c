@@ -11,6 +11,7 @@
 #error "tam-clif needs libtam 0.20.7 or later"
 #endif
 
+#include "accounts.h"
 #include "config.h"
 #include "session.h"
 
@@ -49,27 +50,18 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	bool found = false;
+	bool found;
 	char err[300] = "";
-	char *path = NULL;
-	int rc = clif_config_load_default(&cfg, &found, &path, err, sizeof err);
-	if (rc < 0) {
-		fprintf(stderr, "tam-clif: %s\n", err[0] ? err :
-		        "cannot load config");
-		free(path);
-		clif_config_free(&cfg);
-		return 1;
-	}
-	(void)found;
-	rc = clif_session_run(&cfg, err, sizeof err);
-	if (rc < 0) {
-		fprintf(stderr, "tam-clif: %s\n", err[0] ? err :
-		        "cannot run the terminal session");
-		free(path);
-		clif_config_free(&cfg);
-		return 1;
-	}
-	free(path);
+	int rc = clif_config_load_default(&cfg, &found, NULL, err, sizeof err);
+	struct clif_snapshot accounts = { 0 };
+
+	if (rc == 0)
+		rc = clif_accounts_load_default(&accounts, err, sizeof err);
+	if (rc == 0)
+		rc = clif_session_run(&cfg, &accounts, err, sizeof err);
+	if (rc < 0)
+		fprintf(stderr, "tam-clif: %s\n", err[0] ? err : "cannot start");
+	clif_accounts_free(&accounts);
 	clif_config_free(&cfg);
-	return 0;
+	return rc < 0 ? 1 : 0;
 }
