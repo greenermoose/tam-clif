@@ -1,0 +1,38 @@
+W7 BUILD SKELETON AND VERSION 0.1.0
+
+Date: 2026-11-29
+AI harness: OpenCode 2.2.5
+AI model: big-pickle
+Continues: W6
+
+GUIDANCE
+
+  Fred: "Do the next work slice for tam-clif."
+  Fred: "Take over the work claim. The last opencode session is done.
+  It should have released its claim. Proceed."
+
+DONE
+
+  - Released the stale roadmap/plans claim after Fred's handoff and
+    claimed this slice's paths in tam-clif and the private ledger.
+  - VERSION 0.1.0; Makefile with strict C17 flags, libtam found by
+    pkg-config, make check/test/sanitize/install/uninstall/clean.
+  - src/main.c prints "tam-clif 0.1.0 (libtam <version>)" for
+    --version/-V; tests/test_version.c and tests/cli.sh check the
+    version, bad arguments and that readelf shows libc only.
+  - arch/dependencies.md and arch/principles.md record the decided
+    dependency and design rules. ROADMAP.md and P1 status now say
+    0.1.0 done and 0.1.1 next.
+  - make, make test (plain plus ASan/UBSan), --version and readelf
+    all pass; libtam was 0.20.5 at test time.
+
+FAILED
+
+  - The provenance detector still prints its old default model;
+    checked the live model from the running session instead.
+
+HANDOFF
+
+  - 0.1.1 is the strict config loader: XDG paths, tam_ini schema,
+    built-in defaults and [ui] keys only, with errors naming file
+    and line. WHATNOW has the detail.

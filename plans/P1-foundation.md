@@ -1,6 +1,6 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** not started (target versions 0.1.0–0.1.4; 0.1.0 next)
+- **Status:** in progress (0.1.0 done; 0.1.1 next)
 - **Versions:** 0.1.0–0.1.4
 
 ## Goal

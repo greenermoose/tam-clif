@@ -3,17 +3,15 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-11-29, with W6
+Updated: 2026-11-29, with W7
 
 
 STATE
 
-  Version 0.0.0 on branch dev: planning only, no code. README and
-  ROADMAP.md describe a pure C17 terminal mail client on libtam,
-  inspired by aerc. plans/P1-foundation.md to plans/P7-hardening.md
-  hold one plan per phase. ideas/ holds starter notes on 15 mail
-  clients; ideas/synthesis.md is where to start. keys/ holds the
-  first-draft keybindings (W4).
+  Version 0.1.0 on branch dev. First code landed: a strict C17
+  Makefile, --version and a plain plus sanitized test suite. make,
+  make test and the readelf libc-only check pass. Dependencies and
+  principles are in arch/; W7 holds this session's detail.
 
   How mail moves is decided (W6): mbsync syncs, msmtp sends, tam-ring
   supplies credentials (OAuth2 tokens and, by Fred's decision, app
@@ -23,20 +21,18 @@ STATE
 
 NEXT
 
-  1. The 0.1.0 skeleton from plans/P1-foundation.md: Makefile with
-     strict C17 flags, make test under ASan and UBSan, src/ and tests/,
-     tam-clif --version printing VERSION. Bump VERSION in the first code
-     commit. The config loader follows P1's Configuration section
-     (decided): built-in defaults, [ui] keys only in 0.1.0, and strict
-     errors with file and line through libtam's tam_ini, as tam-ring's
-     src/config.c does.
-  2. Before acting on aerc ideas in code, run tools/pull-references to
-     clone aerc and check the notes against its source.
+  1. The 0.1.1 config loader from plans/P1-foundation.md: XDG paths,
+     tam_ini strict handler, built-in defaults, [ui] keys only, and
+     unknown/repeated/bad values named with file and line. Test with
+     no config file and with adversarial fixtures under tests/.
+  2. Before acting on aerc ideas in code, run tools/pull-references
+     to clone aerc and check the notes against its source.
 
 
 WAITING FOR FRED
 
-  - Nothing.
+  - 0.1.0 build is ready to try: `make test` then
+    `build/tam-clif --version`.
 
 
 WATCH OUT
