@@ -159,3 +159,18 @@ status bar shows filtering / filtered / timed out / truncated /
 failed. Configured `[view] headers` (or raw headers via `H`) sit above
 the body. `J`/`K` move to the next or previous message; `q` / `Ctrl+D`
 closes back to the list.
+
+## Attachments (0.3.3)
+
+Each part also holds `filename` (from `Content-Disposition`, else the
+`Content-Type` `name` parameter) and whether the disposition was
+`attachment`. `clif_attach` lists the leaf parts worth saving and writes
+one part's decoded bytes into a caller-given directory with
+`tam_fs_write_atomic` (mode `0600`). Names are validated before any
+write: no `/`, no leading dot, no shell metacharacters, ASCII space the
+only whitespace allowed. Existing names (including planted symlinks, seen
+only via `lstat`) are never followed or overwritten; a numeric suffix
+picks a free name. Nameless parts save as `part-<leaf>.<subtype>`. The
+pager shows an `Attachments (N):` section above the body and `S` /
+`Ctrl+S` saves the current part into the working directory with the
+outcome on the status bar; undecodable parts are refused.

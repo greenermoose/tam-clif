@@ -3,39 +3,43 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-30, with W19
+Updated: 2026-11-30, with W20
 
 
 STATE
 
-  0.3.2 on dev. P1 and P2 done; P3 through safe [filters]. Non-plain
-  MIME parts run configured commands through tam_exec (argv, no shell;
-  %1 temp file or stdin) with deadline, output cap, and status-bar
-  notes. Missing filters stay stubs. libtam 0.20.7 is the minimum.
+  0.3.3 on dev. P1, P2 and P3 done. The pager lists attachments
+  (type/size/name) above the body; S and Ctrl+S save the current
+  part beside the working directory (atomic, 0600, sanitized
+  names, symlinks never followed). libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.3.3 in plans/P3-mime-and-filters.md: attachments (part listing
-     with type/filename/size, sanitized names, path confinement and
-     atomic extraction; shell-metacharacter and traversal fixtures
-     rejected).
+  1. P4 in plans/P4-threading-and-search.md, starting with 0.4.0:
+     intent dispatch and context guards (built-in action names
+     for the four contexts and prompt, universal Ctrl map kept,
+     forbidden chords refused; binds.ini stays in P6).
 
 
 WAITING FOR FRED
 
-  Try 0.3.2: sh playpen/try.sh, open a folder, Enter on the multipart
-  message, ] to the HTML part (cat filter shows the body; status says
-  filtered text/html).
+  Try 0.3.3: sh playpen/try.sh, open Mixed with an attachment,
+  ] to the attachment, S saves hello.txt beside the directory
+  he ran try.sh from (status bar confirms the path).
 
 
 WATCH OUT
 
-  - Agents never read, write or set up access to Fred's own mail. Test
-    with synthetic Maildir stores and fake mbsync, msmtp and tam-ring.
+  - Agents never read, write or set up access to Fred's own mail.
+    Test with synthetic Maildir stores and fake mbsync, msmtp and
+    tam-ring.
   - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
   - binds.ini stays unprobed until P6.
+  - S saves into "." on purpose: the : prompt line takes no input
+    yet (ex-commands arrive in 0.6.2), so a destination picker
+    waits for P6-adjacent work.
   - The snapshot structs in state.h are initialized positionally in
     session.c and the tests; a new field breaks -Werror there.
   - Tests that check described labels set TZ=UTC; dates in labels are
@@ -51,3 +55,8 @@ WATCH OUT
   - View state lives on clif_session (ephemeral), not clif_state.
   - Filter commands refuse shell metacharacters at config time; %1 is
     one argv element, never interpolated into a shell string.
+  - Attachment names refuse the same metacharacters plus slash and
+    leading dots; ASCII space stays allowed. Existing files are
+    never overwritten: a numeric suffix picks a free name.
+  - Sanitizer test binaries abort inside the sandbox (ptrace); run
+    make test outside it for the ASan/UBSan leg.

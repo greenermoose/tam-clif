@@ -89,6 +89,14 @@ static void test_keys(void)
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
 	CHECK(s.need_draw == was_drawing && s.running == true);
 
+	/* S and Ctrl+S save only with an open view; elsewhere no-ops. */
+	CHECK(tam_key_feed(&p, "S", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
+	CHECK(tam_key_feed(&p, "\x13", 1) == 1);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
+
 	clif_session_init(&s, &cfg, "xterm", NULL);
 	tam_key_init(&p);
 	CHECK(tam_key_feed(&p, "\t\033[Z\033i", 6) == 6);

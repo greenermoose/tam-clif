@@ -9,6 +9,7 @@
  */
 #include "view.h"
 
+#include "attach.h"
 #include "filter.h"
 #include "header.h"
 #include "maildir.h"
@@ -383,6 +384,78 @@ static int append_part_body(struct clif_view *v, const struct clif_mime_part *pa
 	}
 }
 
+static int append_attachments(struct clif_view *v)
+{
+	size_t count = 0;
+	size_t i;
+	char line[256];
+	char safe[CLIF_ATTACH_SAFE_MAX];
+	int wrote;
+
+	for (i = 0; i < v->leaf_count; i++) {
+		if (clif_attach_is_listable(v->leaves[i]))
+			count++;
+	}
+	if (count == 0)
+		return 0;
+	wrote = snprintf(line, sizeof line, "Attachments (%zu):", count);
+	if (wrote < 0 || (size_t)wrote >= sizeof line)
+		return -1;
+	if (push_line(v, line) < 0)
+		return -1;
+	for (i = 0; i < v->leaf_count; i++) {
+		const struct clif_mime_part *p = v->leaves[i];
+		const char *name;
+		size_t size;
+
+		if (!clif_attach_is_listable(p))
+			continue;
+		size = p->decoded ? p->decoded_len : p->raw_len;
+		if (p->filename[0] != '\0' &&
+		    clif_attach_sanitize(p->filename, safe, sizeof safe,
+		                         NULL, 0) == 0)
+			name = safe;
+		else if (p->filename[0] != '\0')
+			name = "(unsafe name withheld)";
+		else
+			name = "(no name)";
+		wrote = snprintf(line, sizeof line, "[%zu] %s/%s  %zu bytes  %s%s",
+		                 i + 1, p->type[0] ? p->type : "?",
+		                 p->subtype[0] ? p->subtype : "?", size, name,
+		                 i == v->part_index ? " *" : "");
+		if (wrote < 0 || (size_t)wrote >= sizeof line)
+			return -1;
+		if (push_line(v, line) < 0)
+			return -1;
+	}
+	return push_line(v, "");
+}
+
+int clif_view_save_part(struct clif_view *v, size_t leaf,
+                        const char *dirpath)
+{
+	const struct clif_mime_part *part;
+	char saved[4096];
+	char reason[128];
+
+	if (!v || !v->open)
+		return -1;
+	if (leaf >= v->leaf_count) {
+		set_filter_status(v, "no such part");
+		return 0;
+	}
+	part = v->leaves[leaf];
+	if (clif_attach_save(part, leaf, dirpath, saved, sizeof saved,
+	                     reason, sizeof reason) == 0) {
+		snprintf(v->filter_status, sizeof v->filter_status,
+		         "saved %.80s", saved[0] ? saved : "(attachment)");
+		return 1;
+	}
+	snprintf(v->filter_status, sizeof v->filter_status, "not saved: %.80s",
+	         reason[0] ? reason : "refused");
+	return 0;
+}
+
 int clif_view_rebuild(struct clif_view *v, const struct clif_config *cfg,
                       int cols)
 {
@@ -413,6 +486,8 @@ int clif_view_rebuild(struct clif_view *v, const struct clif_config *cfg,
 		}
 		free(hdr);
 	}
+	if (append_attachments(v) < 0)
+		return -1;
 	if (append_part_body(v, part, cfg, width) < 0)
 		return -1;
 	if (v->offset > v->line_count)

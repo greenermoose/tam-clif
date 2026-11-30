@@ -245,6 +245,13 @@ static void parse_content_type(struct clif_mime_part *part, const char *hdr,
 			                      : sizeof part->boundary - 1;
 			memcpy(part->boundary, val, keep);
 			part->boundary[keep] = '\0';
+		} else if (name_eq(tok, tlen, "name") &&
+		           part->filename[0] == '\0') {
+			size_t keep = vlen < sizeof part->filename - 1
+			                      ? vlen
+			                      : sizeof part->filename - 1;
+			memcpy(part->filename, val, keep);
+			part->filename[keep] = '\0';
 		}
 	}
 }
@@ -282,7 +289,8 @@ static void parse_disposition(struct clif_mime_part *part, const char *hdr,
 		return;
 	const char *p = buf, *end = buf + n, *tok;
 	size_t tlen;
-	(void)read_token(&p, end, &tok, &tlen);	/* attachment / inline */
+	if (read_token(&p, end, &tok, &tlen) && name_eq(tok, tlen, "attachment"))
+		part->disp_attachment = true;
 	while (p < end) {
 		skip_wsp_and_semi(&p, end);
 		if (!read_token(&p, end, &tok, &tlen))

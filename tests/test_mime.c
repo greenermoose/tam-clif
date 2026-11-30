@@ -259,6 +259,48 @@ static void test_bad_input(void)
 	clif_raw_free(&raw);
 }
 
+static void test_attachment_names(void)
+{
+	static const char disp[] =
+		"Content-Type: application/pdf\n"
+		"Content-Disposition: attachment; filename=\"report.pdf\"\n"
+		"\n"
+		"body\n";
+	static const char ctype[] =
+		"Content-Type: application/pdf; name=\"typed.pdf\"\n"
+		"Content-Disposition: inline\n"
+		"\n"
+		"body\n";
+	static const char both[] =
+		"Content-Type: application/pdf; name=\"typed.pdf\"\n"
+		"Content-Disposition: attachment; filename=\"disp.pdf\"\n"
+		"\n"
+		"body\n";
+	struct clif_raw raw;
+	struct clif_mime mime;
+
+	puts_file("disp", disp);
+	load_parse("disp", &raw, &mime);
+	CHECK(mime.root.disp_attachment);
+	CHECK(strcmp(mime.root.filename, "report.pdf") == 0);
+	clif_mime_free(&mime);
+	clif_raw_free(&raw);
+
+	puts_file("ctype", ctype);
+	load_parse("ctype", &raw, &mime);
+	CHECK(!mime.root.disp_attachment);
+	CHECK(strcmp(mime.root.filename, "typed.pdf") == 0);
+	clif_mime_free(&mime);
+	clif_raw_free(&raw);
+
+	puts_file("both", both);
+	load_parse("both", &raw, &mime);
+	CHECK(mime.root.disp_attachment);
+	CHECK(strcmp(mime.root.filename, "disp.pdf") == 0);
+	clif_mime_free(&mime);
+	clif_raw_free(&raw);
+}
+
 int main(void)
 {
 	char tmpl[] = "/tmp/tam-clif-mime-XXXXXX";
@@ -278,6 +320,7 @@ int main(void)
 		test_depth_cap();
 		test_decoded_budget();
 		test_bad_input();
+		test_attachment_names();
 		close(dir);
 	}
 	int tmp = open("/tmp", O_RDONLY | O_DIRECTORY | O_CLOEXEC);

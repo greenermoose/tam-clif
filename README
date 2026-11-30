@@ -13,8 +13,9 @@ Maildir++ folders, switches folders with Enter, and describes visible
 message rows with date, sender and subject; `u` and `*` toggle Seen
 and Flagged by atomic Maildir rename. Enter opens an embedded MIME
 pager (scroll, part cycle, raw headers, next/prev message). `[filters]`
-maps MIME types to deadline-bounded external commands. It cannot yet
-extract attachments or send. See ROADMAP.md for the phases and
+maps MIME types to deadline-bounded external commands. The pager lists
+attachments and `S` saves the current part next to where tam-clif runs.
+It cannot yet send. See ROADMAP.md for the phases and
 milestones.
 
 Follows the tam-idol 1.3.0 standard

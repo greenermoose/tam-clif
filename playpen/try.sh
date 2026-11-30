@@ -115,6 +115,32 @@ multipart_alt() {
 }
 multipart_alt
 
+# message with a base64 attachment, so S can save a real file.
+multipart_mixed() {
+	file="$one/new/$((1764400000 + 97 * 3600)).M97P4242.playpen"
+	{
+		printf 'From: Mime Demo <mime@example.org>\n'
+		printf 'To: you@example.org\n'
+		printf 'Subject: Mixed with an attachment to save\n'
+		printf 'Date: Sun, 30 Nov 2025 18:00:00 +0000\n'
+		printf 'MIME-Version: 1.0\n'
+		printf 'Content-Type: multipart/mixed; boundary="mix"\n'
+		printf '\n'
+		printf -- '--mix\n'
+		printf 'Content-Type: text/plain; charset=utf-8\n'
+		printf '\n'
+		printf 'Press S to save hello.txt into this directory.\n'
+		printf -- '--mix\n'
+		printf 'Content-Type: text/plain\n'
+		printf 'Content-Transfer-Encoding: base64\n'
+		printf 'Content-Disposition: attachment; filename="hello.txt"\n'
+		printf '\n'
+		printf 'aGVsbG8gZnJvbSB0YW0tY2xpZg==\n'
+		printf -- '--mix--\n'
+	} > "$file"
+}
+multipart_mixed
+
 message "$one/.Lists.Tamlinux" 1 "List traffic about Tamlinux"
 message "$one/.Lists.Tamlinux" 2 "Another list post" S
 message "$one/.Lists.Tamlinux" 3 "Unread on the list"
@@ -145,7 +171,9 @@ echo "Tab to Folders, j/k to move, Enter to open a folder."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"
 echo "J/K next/prev message, q closes. ] on the multipart message runs"
-echo "the playpen text/html = cat filter. Ctrl+Q quits."
+echo "the playpen text/html = cat filter. S saves the current part as a"
+echo "file in this directory (try it on Mixed with an attachment)."
+echo "Ctrl+Q quits."
 echo "Press Enter to start."
 read -r _
 "$bin"

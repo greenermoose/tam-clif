@@ -11,6 +11,7 @@
 #ifndef TAM_CLIF_MIME_H
 #define TAM_CLIF_MIME_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "raw.h"
@@ -45,7 +46,11 @@ struct clif_mime_part {
 	char subtype[CLIF_MIME_TYPE_MAX];	/* e.g. "plain" */
 	char charset[CLIF_MIME_PARAM_MAX];
 	char boundary[CLIF_MIME_PARAM_MAX];
-	char filename[CLIF_MIME_PARAM_MAX];	/* Content-Disposition; unused until 0.3.3 */
+	char filename[CLIF_MIME_PARAM_MAX];	/* Content-Disposition
+					 * filename, else Content-Type
+					 * name; attachment listing
+					 * (0.3.3) */
+	bool disp_attachment;		/* Content-Disposition was attachment */
 	enum clif_mime_encoding encoding;
 	const char *raw;			/* span into the authoritative buffer */
 	size_t raw_len;

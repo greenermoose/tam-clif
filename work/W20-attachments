@@ -1,0 +1,42 @@
+W20 ATTACHMENTS
+
+Date: 2026-11-30
+AI harness: Muse Code 1.4.25
+AI model: Muse Spark
+Commits:
+Continues: W19
+
+GUIDANCE
+
+  Fred: "go" on the 0.3.3 attachments plan (part listing and
+  safe extraction to close P3).
+
+DONE
+
+  - src/attach.c: is_listable, sanitize, atomic save via
+    tam_fs_write_atomic (0600). No slash, dotfile, control or
+    shell-metacharacter names; symlinks never followed; numeric
+    suffix instead of overwrite; part-N fallback names.
+  - mime: record attachment disposition; Content-Type name=
+    fills filename when no disposition filename.
+  - view: Attachments (N) section above body; S and Ctrl+S save
+    the current part into ".", outcome on status bar. Session
+    guards S when no view is open (CLIF_KEY_SAVE).
+  - tests/test_attach.c (sanitize, listing, save round-trip,
+    collision, symlink, traversal, fallback, undecodable,
+    pager end-to-end); test_mime disposition/name cases;
+    test_session S/Ctrl+S guards. make test plain and
+    ASan/UBSan passed (LSan needs an unsandboxed run).
+  - playpen: multipart/mixed message with hello.txt; VERSION
+    0.3.3; ROADMAP/P3/arch/README updated.
+
+FAILED
+
+  - Sanitizer binaries abort under the sandbox (ptrace); reran
+    make test outside the sandbox, all green.
+
+HANDOFF
+
+  - 0.3.3 ready for Fred to try (sh playpen/try.sh; open Mixed
+    with an attachment, S saves hello.txt beside his cwd).
+    Next is P4 threading and search.

@@ -57,6 +57,12 @@ int clif_view_cycle_part(struct clif_view *v, int dir,
 int clif_view_toggle_headers(struct clif_view *v,
                              const struct clif_config *cfg, int cols);
 
+/* Save the leaf part at `leaf` into `dirpath` (NULL or "" selects ".")
+ * and report through the status bar. 1 when saved, 0 when refused with a
+ * reason, -1 on misuse. */
+int clif_view_save_part(struct clif_view *v, size_t leaf,
+                        const char *dirpath);
+
 const struct clif_mime_part *clif_view_current_part(const struct clif_view *v);
 
 #endif

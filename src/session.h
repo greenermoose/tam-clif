@@ -33,7 +33,8 @@ enum clif_key_action {
 	CLIF_KEY_OPEN,		/* messages: Enter/Ctrl+O open in [view] */
 	CLIF_KEY_CLOSE,		/* view: q / Ctrl+D return to the list */
 	CLIF_KEY_PART,		/* view: Alt+J/K or [/] cycle MIME parts */
-	CLIF_KEY_HEADERS	/* view: H toggle raw headers */
+	CLIF_KEY_HEADERS,	/* view: H toggle raw headers */
+	CLIF_KEY_SAVE		/* view: S / Ctrl+S save the current part */
 };
 
 struct clif_display {

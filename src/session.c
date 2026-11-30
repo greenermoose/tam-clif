@@ -395,6 +395,14 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 				return CLIF_KEY_CLOSE;
 			}
 			break;
+		case 's':
+			if (s->view.open) {
+				clif_view_save_part(&s->view, s->view.part_index,
+				                    ".");
+				s->need_draw = true;
+				return CLIF_KEY_SAVE;
+			}
+			break;
 		case 'o':
 			if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
 			    !s->view.open) {
@@ -427,6 +435,12 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 				                             view_cols(s)) > 0)
 					s->need_draw = true;
 				return CLIF_KEY_HEADERS;
+			}
+			if (ev->codepoint == 'S') {
+				clif_view_save_part(&s->view, s->view.part_index,
+				                    ".");
+				s->need_draw = true;
+				return CLIF_KEY_SAVE;
 			}
 			if (ev->codepoint == ']' || ev->codepoint == '[') {
 				int dir = ev->codepoint == ']' ? 1 : -1;
