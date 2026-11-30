@@ -83,7 +83,7 @@ Tamlinux standard verbatim:
 | Key | `TERM=linux` fallback | Widget | Behavior |
 | --- | --- | --- | --- |
 | `:` | `:` | `command-prompt` | Open the `:` ex-command bar |
-| `Tab` / `Shift+Tab` | `Tab` / `Alt+I` | `focus-next` / `focus-prev` | Cycle focus across folder sidebar, message list, and active pane |
+| `Tab` / `Shift+Tab` | `Tab` / `Alt+I` | `focus-next` / `focus-prev` | Cycle focus across all four panes: account tab bar, folder list, message list/view, and status / `:` prompt |
 | `Alt+1`–`Alt+9`, `Alt+0` | `Alt+1`–`Alt+9`, `Alt+0` | `tab-1`..`tab-9`, `tab-0` | Switch directly to account tab 1–10 |
 | `Alt+P` / `Alt+N` | `Alt+P` / `Alt+N` | `tab-prev` / `tab-next` | Switch to previous / next account tab |
 | `Escape` | `Escape` | `cancel-mode` | Close overlay/prompt or clear active search highlight |

@@ -2,9 +2,9 @@
 /*
  * tam-clif: terminal session, input decoding and display mode.
  *
- * 0.1.2 owns raw mode, resize, pause, redraw and quit. The four-pane
- * compositor arrives in 0.1.3; this stage draws a placeholder line so
- * the terminal handling can be tried on its own.
+ * The session owns raw mode, resize, pause, redraw and quit. Rendering and
+ * pane focus live in layout.h; this module drives them from terminal
+ * events and writes the frames it produces.
  */
 #ifndef TAM_CLIF_SESSION_H
 #define TAM_CLIF_SESSION_H
@@ -17,12 +17,15 @@
 #include <tam_tty.h>
 
 #include "config.h"
+#include "layout.h"
 
 enum clif_key_action {
 	CLIF_KEY_NONE = 0,
 	CLIF_KEY_REDRAW,	/* Ctrl+L: clear and draw again */
 	CLIF_KEY_PAUSE,		/* Ctrl+P: stop with terminal restored */
-	CLIF_KEY_QUIT		/* Ctrl+Q: leave the session */
+	CLIF_KEY_QUIT,		/* Ctrl+Q: leave the session */
+	CLIF_KEY_FOCUS_NEXT,	/* Tab: next pane */
+	CLIF_KEY_FOCUS_PREV	/* Shift+Tab or Alt+I: previous pane */
 };
 
 struct clif_display {
@@ -36,6 +39,7 @@ struct clif_session {
 	tam_key_parser_t keys;
 	const struct clif_config *cfg;
 	struct clif_display display;
+	struct clif_layout layout;
 	bool running;
 	bool need_draw;
 	bool clear_screen;

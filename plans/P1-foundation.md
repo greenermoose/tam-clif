@@ -1,6 +1,6 @@
 # P1: Foundation and terminal compositor
 
-- **Status:** in progress (0.1.2 done; 0.1.3 next)
+- **Status:** in progress (0.1.3 done; 0.1.4 next)
 - **Versions:** 0.1.0–0.1.4
 
 ## Goal
@@ -45,6 +45,10 @@ foundations borrowed from the mail-client survey.
     drawing, colors and synchronized-output detection, with clean
     `TERM=linux` fallback. Embedded terminal emulators remain out of
     scope. (meli #1)
+  - Focus cycles through all four panes: account tab bar, folders,
+    message list/view, status and `:` prompt. `Tab` / `Shift+Tab`
+    move forward / back; `Alt+I` is the `TERM=linux` fallback for
+    `Shift+Tab`.
 - **0.1.4:**
   - State ownership and stable identity types: every mutable value has
     one authoritative owner by lifetime, and list/pane state keys off

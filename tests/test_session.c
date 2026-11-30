@@ -85,6 +85,20 @@ static void test_keys(void)
 	CHECK(tam_key_next(&p, &ev) == 1);
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
 	CHECK(s.need_draw == was_drawing && s.running == true);
+
+	clif_session_init(&s, &cfg, "xterm", NULL);
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\t\033[Z\033i", 6) == 6);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_NEXT);
+	CHECK(s.layout.focus == CLIF_PANE_FOLDERS && s.need_draw);
+	s.need_draw = false;
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_PREV);
+	CHECK(s.layout.focus == CLIF_PANE_TABS);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_PREV);
+	CHECK(s.layout.focus == CLIF_PANE_PROMPT);
 	clif_config_free(&cfg);
 }
 
@@ -201,6 +215,9 @@ static bool run_pty_session(void)
 
 	if (!wait_output(master, "tam-clif", out, &len, sizeof out))
 		goto cleanup;
+	if (strstr(out, "UTF-8/color") == NULL ||
+	    strstr(out, "┌") == NULL)
+		goto cleanup;
 	if (tcgetattr(slave, &now) < 0 ||
 	    (now.c_lflag & (ICANON | ECHO)) != 0)
 		goto cleanup;
@@ -228,6 +245,12 @@ static bool run_pty_session(void)
 	    !wait_output(master, "33x101", out, &len, sizeof out))
 		goto cleanup;
 
+	len = 0;
+	out[0] = '\0';
+	if (write(master, "\t", 1) != 1 ||
+	    !wait_output(master, "*Folders", out, &len, sizeof out))
+		goto cleanup;
+
 	if (write(master, "\x11", 1) != 1 || !wait_exited(pid, &status) ||
 	    !WIFEXITED(status) || WEXITSTATUS(status) != 0)
 		goto cleanup;
@@ -252,15 +275,84 @@ cleanup:
 	return ok;
 }
 
+/* Drive a TERM=linux session with NO_COLOR: ASCII borders, no colour. */
+static bool run_pty_linux(void)
+{
+	int slave = -1;
+	int master = open_pty(&slave);
+	pid_t pid = -1;
+	int status = 0;
+	struct termios before, now;
+	struct winsize ws = { .ws_row = 24, .ws_col = 80 };
+	char out[8192];
+	size_t len = 0;
+	bool ok = false;
+
+	if (master < 0 || tcgetattr(slave, &before) < 0 ||
+	    ioctl(master, TIOCSWINSZ, &ws) < 0)
+		goto cleanup;
+	pid = fork();
+	if (pid < 0)
+		goto cleanup;
+	if (pid == 0) {
+		(void)setpgid(0, 0);
+		if (dup2(slave, STDIN_FILENO) < 0 ||
+		    dup2(slave, STDOUT_FILENO) < 0)
+			_exit(2);
+		(void)close(master);
+		(void)close(slave);
+		(void)setenv("TERM", "linux", 1);
+		(void)setenv("NO_COLOR", "1", 1);
+		struct clif_config cfg;
+		if (clif_config_init(&cfg) < 0)
+			_exit(2);
+		char err[300] = "";
+		int rc = clif_session_run(&cfg, err, sizeof err);
+		clif_config_free(&cfg);
+		_exit(rc == 0 ? 0 : 3);
+	}
+
+	if (!wait_output(master, "ASCII/plain", out, &len, sizeof out))
+		goto cleanup;
+	if (strstr(out, "┌") != NULL || strstr(out, "Folders") == NULL)
+		goto cleanup;
+
+	len = 0;
+	out[0] = '\0';
+	if (write(master, "\t", 1) != 1 ||
+	    !wait_output(master, "*Folders", out, &len, sizeof out))
+		goto cleanup;
+	if (write(master, "\x11", 1) != 1 ||
+	    !wait_exited(pid, &status) || !WIFEXITED(status) ||
+	    WEXITSTATUS(status) != 0)
+		goto cleanup;
+	if (tcgetattr(slave, &now) < 0 || now.c_lflag != before.c_lflag)
+		goto cleanup;
+	ok = true;
+
+cleanup:
+	if (!ok && pid > 0) {
+		(void)kill(pid, SIGKILL);
+		(void)waitpid(pid, &status, 0);
+	}
+	if (slave >= 0)
+		(void)close(slave);
+	if (master >= 0)
+		(void)close(master);
+	return ok;
+}
+
 int main(void)
 {
 	test_display();
 	test_keys();
 	CHECK(run_pty_session() == true);
+	CHECK(run_pty_linux() == true);
 	if (failures != 0) {
 		fprintf(stderr, "test_session: %d failure(s)\n", failures);
 		return 1;
 	}
-	printf("test_session: display, keys, raw/pause/resize/quit passed\n");
+	printf("test_session: display, keys, raw/pause/resize, ");
+	printf("modern and linux frames passed\n");
 	return 0;
 }

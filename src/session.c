@@ -4,12 +4,10 @@
  *
  * The loop follows libtam's terminal pattern: wait with tam_tty_read, feed
  * bytes to tam_key, release timed-out escapes with tam_key_timeout, and
- * let tam_tty close every mode it enabled. Only the keys this milestone
- * uses are handled; intent dispatch arrives with the compositor.
+ * let tam_tty close every mode it enabled. Pane focus is a local key action;
+ * intent dispatch and binds.ini arrive in later phases.
  */
 #include "session.h"
-
-#include <tam_uni.h>
 
 #include <errno.h>
 #include <stdarg.h>
@@ -72,6 +70,7 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	s->cfg = cfg;
 	tam_key_init(&s->keys);
 	s->display = clif_display_detect(cfg, term, no_color, 0, false);
+	clif_layout_compute(&s->layout, 24, 80, cfg);
 	s->running = true;
 	s->need_draw = true;
 	s->clear_screen = true;
@@ -83,6 +82,19 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	if (!s || !ev)
 		return CLIF_KEY_NONE;
 
+	if (ev->type == TAM_KEY_TAB) {
+		int step = (ev->mods & TAM_MOD_SHIFT) != 0 ? -1 : 1;
+
+		clif_layout_focus(&s->layout, step);
+		s->need_draw = true;
+		return step > 0 ? CLIF_KEY_FOCUS_NEXT : CLIF_KEY_FOCUS_PREV;
+	}
+	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) != 0 &&
+	    ev->codepoint == 'i') {
+		clif_layout_focus(&s->layout, -1);
+		s->need_draw = true;
+		return CLIF_KEY_FOCUS_PREV;
+	}
 	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
 		switch (ev->codepoint) {
 		case 'l':
@@ -111,33 +123,31 @@ static void handle_event(struct clif_session *s, const tam_key_event_t *ev)
 	}
 }
 
+static int tty_sink(void *ctx, const char *buf, size_t len)
+{
+	struct clif_session *s = ctx;
+
+	return tam_tty_write(&s->tty, buf, len);
+}
+
 static int draw(struct clif_session *s)
 {
-	char line[256];
-	char fitted[256];
-	char err[300];
-	int rows = s->tty.rows > 0 ? s->tty.rows : 24;
-	int cols = s->tty.cols > 0 ? s->tty.cols : 80;
-	int len = snprintf(line, sizeof line,
-	                   "tam-clif %s  %dx%d  %s/%s  "
-	                   "Ctrl+L redraw  Ctrl+P pause  Ctrl+Q quit",
-	                   TAM_CLIF_VERSION, rows, cols,
+	char status[192];
+	int len = snprintf(status, sizeof status,
+	                   "tam-clif %s  %dx%d  %s/%s",
+	                   TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
 	                   s->display.ascii ? "ASCII" : "UTF-8",
 	                   s->display.color ? "color" : "plain");
-	if (len < 0 || (size_t)len >= sizeof line) {
-		set_err(err, sizeof err, "status line is too long");
+
+	if (len < 0 || (size_t)len >= sizeof status)
 		return -1;
-	}
-	(void)tam_uni_fit(line, (size_t)len, cols > 1 ? cols - 1 : 0,
-	                  fitted, sizeof fitted);
 
 	bool framed = s->display.sync_output &&
 		tam_tty_frame_begin(&s->tty) == 0;
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
-	if (tam_tty_write(&s->tty, "\033[H\033[K", 6) < 0 ||
-	    tam_tty_write(&s->tty, fitted, strlen(fitted)) < 0 ||
-	    tam_tty_write(&s->tty, "\r\n", 2) < 0)
+	if (clif_layout_draw(&s->layout, &s->display, status,
+	                     tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
 		return -1;
@@ -173,6 +183,7 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 		goto done;
 	}
 	(void)tam_tty_size(&s.tty, &s.tty.rows, &s.tty.cols);
+	clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols, cfg);
 
 	while (s.running) {
 		tam_key_event_t ev;
@@ -180,7 +191,7 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 
 		if (s.need_draw) {
 			if (draw(&s) < 0) {
-				set_err(err, errlen, "cannot draw the status line");
+				set_err(err, errlen, "cannot draw the screen");
 				status = -1;
 				break;
 			}
@@ -201,6 +212,8 @@ int clif_session_run(const struct clif_config *cfg, char *err, size_t errlen)
 		if (n == TAM_TTY_EOF)
 			break;
 		if (n == TAM_TTY_RESIZED) {
+			clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols,
+			                    cfg);
 			s.need_draw = true;
 			s.clear_screen = true;
 			continue;

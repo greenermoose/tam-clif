@@ -3,20 +3,22 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first;
 revise it at the end of every session (work/README-work).
 
-Updated: 2026-11-29, with W9
+Updated: 2026-11-29, with W10
 
 
 STATE
 
-  Version 0.1.2 on branch dev. P1 foundation is in progress:
-  0.1.0, 0.1.1 and 0.1.2 are done. make test passes plain and
-  ASan/UBSan, including the PTY session test and the libc-only
-  check. Dependencies and principles are in arch/; W9 holds this
+  Version 0.1.3 on branch dev. P1 foundation is in progress:
+  0.1.0 through 0.1.3 are done. make test passes plain and
+  ASan/UBSan, including layout and PTY tests for both terminal
+  modes. Dependencies and principles are in arch/; W10 holds this
   session's detail.
 
-  The session owns raw mode, resize, Ctrl+L redraw, Ctrl+P pause
-  and Ctrl+Q quit. It draws one status line; panes arrive in 0.1.3.
-  Without a TTY, tam-clif loads config and exits 0.
+  The screen has four panes: account tab bar, folder list, message
+  list/view and status/prompt line, driven by placeholder data.
+  Tab and Shift+Tab (Alt+I on TERM=linux) cycle focus through all
+  four. Ctrl+L redraws, Ctrl+P pauses and Ctrl+Q quits. With no
+  TTY, tam-clif loads config and exits 0.
 
   How mail moves is decided (W6): mbsync syncs, msmtp sends, tam-ring
   supplies credentials (OAuth2 tokens and, by Fred's decision, app
@@ -26,19 +28,20 @@ STATE
 
 NEXT
 
-  1. The 0.1.3 four-pane compositor from plans/P1-foundation.md:
-     top account tab bar, left folder list, main message list/view,
-     bottom status and ':' prompt line, focus cycling, and ASCII or
-     UTF-8/color rendering with a clean TERM=linux fallback.
+  1. The 0.1.4 state ownership and stable identity skeleton from
+     plans/P1-foundation.md: one owner per mutable value, keys
+     from Maildir filenames or Message-ID, and a fake-data rescan
+     test for cursor, marks and focus. No row-index state.
   2. Before acting on aerc ideas in code, run tools/pull-references
      to clone aerc and check the notes against its source.
 
 
 WAITING FOR FRED
 
-  - 0.1.2 build is ready to try: `make test`, then run
-    `build/tam-clif` in a terminal and use Ctrl+L, Ctrl+P and
-    Ctrl+Q. There are no panes yet.
+  - 0.1.3 build is ready to try: `make test`, then run
+    `build/tam-clif` in a terminal. Use Tab and Shift+Tab to move
+    focus, with Ctrl+L, Ctrl+P and Ctrl+Q as before. Panes hold
+    placeholder data, not mail.
 
 
 WATCH OUT
