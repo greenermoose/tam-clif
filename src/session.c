@@ -4,8 +4,8 @@
  *
  * The loop follows libtam's terminal pattern: wait with tam_tty_read, feed
  * bytes to tam_key, release timed-out escapes with tam_key_timeout, and
- * let tam_tty close every mode it enabled. Pane focus is a local key action;
- * intent dispatch and binds.ini arrive in later phases.
+ * let tam_tty close every mode it enabled. Input routes through the intent
+ * dispatch table and context guards in intent.c; binds.ini arrives in P6.
  */
 #include "session.h"
 
@@ -290,67 +290,32 @@ static int switch_folder(struct clif_session *s)
 	return 0;
 }
 
-/* Cursor step for a [messages] navigation key, or 0 for another key. */
-static long message_step(const struct clif_session *s, const tam_key_event_t *ev)
+enum clif_context clif_session_context(const struct clif_session *s)
 {
-	if (ev->mods & ~TAM_MOD_SHIFT)
-		return 0;
-	switch (ev->type) {
-	case TAM_KEY_UP:
-		return -1;
-	case TAM_KEY_DOWN:
-		return 1;
-	case TAM_KEY_HOME:
-		return LONG_MIN;
-	case TAM_KEY_END:
-		return LONG_MAX;
-	case TAM_KEY_PAGE_UP:
-		return -page_rows(s);
-	case TAM_KEY_PAGE_DOWN:
-		return page_rows(s);
-	case TAM_KEY_CHAR:
-		break;
-	default:
-		return 0;
-	}
-	switch (ev->codepoint) {
-	case 'k':
-		return -1;
-	case 'j':
-		return 1;
-	case 'g':
-		return LONG_MIN;
-	case 'G':
-		return LONG_MAX;
-	case 'b':
-		return -page_rows(s);
-	case ' ':
-		return page_rows(s);
-	default:
-		return 0;
-	}
+	if (!s)
+		return CLIF_CTX_DEFAULT;
+	if (s->state.focus == CLIF_PANE_MESSAGES)
+		return s->view.open ? CLIF_CTX_VIEW : CLIF_CTX_MESSAGES;
+	if (s->state.focus == CLIF_PANE_FOLDERS)
+		return CLIF_CTX_MESSAGES;
+	return CLIF_CTX_DEFAULT;
 }
 
-/* Folder step: line keys only (no page/Home/End in the sidebar). */
-static long folder_step(const tam_key_event_t *ev)
+static long move_step(const struct clif_session *s, enum clif_intent intent)
 {
-	if (ev->mods & ~TAM_MOD_SHIFT)
-		return 0;
-	switch (ev->type) {
-	case TAM_KEY_UP:
+	switch (intent) {
+	case CLIF_INTENT_LINE_UP:
 		return -1;
-	case TAM_KEY_DOWN:
+	case CLIF_INTENT_LINE_DOWN:
 		return 1;
-	case TAM_KEY_CHAR:
-		break;
-	default:
-		return 0;
-	}
-	switch (ev->codepoint) {
-	case 'k':
-		return -1;
-	case 'j':
-		return 1;
+	case CLIF_INTENT_PAGE_UP:
+		return -page_rows(s);
+	case CLIF_INTENT_PAGE_DOWN:
+		return page_rows(s);
+	case CLIF_INTENT_BUFFER_START:
+		return LONG_MIN;
+	case CLIF_INTENT_BUFFER_END:
+		return LONG_MAX;
 	default:
 		return 0;
 	}
@@ -359,160 +324,151 @@ static long folder_step(const tam_key_event_t *ev)
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
+	enum clif_context ctx;
+	enum clif_intent intent;
+
 	if (!s || !ev)
 		return CLIF_KEY_NONE;
 
-	if (ev->type == TAM_KEY_TAB) {
-		int step = (ev->mods & TAM_MOD_SHIFT) != 0 ? -1 : 1;
+	ctx = clif_session_context(s);
+	intent = clif_intent_resolve(ctx, ev);
 
-		clif_state_focus(&s->state, step);
+	switch (intent) {
+	case CLIF_INTENT_CLEAR_SCREEN:
 		s->need_draw = true;
-		return step > 0 ? CLIF_KEY_FOCUS_NEXT : CLIF_KEY_FOCUS_PREV;
-	}
-	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) != 0 &&
-	    ev->codepoint == 'i') {
+		s->clear_screen = true;
+		return CLIF_KEY_REDRAW;
+
+	case CLIF_INTENT_PAUSE:
+		return CLIF_KEY_PAUSE;
+
+	case CLIF_INTENT_QUIT:
+		s->running = false;
+		return CLIF_KEY_QUIT;
+
+	case CLIF_INTENT_FOCUS_NEXT:
+		clif_state_focus(&s->state, 1);
+		s->need_draw = true;
+		return CLIF_KEY_FOCUS_NEXT;
+
+	case CLIF_INTENT_FOCUS_PREV:
 		clif_state_focus(&s->state, -1);
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
-	}
 
-	/* Universal Ctrl chords that apply in every context. */
-	if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_CTRL) != 0) {
-		switch (ev->codepoint) {
-		case 'l':
+	case CLIF_INTENT_CLOSE:
+		if (s->view.open) {
+			close_view(s);
 			s->need_draw = true;
-			s->clear_screen = true;
-			return CLIF_KEY_REDRAW;
-		case 'p':
-			return CLIF_KEY_PAUSE;
-		case 'q':
-			s->running = false;
-			return CLIF_KEY_QUIT;
-		case 'd':
-			if (s->view.open) {
-				close_view(s);
-				s->need_draw = true;
-				return CLIF_KEY_CLOSE;
-			}
-			break;
-		case 's':
-			if (s->view.open) {
-				clif_view_save_part(&s->view, s->view.part_index,
-				                    ".");
-				s->need_draw = true;
-				return CLIF_KEY_SAVE;
-			}
-			break;
-		case 'o':
-			if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
-			    !s->view.open) {
-				if (open_message(s) == 0)
-					s->need_draw = true;
-				return CLIF_KEY_OPEN;
-			}
-			break;
-		default:
-			break;
-		}
-	}
-
-	/* Embedded pager: scroll, part cycle, headers, next/prev, close. */
-	if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES) {
-		long step = message_step(s, ev);
-		if (step != 0) {
-			if (clif_view_scroll(&s->view, step, shown_rows(s)) > 0)
-				s->need_draw = true;
-			return CLIF_KEY_MOVE;
-		}
-		if (ev->type == TAM_KEY_CHAR && ev->mods == 0) {
-			if (ev->codepoint == 'q') {
-				close_view(s);
-				s->need_draw = true;
-				return CLIF_KEY_CLOSE;
-			}
-			if (ev->codepoint == 'H') {
-				if (clif_view_toggle_headers(&s->view, s->cfg,
-				                             view_cols(s)) > 0)
-					s->need_draw = true;
-				return CLIF_KEY_HEADERS;
-			}
-			if (ev->codepoint == 'S') {
-				clif_view_save_part(&s->view, s->view.part_index,
-				                    ".");
-				s->need_draw = true;
-				return CLIF_KEY_SAVE;
-			}
-			if (ev->codepoint == ']' || ev->codepoint == '[') {
-				int dir = ev->codepoint == ']' ? 1 : -1;
-				if (clif_view_cycle_part(&s->view, dir, s->cfg,
-				                         view_cols(s)) > 0)
-					s->need_draw = true;
-				return CLIF_KEY_PART;
-			}
-			if (ev->codepoint == 'J' || ev->codepoint == 'K') {
-				long move = ev->codepoint == 'J' ? 1 : -1;
-				if (clif_state_move_cursor(&s->state, s->snapshot,
-				                           move) > 0) {
-					close_view(s);
-					if (open_message(s) == 0)
-						s->need_draw = true;
-					else
-						s->need_draw = true;
-				}
-				return CLIF_KEY_OPEN;
-			}
-		}
-		if (ev->type == TAM_KEY_CHAR && (ev->mods & TAM_MOD_ALT) != 0 &&
-		    (ev->codepoint == 'j' || ev->codepoint == 'k')) {
-			int dir = ev->codepoint == 'j' ? 1 : -1;
-			if (clif_view_cycle_part(&s->view, dir, s->cfg,
-			                         view_cols(s)) > 0)
-				s->need_draw = true;
-			return CLIF_KEY_PART;
+			return CLIF_KEY_CLOSE;
 		}
 		return CLIF_KEY_NONE;
-	}
 
-	if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
-		long step = folder_step(ev);
-		if (step != 0) {
-			if (clif_state_move_folder(&s->state, s->snapshot, step) > 0)
-				s->need_draw = true;
-			return CLIF_KEY_MOVE;
+	case CLIF_INTENT_SAVE:
+	case CLIF_INTENT_SAVE_PART:
+		if (s->view.open) {
+			clif_view_save_part(&s->view, s->view.part_index, ".");
+			s->need_draw = true;
+			return CLIF_KEY_SAVE;
 		}
-		if ((ev->type == TAM_KEY_ENTER) ||
-		    (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
-		     (ev->codepoint == '\r' || ev->codepoint == '\n'))) {
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_OPEN_MESSAGE:
+		if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
 			if (switch_folder(s) == 0)
 				s->need_draw = true;
 			return CLIF_KEY_SWITCH;
 		}
-	}
-	if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
-		long step = message_step(s, ev);
-		if (step != 0) {
+		/* fall through */
+	case CLIF_INTENT_OPEN:
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+		    !s->view.open) {
+			if (open_message(s) == 0)
+				s->need_draw = true;
+			return CLIF_KEY_OPEN;
+		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_LINE_UP:
+	case CLIF_INTENT_LINE_DOWN:
+	case CLIF_INTENT_PAGE_UP:
+	case CLIF_INTENT_PAGE_DOWN:
+	case CLIF_INTENT_BUFFER_START:
+	case CLIF_INTENT_BUFFER_END: {
+		long step = move_step(s, intent);
+
+		if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES) {
+			if (clif_view_scroll(&s->view, step, shown_rows(s)) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_MOVE;
+		}
+		if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
+			if (intent != CLIF_INTENT_LINE_UP &&
+			    intent != CLIF_INTENT_LINE_DOWN)
+				return CLIF_KEY_NONE;
+			if (clif_state_move_folder(&s->state, s->snapshot, step) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_MOVE;
+		}
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
 			if (clif_state_move_cursor(&s->state, s->snapshot, step) > 0) {
 				describe_visible(s);
 				s->need_draw = true;
 			}
 			return CLIF_KEY_MOVE;
 		}
-		if ((ev->type == TAM_KEY_ENTER) ||
-		    (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
-		     (ev->codepoint == '\r' || ev->codepoint == '\n'))) {
-			if (open_message(s) == 0)
-				s->need_draw = true;
-			return CLIF_KEY_OPEN;
-		}
-		if (ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
-		    (ev->codepoint == 'u' || ev->codepoint == '*')) {
-			if (toggle_cursor_flag(s, ev->codepoint == 'u' ?
-			                       CLIF_FLAG_SEEN : CLIF_FLAG_FLAGGED) == 0)
+		return CLIF_KEY_NONE;
+	}
+
+	case CLIF_INTENT_TOGGLE_READ:
+	case CLIF_INTENT_TOGGLE_FLAG:
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+		    !s->view.open) {
+			unsigned flag = intent == CLIF_INTENT_TOGGLE_READ
+				? CLIF_FLAG_SEEN : CLIF_FLAG_FLAGGED;
+			if (toggle_cursor_flag(s, flag) == 0)
 				s->need_draw = true;
 			return CLIF_KEY_FLAG;
 		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_NEXT_PART:
+	case CLIF_INTENT_PREV_PART:
+		if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES) {
+			int dir = intent == CLIF_INTENT_NEXT_PART ? 1 : -1;
+			if (clif_view_cycle_part(&s->view, dir, s->cfg,
+			                         view_cols(s)) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_PART;
+		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_TOGGLE_HEADERS:
+		if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES) {
+			if (clif_view_toggle_headers(&s->view, s->cfg,
+			                             view_cols(s)) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_HEADERS;
+		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_NEXT_MESSAGE:
+	case CLIF_INTENT_PREV_MESSAGE:
+		if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES &&
+		    s->snapshot) {
+			long move = intent == CLIF_INTENT_NEXT_MESSAGE ? 1 : -1;
+			if (clif_state_move_cursor(&s->state, s->snapshot, move) > 0) {
+				close_view(s);
+				(void)open_message(s);
+				s->need_draw = true;
+			}
+			return CLIF_KEY_OPEN;
+		}
+		return CLIF_KEY_NONE;
+
+	default:
+		return CLIF_KEY_NONE;
 	}
-	return CLIF_KEY_NONE;
 }
 
 static void handle_event(struct clif_session *s, const tam_key_event_t *ev)

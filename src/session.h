@@ -15,6 +15,7 @@
 #include <tam_tty.h>
 
 #include "config.h"
+#include "intent.h"
 #include "layout.h"
 #include "view.h"
 
@@ -70,6 +71,9 @@ struct clif_display clif_display_detect(const struct clif_config *cfg,
 /* Prepare a session for key tests. No terminal is touched. */
 void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
                        const char *term, const char *no_color);
+
+/* Active keybinding context for the current focus and view state. */
+enum clif_context clif_session_context(const struct clif_session *s);
 
 /* Translate one decoded key into an action. Updates session state and flags.
  * the caller performs the terminal side effect for CLIF_KEY_PAUSE. */

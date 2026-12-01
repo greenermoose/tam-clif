@@ -174,3 +174,18 @@ picks a free name. Nameless parts save as `part-<leaf>.<subtype>`. The
 pager shows an `Attachments (N):` section above the body and `S` /
 `Ctrl+S` saves the current part into the working directory with the
 outcome on the status bar; undecodable parts are refused.
+
+## Intent dispatch and context guards (0.4.0)
+
+`src/intent.c` separates named user intents (`archive-message`/`archive`,
+`reply`, `compose`/`new`, `save`, `quit`, …) from physical keybindings.
+Every intent carries an explicit bitmask of allowed contexts across
+`[default]`, `[messages]`, `[view]`, `[compose]` and `[prompt]`.
+`clif_intent_resolve` first rejects forbidden chords (`Alt+Left`,
+`Alt+Right`, `Alt+F1`–`Alt+F12`, `Alt+[`, `Alt+]`, legacy ASCII
+`Ctrl+H`/`I`/`J`/`M`/`[`, and four-key `Ctrl+Alt+Shift` chords; `Meta+`
+is refused by `tam_key_name_parse`), looks up the active context and then
+`[default]` (which holds the universal `Ctrl` map), and enforces
+`clif_intent_allowed`. `clif_session_key` routes every terminal event
+through `clif_session_context` and `clif_intent_resolve`. `binds.ini`
+remains unprobed until P6 (`0.6.1`).

@@ -110,6 +110,36 @@ static void test_keys(void)
 	CHECK(tam_key_next(&p, &ev) == 1);
 	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FOCUS_PREV);
 	CHECK(s.state.focus == CLIF_PANE_PROMPT);
+	CHECK(clif_session_context(&s) == CLIF_CTX_DEFAULT);
+
+	/* Forbidden chords are always refused by session dispatch. */
+	tam_key_event_t forb = {
+		.type = TAM_KEY_LEFT,
+		.mods = TAM_MOD_ALT
+	};
+	CHECK(clif_session_key(&s, &forb) == CLIF_KEY_NONE);
+	forb = (tam_key_event_t){
+		.type = TAM_KEY_CHAR,
+		.codepoint = '[',
+		.mods = TAM_MOD_ALT
+	};
+	CHECK(clif_session_key(&s, &forb) == CLIF_KEY_NONE);
+
+	/* Context-guarded Ctrl chords no-op in [messages]; q quits in [messages]. */
+	s.state.focus = CLIF_PANE_MESSAGES;
+	CHECK(clif_session_context(&s) == CLIF_CTX_MESSAGES);
+	tam_key_init(&p);
+	CHECK(tam_key_feed(&p, "\x12\x0b\x13q", 4) == 4);
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE); /* Ctrl+R */
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE); /* Ctrl+K */
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE); /* Ctrl+S */
+	CHECK(tam_key_next(&p, &ev) == 1);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_QUIT); /* q */
+	CHECK(s.running == false);
+
 	clif_config_free(&cfg);
 }
 

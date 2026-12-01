@@ -1,0 +1,42 @@
+W21 INTENT DISPATCH
+
+Date: 2026-12-01
+AI harness: Antigravity CLI 1.5.21
+AI model: Gemini 4 Neon (Medium)
+Continues: W20
+
+GUIDANCE
+
+  Fred: "/plan do the next work slice of tam-clif" -> approved the
+  0.4.0 intent dispatch and context guards plan after viewing it in
+  tam-view ("Approved. Proceed.").
+
+DONE
+
+  - src/intent.h, src/intent.c: intent catalog for all documented
+    widgets in keys/keybindings.md (with aliases new -> compose and
+    archive -> archive-message), allowed-context bitmasks across
+    [default], [messages], [view], [compose] and [prompt], built-in
+    binding table with universal Ctrl map (Ctrl+B/T/W reserved), and
+    forbidden-chord rejection (Meta+, Alt+Left/Right, Alt+F1..F12,
+    Alt+[/], Ctrl+H/I/J/M/[, and Ctrl+Alt+Shift chords).
+  - src/session.h, src/session.c: added clif_session_context and
+    routed clif_session_key through clif_intent_resolve; q in
+    [messages] now quits while q in [view] closes the pager; binds.ini
+    stays unprobed until P6.
+  - tests/test_intent.c and tests/test_session.c: full catalog,
+    table self-audit, universal Ctrl map, cross-context guards,
+    CSI-u normalization and forbidden-chord rejection tests.
+  - VERSION bumped to 0.4.0; ROADMAP.md, plans/P4-threading-and-
+    search.md, arch/data-structures.md and work/WHATNOW updated.
+  - make test (plain + ASan/UBSan) passed outside the sandbox.
+
+FAILED
+
+  - Plain make check inside the sandbox could not read libtam headers
+    from the user prefix; reran make test outside the sandbox.
+
+HANDOFF
+
+  - 0.4.0 intent dispatch and context guards done on dev. Next is
+    0.4.1 JWZ-style threading in plans/P4-threading-and-search.md.

@@ -1,6 +1,6 @@
 # P4: Threading, search, and mailbox actions
 
-- **Status:** not started (target versions 0.4.0–0.4.4; 0.4.0 next)
+- **Status:** in progress (0.4.0 done; 0.4.1 next)
 - **Versions:** 0.4.0–0.4.4
 
 ## Goal

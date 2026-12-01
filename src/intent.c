@@ -1,0 +1,473 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * tam-clif: intent catalog, context guards and built-in keybindings.
+ */
+#include "intent.h"
+
+#include <string.h>
+
+#define M_DEF  CLIF_CTX_MASK_DEFAULT
+#define M_MSG  CLIF_CTX_MASK_MESSAGES
+#define M_VIEW CLIF_CTX_MASK_VIEW
+#define M_COMP CLIF_CTX_MASK_COMPOSE
+#define M_PRMT CLIF_CTX_MASK_PROMPT
+#define M_ALL  CLIF_CTX_MASK_ALL
+
+static const char *const context_names[CLIF_CTX_COUNT] = {
+	[CLIF_CTX_DEFAULT]  = "default",
+	[CLIF_CTX_MESSAGES] = "messages",
+	[CLIF_CTX_VIEW]     = "view",
+	[CLIF_CTX_COMPOSE]  = "compose",
+	[CLIF_CTX_PROMPT]   = "prompt",
+};
+
+static const struct clif_intent_spec intent_specs[] = {
+	/* Universal Ctrl map */
+	{ CLIF_INTENT_SELECT_ALL,    "select-all",    M_MSG | M_COMP | M_PRMT },
+	{ CLIF_INTENT_COPY,          "copy",          M_MSG | M_VIEW | M_COMP | M_PRMT },
+	{ CLIF_INTENT_CLOSE,         "close",         M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_EXECUTE,       "execute",       M_ALL },
+	{ CLIF_INTENT_FIND,          "find",          M_MSG | M_VIEW },
+	{ CLIF_INTENT_GUIDANCE,      "guidance",      M_ALL },
+	{ CLIF_INTENT_KILL_LINE,     "kill-line",     M_COMP | M_PRMT },
+	{ CLIF_INTENT_CLEAR_SCREEN,  "clear-screen",  M_ALL },
+	{ CLIF_INTENT_COMPOSE,       "compose",       M_DEF | M_MSG | M_VIEW },
+	{ CLIF_INTENT_OPEN,          "open",          M_MSG | M_VIEW },
+	{ CLIF_INTENT_PAUSE,         "pause",         M_ALL },
+	{ CLIF_INTENT_QUIT,          "quit",          M_ALL },
+	{ CLIF_INTENT_REPLACE,       "replace",       M_COMP | M_PRMT },
+	{ CLIF_INTENT_SAVE,          "save",          M_VIEW | M_COMP },
+	{ CLIF_INTENT_UPDATE,        "update",        M_DEF | M_MSG | M_VIEW },
+	{ CLIF_INTENT_PASTE,         "paste",         M_COMP | M_PRMT },
+	{ CLIF_INTENT_CUT,           "cut",           M_COMP | M_PRMT },
+	{ CLIF_INTENT_REDO,          "redo",          M_MSG | M_COMP | M_PRMT },
+	{ CLIF_INTENT_UNDO,          "undo",          M_MSG | M_COMP | M_PRMT },
+	{ CLIF_INTENT_BREAK,         "break",         M_ALL },
+
+	/* [default] */
+	{ CLIF_INTENT_COMMAND_PROMPT, "command-prompt", M_DEF | M_MSG | M_VIEW },
+	{ CLIF_INTENT_FOCUS_NEXT,     "focus-next",     M_DEF | M_MSG | M_VIEW },
+	{ CLIF_INTENT_FOCUS_PREV,     "focus-prev",     M_DEF | M_MSG | M_VIEW },
+	{ CLIF_INTENT_TAB_1,          "tab-1",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_2,          "tab-2",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_3,          "tab-3",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_4,          "tab-4",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_5,          "tab-5",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_6,          "tab-6",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_7,          "tab-7",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_8,          "tab-8",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_9,          "tab-9",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_0,          "tab-0",          M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_PREV,       "tab-prev",       M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_TAB_NEXT,       "tab-next",       M_DEF | M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_CANCEL_MODE,    "cancel-mode",    M_ALL },
+
+	/* [messages] and [view] */
+	{ CLIF_INTENT_LINE_UP,         "line-up",         M_MSG | M_VIEW },
+	{ CLIF_INTENT_LINE_DOWN,       "line-down",       M_MSG | M_VIEW },
+	{ CLIF_INTENT_PAGE_UP,         "page-up",         M_MSG | M_VIEW },
+	{ CLIF_INTENT_PAGE_DOWN,       "page-down",       M_MSG | M_VIEW },
+	{ CLIF_INTENT_BUFFER_START,    "buffer-start",    M_MSG | M_VIEW | M_PRMT | M_COMP },
+	{ CLIF_INTENT_BUFFER_END,      "buffer-end",      M_MSG | M_VIEW | M_PRMT | M_COMP },
+	{ CLIF_INTENT_FIND_NEXT,       "find-next",       M_MSG | M_VIEW },
+	{ CLIF_INTENT_FIND_PREV,       "find-prev",       M_MSG | M_VIEW },
+	{ CLIF_INTENT_OPEN_MESSAGE,    "open-message",    M_MSG },
+	{ CLIF_INTENT_REPLY,           "reply",           M_MSG | M_VIEW },
+	{ CLIF_INTENT_REPLY_ALL,       "reply-all",       M_MSG | M_VIEW },
+	{ CLIF_INTENT_FORWARD,         "forward",         M_MSG | M_VIEW },
+	{ CLIF_INTENT_TOGGLE_MARK,     "toggle-mark",     M_MSG | M_PRMT | M_COMP },
+	{ CLIF_INTENT_TOGGLE_READ,     "toggle-read",     M_MSG },
+	{ CLIF_INTENT_TOGGLE_FLAG,     "toggle-flag",     M_MSG },
+	{ CLIF_INTENT_DELETE_MESSAGE,  "delete-message",  M_MSG },
+	{ CLIF_INTENT_ARCHIVE_MESSAGE, "archive-message", M_MSG },
+	{ CLIF_INTENT_TOGGLE_THREAD,   "toggle-thread",   M_MSG },
+	{ CLIF_INTENT_NEXT_MESSAGE,    "next-message",    M_VIEW },
+	{ CLIF_INTENT_PREV_MESSAGE,    "prev-message",    M_VIEW },
+	{ CLIF_INTENT_NEXT_PART,       "next-part",       M_VIEW },
+	{ CLIF_INTENT_PREV_PART,       "prev-part",       M_VIEW },
+	{ CLIF_INTENT_TOGGLE_HEADERS,  "toggle-headers",  M_VIEW },
+	{ CLIF_INTENT_OPEN_PART,       "open-part",       M_VIEW },
+	{ CLIF_INTENT_SAVE_PART,       "save-part",       M_VIEW },
+
+	/* [compose] */
+	{ CLIF_INTENT_FIELD_NEXT,      "field-next",      M_COMP },
+	{ CLIF_INTENT_FIELD_PREV,      "field-prev",      M_COMP },
+	{ CLIF_INTENT_OPEN_IN_EDITOR,  "open-in-editor",  M_COMP },
+	{ CLIF_INTENT_ATTACH_FILE,     "attach-file",     M_COMP },
+	{ CLIF_INTENT_DETACH_FILE,     "detach-file",     M_COMP },
+	{ CLIF_INTENT_SEND_MESSAGE,    "send-message",    M_COMP },
+	{ CLIF_INTENT_SAVE_DRAFT,      "save-draft",      M_COMP },
+
+	/* [prompt] */
+	{ CLIF_INTENT_CHAR_LEFT,         "char-left",         M_PRMT | M_COMP },
+	{ CLIF_INTENT_CHAR_RIGHT,        "char-right",        M_PRMT | M_COMP },
+	{ CLIF_INTENT_WORD_LEFT,         "word-left",         M_PRMT | M_COMP },
+	{ CLIF_INTENT_WORD_RIGHT,        "word-right",        M_PRMT | M_COMP },
+	{ CLIF_INTENT_LINE_START,        "line-start",        M_PRMT | M_COMP },
+	{ CLIF_INTENT_LINE_END,          "line-end",          M_PRMT | M_COMP },
+	{ CLIF_INTENT_DELETE_CHAR_LEFT,  "delete-char-left",  M_PRMT | M_COMP },
+	{ CLIF_INTENT_DELETE_CHAR_RIGHT, "delete-char-right", M_PRMT | M_COMP },
+	{ CLIF_INTENT_DELETE_WORD_LEFT,  "delete-word-left",  M_PRMT | M_COMP },
+	{ CLIF_INTENT_DELETE_WORD_RIGHT, "delete-word-right", M_PRMT | M_COMP },
+	{ CLIF_INTENT_HISTORY_PREV,      "history-prev",      M_PRMT },
+	{ CLIF_INTENT_HISTORY_NEXT,      "history-next",      M_PRMT },
+	{ CLIF_INTENT_COMPLETE_NEXT,     "complete-next",     M_PRMT },
+	{ CLIF_INTENT_COMPLETE_PREV,     "complete-prev",     M_PRMT },
+	{ CLIF_INTENT_SELECT_CHAR_LEFT,  "select-char-left",  M_PRMT | M_COMP },
+	{ CLIF_INTENT_SELECT_CHAR_RIGHT, "select-char-right", M_PRMT | M_COMP },
+	{ CLIF_INTENT_ACCEPT_LINE,       "accept-line",       M_PRMT },
+};
+
+/* Short action aliases accepted by clif_intent_by_name. */
+static const struct {
+	const char *alias;
+	enum clif_intent intent;
+} intent_aliases[] = {
+	{ "new",     CLIF_INTENT_COMPOSE },
+	{ "archive", CLIF_INTENT_ARCHIVE_MESSAGE },
+};
+
+#define BIND_KEY(ctx, ktype, kmods, act) \
+	{ (ctx), (ktype), 0, (kmods), (act) }
+#define BIND_CHAR(ctx, cp, kmods, act) \
+	{ (ctx), TAM_KEY_CHAR, (uint32_t)(cp), (kmods), (act) }
+
+static const struct clif_binding builtin_bindings[] = {
+	/* Universal Ctrl map (in [default], guarded by allowed_contexts).
+	 * Ctrl+B, Ctrl+T and Ctrl+W are reserved no-ops and stay unbound. */
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'a',  TAM_MOD_CTRL, CLIF_INTENT_SELECT_ALL),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'c',  TAM_MOD_CTRL, CLIF_INTENT_COPY),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'd',  TAM_MOD_CTRL, CLIF_INTENT_CLOSE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'e',  TAM_MOD_CTRL, CLIF_INTENT_EXECUTE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'f',  TAM_MOD_CTRL, CLIF_INTENT_FIND),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'g',  TAM_MOD_CTRL, CLIF_INTENT_GUIDANCE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'k',  TAM_MOD_CTRL, CLIF_INTENT_KILL_LINE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'l',  TAM_MOD_CTRL, CLIF_INTENT_CLEAR_SCREEN),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'n',  TAM_MOD_CTRL, CLIF_INTENT_COMPOSE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'o',  TAM_MOD_CTRL, CLIF_INTENT_OPEN),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'p',  TAM_MOD_CTRL, CLIF_INTENT_PAUSE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'q',  TAM_MOD_CTRL, CLIF_INTENT_QUIT),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'r',  TAM_MOD_CTRL, CLIF_INTENT_REPLACE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 's',  TAM_MOD_CTRL, CLIF_INTENT_SAVE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'u',  TAM_MOD_CTRL, CLIF_INTENT_UPDATE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'v',  TAM_MOD_CTRL, CLIF_INTENT_PASTE),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'x',  TAM_MOD_CTRL, CLIF_INTENT_CUT),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'y',  TAM_MOD_CTRL, CLIF_INTENT_REDO),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'z',  TAM_MOD_CTRL, CLIF_INTENT_UNDO),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '\\', TAM_MOD_CTRL, CLIF_INTENT_BREAK),
+
+	/* [default] global bindings */
+	BIND_CHAR(CLIF_CTX_DEFAULT, ':',  0,            CLIF_INTENT_COMMAND_PROMPT),
+	BIND_KEY(CLIF_CTX_DEFAULT,  TAM_KEY_TAB, 0,             CLIF_INTENT_FOCUS_NEXT),
+	BIND_KEY(CLIF_CTX_DEFAULT,  TAM_KEY_TAB, TAM_MOD_SHIFT, CLIF_INTENT_FOCUS_PREV),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'i',  TAM_MOD_ALT,  CLIF_INTENT_FOCUS_PREV),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '1',  TAM_MOD_ALT,  CLIF_INTENT_TAB_1),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '2',  TAM_MOD_ALT,  CLIF_INTENT_TAB_2),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '3',  TAM_MOD_ALT,  CLIF_INTENT_TAB_3),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '4',  TAM_MOD_ALT,  CLIF_INTENT_TAB_4),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '5',  TAM_MOD_ALT,  CLIF_INTENT_TAB_5),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '6',  TAM_MOD_ALT,  CLIF_INTENT_TAB_6),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '7',  TAM_MOD_ALT,  CLIF_INTENT_TAB_7),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '8',  TAM_MOD_ALT,  CLIF_INTENT_TAB_8),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '9',  TAM_MOD_ALT,  CLIF_INTENT_TAB_9),
+	BIND_CHAR(CLIF_CTX_DEFAULT, '0',  TAM_MOD_ALT,  CLIF_INTENT_TAB_0),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'p',  TAM_MOD_ALT,  CLIF_INTENT_TAB_PREV),
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'n',  TAM_MOD_ALT,  CLIF_INTENT_TAB_NEXT),
+	BIND_KEY(CLIF_CTX_DEFAULT,  TAM_KEY_ESC, 0,     CLIF_INTENT_CANCEL_MODE),
+
+	/* [messages] */
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_UP,        0, CLIF_INTENT_LINE_UP),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'k',               0, CLIF_INTENT_LINE_UP),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_DOWN,      0, CLIF_INTENT_LINE_DOWN),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'j',               0, CLIF_INTENT_LINE_DOWN),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_PAGE_UP,   0, CLIF_INTENT_PAGE_UP),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'b',               0, CLIF_INTENT_PAGE_UP),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_PAGE_DOWN, 0, CLIF_INTENT_PAGE_DOWN),
+	BIND_CHAR(CLIF_CTX_MESSAGES, ' ',               0, CLIF_INTENT_PAGE_DOWN),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_HOME,      0, CLIF_INTENT_BUFFER_START),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'g',               0, CLIF_INTENT_BUFFER_START),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_END,       0, CLIF_INTENT_BUFFER_END),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'G',               0, CLIF_INTENT_BUFFER_END),
+	BIND_CHAR(CLIF_CTX_MESSAGES, '/',               0, CLIF_INTENT_FIND),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'n',               0, CLIF_INTENT_FIND_NEXT),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'N',               0, CLIF_INTENT_FIND_PREV),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_ENTER,     0, CLIF_INTENT_OPEN_MESSAGE),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'c',               0, CLIF_INTENT_COMPOSE),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'r',               0, CLIF_INTENT_REPLY),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'R',               0, CLIF_INTENT_REPLY_ALL),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'f',               0, CLIF_INTENT_FORWARD),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'v',               0, CLIF_INTENT_TOGGLE_MARK),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'u',               0, CLIF_INTENT_TOGGLE_READ),
+	BIND_CHAR(CLIF_CTX_MESSAGES, '*',               0, CLIF_INTENT_TOGGLE_FLAG),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'd',               0, CLIF_INTENT_DELETE_MESSAGE),
+	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_DELETE,    0, CLIF_INTENT_DELETE_MESSAGE),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'a',               0, CLIF_INTENT_ARCHIVE_MESSAGE),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 't',               0, CLIF_INTENT_TOGGLE_THREAD),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'q',               0, CLIF_INTENT_QUIT),
+
+	/* [view] */
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_UP,        0,           CLIF_INTENT_LINE_UP),
+	BIND_CHAR(CLIF_CTX_VIEW, 'k',               0,           CLIF_INTENT_LINE_UP),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_DOWN,      0,           CLIF_INTENT_LINE_DOWN),
+	BIND_CHAR(CLIF_CTX_VIEW, 'j',               0,           CLIF_INTENT_LINE_DOWN),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_PAGE_UP,   0,           CLIF_INTENT_PAGE_UP),
+	BIND_CHAR(CLIF_CTX_VIEW, 'b',               0,           CLIF_INTENT_PAGE_UP),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_PAGE_DOWN, 0,           CLIF_INTENT_PAGE_DOWN),
+	BIND_CHAR(CLIF_CTX_VIEW, ' ',               0,           CLIF_INTENT_PAGE_DOWN),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_HOME,      0,           CLIF_INTENT_BUFFER_START),
+	BIND_CHAR(CLIF_CTX_VIEW, 'g',               0,           CLIF_INTENT_BUFFER_START),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_END,       0,           CLIF_INTENT_BUFFER_END),
+	BIND_CHAR(CLIF_CTX_VIEW, 'G',               0,           CLIF_INTENT_BUFFER_END),
+	BIND_CHAR(CLIF_CTX_VIEW, '/',               0,           CLIF_INTENT_FIND),
+	BIND_CHAR(CLIF_CTX_VIEW, 'n',               0,           CLIF_INTENT_FIND_NEXT),
+	BIND_CHAR(CLIF_CTX_VIEW, 'N',               0,           CLIF_INTENT_FIND_PREV),
+	BIND_CHAR(CLIF_CTX_VIEW, 'J',               0,           CLIF_INTENT_NEXT_MESSAGE),
+	BIND_CHAR(CLIF_CTX_VIEW, 'K',               0,           CLIF_INTENT_PREV_MESSAGE),
+	BIND_CHAR(CLIF_CTX_VIEW, 'j',               TAM_MOD_ALT, CLIF_INTENT_NEXT_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, ']',               0,           CLIF_INTENT_NEXT_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, 'k',               TAM_MOD_ALT, CLIF_INTENT_PREV_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, '[',               0,           CLIF_INTENT_PREV_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, 'H',               0,           CLIF_INTENT_TOGGLE_HEADERS),
+	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_ENTER,     0,           CLIF_INTENT_OPEN_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, 'S',               0,           CLIF_INTENT_SAVE_PART),
+	BIND_CHAR(CLIF_CTX_VIEW, 'r',               0,           CLIF_INTENT_REPLY),
+	BIND_CHAR(CLIF_CTX_VIEW, 'R',               0,           CLIF_INTENT_REPLY_ALL),
+	BIND_CHAR(CLIF_CTX_VIEW, 'f',               0,           CLIF_INTENT_FORWARD),
+	BIND_CHAR(CLIF_CTX_VIEW, 'q',               0,           CLIF_INTENT_CLOSE),
+
+	/* [compose] */
+	BIND_KEY(CLIF_CTX_COMPOSE,  TAM_KEY_TAB, 0,             CLIF_INTENT_FIELD_NEXT),
+	BIND_KEY(CLIF_CTX_COMPOSE,  TAM_KEY_TAB, TAM_MOD_SHIFT, CLIF_INTENT_FIELD_PREV),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'i',         TAM_MOD_ALT,   CLIF_INTENT_FIELD_PREV),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'e',         0,             CLIF_INTENT_OPEN_IN_EDITOR),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'e',         TAM_MOD_ALT,   CLIF_INTENT_OPEN_IN_EDITOR),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'a',         0,             CLIF_INTENT_ATTACH_FILE),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'd',         0,             CLIF_INTENT_DETACH_FILE),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'y',         0,             CLIF_INTENT_SEND_MESSAGE),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'p',         0,             CLIF_INTENT_SAVE_DRAFT),
+	BIND_CHAR(CLIF_CTX_COMPOSE, 'q',         0,             CLIF_INTENT_CLOSE),
+
+	/* [prompt] (text-input editing and completion) */
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_LEFT,      0,             CLIF_INTENT_CHAR_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_RIGHT,     0,             CLIF_INTENT_CHAR_RIGHT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_LEFT,      TAM_MOD_CTRL,  CLIF_INTENT_WORD_LEFT),
+	BIND_CHAR(CLIF_CTX_PROMPT, ',',               TAM_MOD_ALT,   CLIF_INTENT_WORD_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_RIGHT,     TAM_MOD_CTRL,  CLIF_INTENT_WORD_RIGHT),
+	BIND_CHAR(CLIF_CTX_PROMPT, '.',               TAM_MOD_ALT,   CLIF_INTENT_WORD_RIGHT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_HOME,      0,             CLIF_INTENT_LINE_START),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_END,       0,             CLIF_INTENT_LINE_END),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_HOME,      TAM_MOD_CTRL,  CLIF_INTENT_BUFFER_START),
+	BIND_CHAR(CLIF_CTX_PROMPT, '<',               TAM_MOD_ALT,   CLIF_INTENT_BUFFER_START),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_END,       TAM_MOD_CTRL,  CLIF_INTENT_BUFFER_END),
+	BIND_CHAR(CLIF_CTX_PROMPT, '>',               TAM_MOD_ALT,   CLIF_INTENT_BUFFER_END),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_BACKSPACE, 0,             CLIF_INTENT_DELETE_CHAR_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_DELETE,    0,             CLIF_INTENT_DELETE_CHAR_RIGHT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_BACKSPACE, TAM_MOD_CTRL,  CLIF_INTENT_DELETE_WORD_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_BACKSPACE, TAM_MOD_ALT,   CLIF_INTENT_DELETE_WORD_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_DELETE,    TAM_MOD_CTRL,  CLIF_INTENT_DELETE_WORD_RIGHT),
+	BIND_CHAR(CLIF_CTX_PROMPT, 'd',               TAM_MOD_ALT,   CLIF_INTENT_DELETE_WORD_RIGHT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_UP,        0,             CLIF_INTENT_HISTORY_PREV),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_DOWN,      0,             CLIF_INTENT_HISTORY_NEXT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_TAB,       0,             CLIF_INTENT_COMPLETE_NEXT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_TAB,       TAM_MOD_SHIFT, CLIF_INTENT_COMPLETE_PREV),
+	BIND_CHAR(CLIF_CTX_PROMPT, 'i',               TAM_MOD_ALT,   CLIF_INTENT_COMPLETE_PREV),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_LEFT,      TAM_MOD_SHIFT, CLIF_INTENT_SELECT_CHAR_LEFT),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_RIGHT,     TAM_MOD_SHIFT, CLIF_INTENT_SELECT_CHAR_RIGHT),
+	BIND_CHAR(CLIF_CTX_PROMPT, 'm',               TAM_MOD_ALT,   CLIF_INTENT_TOGGLE_MARK),
+	BIND_KEY(CLIF_CTX_PROMPT,  TAM_KEY_ENTER,     0,             CLIF_INTENT_ACCEPT_LINE),
+};
+
+static const struct clif_intent_spec *find_spec(enum clif_intent intent)
+{
+	for (size_t i = 0; i < sizeof intent_specs / sizeof intent_specs[0]; i++) {
+		if (intent_specs[i].intent == intent)
+			return &intent_specs[i];
+	}
+	return NULL;
+}
+
+const char *clif_context_name(enum clif_context ctx)
+{
+	if ((unsigned)ctx >= (unsigned)CLIF_CTX_COUNT)
+		return NULL;
+	return context_names[ctx];
+}
+
+bool clif_context_by_name(const char *name, enum clif_context *out)
+{
+	if (!name)
+		return false;
+	for (unsigned i = 0; i < (unsigned)CLIF_CTX_COUNT; i++) {
+		if (strcmp(name, context_names[i]) == 0) {
+			if (out)
+				*out = (enum clif_context)i;
+			return true;
+		}
+	}
+	return false;
+}
+
+const char *clif_intent_name(enum clif_intent intent)
+{
+	const struct clif_intent_spec *spec = find_spec(intent);
+
+	return spec ? spec->name : NULL;
+}
+
+enum clif_intent clif_intent_by_name(const char *name)
+{
+	if (!name || name[0] == '\0')
+		return CLIF_INTENT_NONE;
+	for (size_t i = 0; i < sizeof intent_specs / sizeof intent_specs[0]; i++) {
+		if (strcmp(name, intent_specs[i].name) == 0)
+			return intent_specs[i].intent;
+	}
+	for (size_t i = 0; i < sizeof intent_aliases / sizeof intent_aliases[0]; i++) {
+		if (strcmp(name, intent_aliases[i].alias) == 0)
+			return intent_aliases[i].intent;
+	}
+	return CLIF_INTENT_NONE;
+}
+
+unsigned clif_intent_contexts(enum clif_intent intent)
+{
+	const struct clif_intent_spec *spec = find_spec(intent);
+
+	return spec ? spec->allowed_contexts : 0u;
+}
+
+bool clif_intent_allowed(enum clif_intent intent, enum clif_context ctx)
+{
+	if (intent == CLIF_INTENT_NONE || (unsigned)ctx >= (unsigned)CLIF_CTX_COUNT)
+		return false;
+	return (clif_intent_contexts(intent) & CLIF_CTX_MASK(ctx)) != 0u;
+}
+
+/* Normalize an incoming key event for chord validation and table lookup. */
+static void normalize_event(const tam_key_event_t *in, tam_key_event_t *out)
+{
+	*out = *in;
+	if (out->type == TAM_KEY_CHAR && out->mods == 0 &&
+	    (out->codepoint == '\r' || out->codepoint == '\n')) {
+		out->type = TAM_KEY_ENTER;
+		out->codepoint = 0;
+		return;
+	}
+	if (out->type == TAM_KEY_CHAR) {
+		if ((out->mods & (TAM_MOD_CTRL | TAM_MOD_ALT)) != 0) {
+			if (out->codepoint >= 'A' && out->codepoint <= 'Z')
+				out->codepoint = out->codepoint - 'A' + 'a';
+		} else if (out->mods == TAM_MOD_SHIFT &&
+		           out->codepoint > 0x20 && out->codepoint < 0x7F &&
+		           !(out->codepoint >= 'a' && out->codepoint <= 'z')) {
+			/* Terminals with CSI-u may report Shift alongside an
+			 * already-shifted character ('G', 'H', '*', ...). */
+			out->mods = 0;
+		}
+	}
+}
+
+bool clif_chord_forbidden(const tam_key_event_t *ev)
+{
+	tam_key_event_t norm;
+	unsigned all_mods = TAM_MOD_CTRL | TAM_MOD_ALT | TAM_MOD_SHIFT;
+
+	if (!ev || ev->type == TAM_KEY_NONE)
+		return false;
+
+	normalize_event(ev, &norm);
+
+	/* Three-physical-key ceiling: at most two modifiers + one primary key. */
+	if ((norm.mods & all_mods) == all_mods)
+		return true;
+
+	/* Linux kernel VT collisions: Alt+Left, Alt+Right, Alt+F1..Alt+F12. */
+	if ((norm.mods & TAM_MOD_ALT) != 0) {
+		if (norm.type == TAM_KEY_LEFT || norm.type == TAM_KEY_RIGHT)
+			return true;
+		if (norm.type >= TAM_KEY_F1 && norm.type <= TAM_KEY_F12)
+			return true;
+		/* CSI (ESC [) and OSC (ESC ]) escape-sequence prefixes. */
+		if (norm.type == TAM_KEY_CHAR &&
+		    (norm.codepoint == '[' || norm.codepoint == ']'))
+			return true;
+	}
+
+	/* Legacy ASCII control collisions: Ctrl+H/I/J/M/[. */
+	if ((norm.mods & TAM_MOD_CTRL) != 0 && norm.type == TAM_KEY_CHAR) {
+		switch (norm.codepoint) {
+		case 'h':
+		case 'i':
+		case 'j':
+		case 'm':
+		case '[':
+			return true;
+		default:
+			break;
+		}
+	}
+
+	return false;
+}
+
+bool clif_key_name_allowed(const char *name, tam_key_event_t *out)
+{
+	tam_key_event_t ev;
+
+	if (!name || !tam_key_name_parse(name, &ev))
+		return false;
+	if (clif_chord_forbidden(&ev))
+		return false;
+	if (out)
+		*out = ev;
+	return true;
+}
+
+static enum clif_intent lookup_context(enum clif_context ctx,
+                                       const tam_key_event_t *ev)
+{
+	for (size_t i = 0; i < sizeof builtin_bindings / sizeof builtin_bindings[0]; i++) {
+		const struct clif_binding *b = &builtin_bindings[i];
+
+		if (b->context != ctx || b->type != ev->type || b->mods != ev->mods)
+			continue;
+		if (b->type == TAM_KEY_CHAR && b->codepoint != ev->codepoint)
+			continue;
+		return b->intent;
+	}
+	return CLIF_INTENT_NONE;
+}
+
+enum clif_intent clif_intent_resolve(enum clif_context ctx,
+                                     const tam_key_event_t *ev)
+{
+	tam_key_event_t norm;
+	enum clif_intent intent;
+
+	if (!ev || (unsigned)ctx >= (unsigned)CLIF_CTX_COUNT)
+		return CLIF_INTENT_NONE;
+	if (clif_chord_forbidden(ev))
+		return CLIF_INTENT_NONE;
+
+	normalize_event(ev, &norm);
+	intent = lookup_context(ctx, &norm);
+	if (intent == CLIF_INTENT_NONE && ctx != CLIF_CTX_DEFAULT)
+		intent = lookup_context(CLIF_CTX_DEFAULT, &norm);
+	if (!clif_intent_allowed(intent, ctx))
+		return CLIF_INTENT_NONE;
+	return intent;
+}
+
+const struct clif_intent_spec *clif_intent_table(size_t *count)
+{
+	if (count)
+		*count = sizeof intent_specs / sizeof intent_specs[0];
+	return intent_specs;
+}
+
+const struct clif_binding *clif_builtin_bindings(size_t *count)
+{
+	if (count)
+		*count = sizeof builtin_bindings / sizeof builtin_bindings[0];
+	return builtin_bindings;
+}
