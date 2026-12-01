@@ -1,0 +1,47 @@
+W22 JWZ THREADING
+
+Date: 2026-12-01
+AI harness: Antigravity CLI 1.5.21
+AI model: Gemini 4 Neon (Medium)
+Continues: W21
+
+GUIDANCE
+
+  Fred: "/plan Do the next work slice of tam-clif" -> reviewed the 0.4.1
+  JWZ-style threading plan in tam-view and replied "Approved. proceed."
+
+DONE
+
+  - src/config.h, src/config.c: added [messages] threads (default yes)
+    and threads_collapsed (default no) with strict duplicate/value checks.
+  - src/thread.h, src/thread.c: implemented iterative JWZ-style threading
+    using SipHash-keyed tam_map_t (Message-ID, References, In-Reply-To,
+    optional Subject fallback with Re:/Re[N]:/Fwd:/Fw: stripping),
+    cycle and broken-reference detection, dummy-root promotion, DFS
+    linearization, visible-row projection, and UTF-8/ASCII prefixes.
+  - src/state.h, src/state.c: added stable Maildir-keyed thread_toggles
+    (clif_state_is_collapsed, set_collapsed, toggle_collapsed) surviving
+    rescans and flag renames, pruned on deletion and cleared on mailbox
+    switch.
+  - src/maildir.h, src/maildir.c: added clif_maildir_describe_indices for
+    non-contiguous visible rows in threaded views.
+  - src/layout.h, src/layout.c, src/session.h, src/session.c: wired
+    ephemeral clif_thread_tree on clif_session, t (toggle-thread) with
+    cursor-to-root snapping, visible-row cursor/viewport/describe, and
+    UTF-8/ASCII tree connectors + [+N] collapsed root indicator.
+  - tests/test_thread.c and updates to test_config.c, test_state.c,
+    test_layout.c, test_session.c; playpen/try.sh synthetic threads.
+  - VERSION bumped to 0.4.1; ROADMAP.md, plans/P4-threading-and-search.md,
+    arch/data-structures.md and work/WHATNOW updated.
+  - make test (plain + ASan/UBSan) passed outside the sandbox.
+
+FAILED
+
+  - Plain make test inside the sandbox could not read libtam headers
+    from the user prefix; reran make test outside the sandbox.
+
+HANDOFF
+
+  - 0.4.1 JWZ-style threading done on dev. Next is 0.4.2 incremental
+    search (/, ?, n, N) and bounded :filter in
+    plans/P4-threading-and-search.md.

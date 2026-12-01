@@ -46,6 +46,8 @@ struct parse_ctx {
 	bool seen_sidebar_width;
 	bool seen_date_format;
 	bool seen_ascii;
+	bool seen_msg_threads;
+	bool seen_msg_threads_collapsed;
 	bool seen_view_headers;
 	bool seen_view_wrap;
 	bool seen_filter_timeout;
@@ -72,6 +74,8 @@ int clif_config_init(struct clif_config *cfg)
 	cfg->ui.sidebar_width = 24;
 	cfg->ui.date_format = strdup("%Y-%m-%d %H:%M");
 	cfg->ui.ascii = CLIF_ASCII_AUTO;
+	cfg->messages.threads = true;
+	cfg->messages.threads_collapsed = false;
 	cfg->view.headers = strdup(VIEW_HEADERS_DEFAULT);
 	cfg->view.wrap = 80;
 	cfg->filters.timeout_ms = FILTER_TIMEOUT_DEFAULT_MS;
@@ -226,6 +230,33 @@ static int handle_ui(struct parse_ctx *ctx, const char *section,
 		if (parse_ascii(value, &ctx->cfg->ui.ascii) < 0)
 			FAIL("'%s' in [%s] must be auto, yes or no",
 			     name, section);
+		return 0;
+	}
+
+	FAIL("unknown key '%s' in [%s]", name, section);
+}
+
+static int handle_messages(struct parse_ctx *ctx, const char *section,
+                           const char *name, const char *value)
+{
+	const char *why = check_text(value);
+	if (why)
+		FAIL("'%s' in [%s] %s", name, section, why);
+
+	if (strcmp(name, "threads") == 0) {
+		if (ctx->seen_msg_threads)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_msg_threads = true;
+		if (parse_bool(value, &ctx->cfg->messages.threads) < 0)
+			FAIL("'%s' in [%s] must be yes or no", name, section);
+		return 0;
+	}
+	if (strcmp(name, "threads_collapsed") == 0) {
+		if (ctx->seen_msg_threads_collapsed)
+			FAIL("'%s' is given twice in [%s]", name, section);
+		ctx->seen_msg_threads_collapsed = true;
+		if (parse_bool(value, &ctx->cfg->messages.threads_collapsed) < 0)
+			FAIL("'%s' in [%s] must be yes or no", name, section);
 		return 0;
 	}
 
@@ -454,6 +485,8 @@ static int handler(void *user, const char *section, const char *name,
 
 	if (strcmp(section, "ui") == 0)
 		return handle_ui(ctx, section, name, value);
+	if (strcmp(section, "messages") == 0)
+		return handle_messages(ctx, section, name, value);
 	if (strcmp(section, "view") == 0)
 		return handle_view(ctx, section, name, value);
 	if (strcmp(section, "filters") == 0)

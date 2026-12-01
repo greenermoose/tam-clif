@@ -14,6 +14,7 @@
 
 #include "config.h"
 #include "state.h"
+#include "thread.h"
 #include "view.h"
 
 struct clif_display; /* defined in session.h */
@@ -50,6 +51,7 @@ int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_state *state,
                      const struct clif_snapshot *snapshot,
                      const struct clif_view *view,
+                     const struct clif_thread_tree *threads,
                      const char *status, clif_sink_t sink, void *ctx);
 
 #endif

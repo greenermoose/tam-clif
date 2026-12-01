@@ -29,6 +29,8 @@ static void test_defaults(void)
 	CHECK(cfg.ui.date_format != NULL);
 	CHECK(strcmp(cfg.ui.date_format, "%Y-%m-%d %H:%M") == 0);
 	CHECK(cfg.ui.ascii == CLIF_ASCII_AUTO);
+	CHECK(cfg.messages.threads == true);
+	CHECK(cfg.messages.threads_collapsed == false);
 	CHECK(cfg.view.headers != NULL);
 	CHECK(strcmp(cfg.view.headers, "From To Cc Date Subject") == 0);
 	CHECK(cfg.view.wrap == 80);
@@ -64,6 +66,9 @@ static void test_good(void)
 		"sidebar_width = 32\n"
 		"date_format = %H:%M\n"
 		"ascii = yes\n"
+		"[messages]\n"
+		"threads = no\n"
+		"threads_collapsed = yes\n"
 		"[view]\n"
 		"headers = From Subject\n"
 		"wrap = 72\n"
@@ -81,6 +86,8 @@ static void test_good(void)
 	CHECK(cfg.ui.sidebar_width == 32);
 	CHECK(strcmp(cfg.ui.date_format, "%H:%M") == 0);
 	CHECK(cfg.ui.ascii == CLIF_ASCII_YES);
+	CHECK(cfg.messages.threads == false);
+	CHECK(cfg.messages.threads_collapsed == true);
 	CHECK(strcmp(cfg.view.headers, "From Subject") == 0);
 	CHECK(cfg.view.wrap == 72);
 	CHECK(cfg.filters.timeout_ms == 200);
@@ -172,7 +179,13 @@ static void test_refusals(void)
 	refused("[filters]\nmax_output = 0\n", "must be a positive size");
 	refused("[filters]\nnot-a-mime = cat\n", "MIME type/subtype");
 	refused("[filters]\ntext/html =\n", "has no value");
-	refused("[messages]\nsort = date\n", "unknown section [messages]");
+	refused("[messages]\nsort = date\n", "unknown key 'sort'");
+	refused("[messages]\nthreads = yes\nthreads = no\n", "given twice");
+	refused("[messages]\nthreads_collapsed = no\nthreads_collapsed = yes\n",
+	        "given twice");
+	refused("[messages]\nthreads = maybe\n", "must be yes or no");
+	refused("[messages]\nthreads_collapsed = 2\n", "must be yes or no");
+	refused("[compose]\neditor = vi\n", "unknown section [compose]");
 }
 
 static void test_load_reports_file_and_line(void)

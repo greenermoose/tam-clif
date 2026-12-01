@@ -241,7 +241,9 @@ static void draw_box_row(struct painter *p, int cells, size_t row,
                          const struct clif_account *account,
                          const struct clif_mailbox *box,
                          const struct clif_mailbox *folder,
-                         const struct clif_state *state, enum clif_pane pane)
+                         const struct clif_state *state,
+                         const struct clif_thread_tree *threads,
+                         enum clif_pane pane)
 {
 	if (pane == CLIF_PANE_FOLDERS && account && row < account->mailbox_count) {
 		const struct clif_mailbox *entry = &account->mailboxes[row];
@@ -249,16 +251,55 @@ static void draw_box_row(struct painter *p, int cells, size_t row,
 
 		cell_text(p, selected ? "> " : "  ", cells < 2 ? cells : 2);
 		cell_text(p, entry->label, cells - 2);
-	} else if (pane == CLIF_PANE_MESSAGES && box && row < box->message_count) {
-		const struct clif_message *entry = &box->messages[row];
-		char prefix[] = {
-			clif_state_at_cursor(state, entry->filename) ? '>' : ' ',
-			clif_state_is_marked(state, entry->filename) ? '*' : ' ',
-			' ', '\0'
-		};
+	} else if (pane == CLIF_PANE_MESSAGES && box) {
+		const struct clif_message *entry = NULL;
+		char tprefix[128] = "";
 
-		cell_text(p, prefix, cells < 3 ? cells : 3);
-		cell_text(p, entry->label, cells - 3);
+		if (threads && threads->active) {
+			if (row < threads->visible_count) {
+				const struct clif_thread_node *node =
+					&threads->nodes[threads->visible[row]];
+				if (node->msg_index < box->message_count) {
+					entry = &box->messages[node->msg_index];
+					bool collapsed = node->depth == 0 &&
+						node->descendant_count > 0 &&
+						clif_state_is_collapsed(state,
+						                        entry->filename,
+						                        threads->default_collapsed);
+					clif_thread_prefix(threads, row, collapsed,
+					                   p->ascii, tprefix,
+					                   sizeof tprefix);
+				}
+			}
+		} else if (row < box->message_count) {
+			entry = &box->messages[row];
+		}
+
+		if (entry) {
+			char prefix[] = {
+				clif_state_at_cursor(state, entry->filename) ? '>' : ' ',
+				clif_state_is_marked(state, entry->filename) ? '*' : ' ',
+				' ', '\0'
+			};
+			int rem = cells;
+			int pcells = rem < 3 ? rem : 3;
+
+			cell_text(p, prefix, pcells);
+			rem -= pcells;
+			if (tprefix[0] && rem > 0) {
+				int tw = tam_uni_str_width(tprefix, strlen(tprefix));
+				if (tw < 0)
+					tw = 0;
+				if (tw > rem)
+					tw = rem;
+				cell_text(p, tprefix, tw);
+				rem -= tw;
+			}
+			if (rem > 0)
+				cell_text(p, entry->label, rem);
+		} else {
+			cell_text(p, "", cells);
+		}
 	} else {
 		cell_text(p, "", cells);
 	}
@@ -269,7 +310,8 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
                      const struct clif_mailbox *box,
                      const struct clif_mailbox *folder,
                      const struct clif_state *state,
-                     const struct clif_view *view)
+                     const struct clif_view *view,
+                     const struct clif_thread_tree *threads)
 {
 	struct glyphs g;
 	bool focused = p->focus == pane;
@@ -330,7 +372,7 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 			cell_text(p, line, inner);
 		} else {
 			draw_box_row(p, inner, top + (size_t)(i - 1), account,
-			             box, folder, state, pane);
+			             box, folder, state, threads, pane);
 		}
 		text(p, g.v);
 	}
@@ -366,7 +408,7 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 			? "  j/k scroll  J/K next  [/] part  H headers  "
 			  "q close  Ctrl+Q quit"
 			: p->focus == CLIF_PANE_MESSAGES
-			? "  Up/Down move  Enter open  Tab focus  "
+			? "  Up/Down move  Enter open  t thread  Tab focus  "
 			  "Ctrl+L redraw  Ctrl+Q quit"
 			: p->focus == CLIF_PANE_FOLDERS
 			? "  Up/Down folder  Enter open  Tab focus  "
@@ -381,6 +423,7 @@ int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_state *state,
                      const struct clif_snapshot *snapshot,
                      const struct clif_view *view,
+                     const struct clif_thread_tree *threads,
                      const char *status, clif_sink_t sink, void *ctx)
 {
 	struct painter p;
@@ -399,9 +442,9 @@ int clif_layout_draw(const struct clif_layout *l,
 	const struct clif_mailbox *folder = clif_state_folder(state, account);
 	draw_tabs(&p, &l->panes[CLIF_PANE_TABS], snapshot, account);
 	draw_box(&p, &l->panes[CLIF_PANE_FOLDERS], CLIF_PANE_FOLDERS,
-	         account, box, folder, state, NULL);
+	         account, box, folder, state, NULL, NULL);
 	draw_box(&p, &l->panes[CLIF_PANE_MESSAGES], CLIF_PANE_MESSAGES,
-	         account, box, folder, state, view);
+	         account, box, folder, state, view, threads);
 	draw_prompt(&p, l, view, status);
 	return p.failed ? -1 : 0;
 }

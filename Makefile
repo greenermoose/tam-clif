@@ -35,12 +35,13 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 
 CORE_SRCS = src/accounts.c src/attach.c src/config.c src/filter.c \
 	src/header.c src/intent.c src/layout.c src/maildir.c src/mime.c \
-	src/raw.c src/session.c src/state.c src/text.c src/view.c
+	src/raw.c src/session.c src/state.c src/text.c src/thread.c \
+	src/view.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_attach test_config test_filter test_header test_intent \
 	test_layout test_maildir test_mime test_raw test_session test_state \
-	test_text test_version test_view
+	test_text test_thread test_version test_view
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 .PHONY: all check test sanitize install uninstall clean

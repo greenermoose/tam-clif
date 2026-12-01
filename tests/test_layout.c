@@ -106,7 +106,7 @@ static void test_render(void)
 	d.color = false;
 
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, capture_sink, &cap) == 0);
 	CHECK(cap.len > 0);
 	CHECK(strstr(cap.buf, status) != NULL);
 	CHECK(strstr(cap.buf, "Folders") != NULL);
@@ -120,7 +120,7 @@ static void test_render(void)
 	d.ascii = false;
 	d.color = true;
 	clif_state_focus(&state, 1);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Folders") != NULL);
 	CHECK(strstr(cap.buf, "┌") != NULL);
 	CHECK(strstr(cap.buf, "│") != NULL);
@@ -129,19 +129,19 @@ static void test_render(void)
 
 	clif_state_focus(&state, 2);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Messages") != NULL);
 
 	clif_state_focus(&state, 1);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "\033[7m") != NULL);
 
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, fail_sink, NULL) == -1);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, fail_sink, NULL) == -1);
 
 	clif_layout_compute(&l, 1, 1, &cfg);
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, status, capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, status, capture_sink, &cap) == 0);
 	clif_state_free(&state);
 	clif_config_free(&cfg);
 }
@@ -172,7 +172,7 @@ static void test_scroll(void)
 	state.focus = CLIF_PANE_MESSAGES;
 
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, ">  Row 00 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 39 label") == NULL);
 	CHECK(strstr(cap.buf, "Up/Down move") != NULL);
@@ -181,15 +181,65 @@ static void test_scroll(void)
 	clif_state_ensure_viewport(&state, &boxes[0],
 	                           (size_t)(l.panes[CLIF_PANE_MESSAGES].rows - 2));
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, ">  Row 39 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 00 label") == NULL);
 	CHECK(state.viewport_top > 0);
 
 	state.focus = CLIF_PANE_FOLDERS;
 	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, "S", capture_sink, &cap) == 0);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "Up/Down folder") != NULL);
+	clif_state_free(&state);
+	clif_config_free(&cfg);
+}
+
+static void test_threaded_render(void)
+{
+	const struct clif_message messages[] = {
+		{ "m1", "Root msg" },
+		{ "m2", "Reply msg" },
+	};
+	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 2 }};
+	const struct clif_account accounts[] = {{ "personal", "personal", boxes, 1, NULL }};
+	const struct clif_snapshot snapshot = { accounts, 1 };
+	struct clif_thread_input in[] = {
+		{ 0, "m1@ex", "", NULL, 0, "Topic", true, { 1000, 0 } },
+		{ 1, "m2@ex", "m1@ex", "m1@ex\0", 1, "Re: Topic", true, { 1100, 0 } },
+	};
+	struct clif_state state = { 0 };
+	struct clif_thread_tree tree = { 0 };
+	struct clif_config cfg;
+	struct clif_display d = { false, false, false };
+	struct clif_layout l;
+	struct capture cap;
+
+	CHECK(clif_config_init(&cfg) == 0);
+	clif_layout_compute(&l, 24, 80, &cfg);
+	CHECK(clif_state_reconcile(&state, &snapshot) == 0);
+	CHECK(clif_thread_build(in, 2, true, &tree) == 0);
+	CHECK(clif_thread_project(&tree, &boxes[0], &state, false) == 0);
+
+	/* UTF-8 expanded connector */
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, &tree, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, "└─ Reply msg") != NULL);
+
+	/* ASCII expanded connector */
+	d.ascii = true;
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, &tree, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, "`- Reply msg") != NULL);
+
+	/* Collapsed root hides child and shows [+1] */
+	CHECK(clif_state_toggle_collapsed(&state, &snapshot, "m1") == 0);
+	CHECK(clif_thread_project(&tree, &boxes[0], &state, false) == 0);
+	capture_reset(&cap);
+	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, &tree, "S", capture_sink, &cap) == 0);
+	CHECK(strstr(cap.buf, "[+1] Root msg") != NULL);
+	CHECK(strstr(cap.buf, "Reply msg") == NULL);
+
+	clif_thread_free(&tree);
 	clif_state_free(&state);
 	clif_config_free(&cfg);
 }
@@ -199,6 +249,7 @@ int main(void)
 	test_geometry();
 	test_render();
 	test_scroll();
+	test_threaded_render();
 	if (failures != 0) {
 		fprintf(stderr, "test_layout: %d failure(s)\n", failures);
 		return 1;

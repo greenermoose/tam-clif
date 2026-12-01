@@ -3,33 +3,34 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W21
+Updated: 2026-12-01, with W22
 
 
 STATE
 
-  0.4.0 on dev. P1, P2 and P3 done; P4 started. src/intent.c holds
-  the intent catalog, context guards ([default], [messages], [view],
-  [compose], [prompt]), built-in bindings (universal Ctrl map kept,
-  reserved Ctrl+B/T/W unbound), and forbidden-chord rejection.
-  clif_session_key routes through clif_session_context and
-  clif_intent_resolve. libtam 0.20.7 is the minimum.
+  0.4.1 on dev. P1, P2 and P3 done; P4 in progress (0.4.0–0.4.1 done).
+  src/thread.c implements client-side JWZ-style threading (Message-ID,
+  References, In-Reply-To, subject fallback, cycle and broken-reference
+  detection, dummy-root promotion) with collapsible thread trees keyed
+  by stable Maildir message identity in clif_state.thread_toggles,
+  [messages] threads / threads_collapsed config keys, and t to collapse
+  or expand threads. libtam 0.20.7 is the minimum.
 
 
 NEXT
 
-  1. 0.4.1 in plans/P4-threading-and-search.md: client-side JWZ-style
-     threading (Message-ID, References, In-Reply-To, subject fallback,
-     cycle and broken-reference detection, collapsible thread trees
-     with collapse state keyed by stable message identity, and
-     [messages] threads / threads_collapsed config keys).
+  1. 0.4.2 in plans/P4-threading-and-search.md: incremental search
+     (/, ?, n, N) and a bounded :filter predicate across headers and
+     body with a virtual filtered view (full ex-command bar arrives in
+     0.6.2).
 
 
 WAITING FOR FRED
 
-  Try 0.3.3/0.4.0: sh playpen/try.sh, open Mixed with an attachment,
-  ] to the attachment, S saves hello.txt beside cwd; q in [view]
-  closes the pager and q in [messages] quits.
+  Try 0.4.1: sh playpen/try.sh, scroll to the Threading demo discussion
+  and Subject fallback demo at the bottom of INBOX, press t on a thread
+  root or nested reply to collapse/expand, and press * or u on a
+  collapsed thread to confirm collapse state survives rescan.
 
 
 WATCH OUT
@@ -55,7 +56,8 @@ WATCH OUT
     Enter copies folder_id to mailbox_id and refreshes.
   - clif_raw.total is bytes held; len stays header-only. MIME needs
     clif_raw_load_full so total covers the body.
-  - View state lives on clif_session (ephemeral), not clif_state.
+  - View and thread-tree state live on clif_session (ephemeral); only
+    stable collapse overrides (thread_toggles) live on clif_state.
   - Focusing CLIF_PANE_PROMPT stays in CLIF_CTX_DEFAULT until active
     text-input mode arrives in 0.4.2/0.6.2, so Tab cycles out cleanly.
   - Filter commands refuse shell metacharacters at config time; %1 is

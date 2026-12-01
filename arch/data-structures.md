@@ -189,3 +189,23 @@ is refused by `tam_key_name_parse`), looks up the active context and then
 `clif_intent_allowed`. `clif_session_key` routes every terminal event
 through `clif_session_context` and `clif_intent_resolve`. `binds.ini`
 remains unprobed until P6 (`0.6.1`).
+
+## JWZ threading (0.4.1)
+
+`src/thread.c` implements client-side JWZ-style threading from header-only
+raw reads (`Message-ID`, `References`, `In-Reply-To`, and optional
+`Subject` fallback with `Re:`/`Re[N]:`/`Fwd:`/`Fw:` stripping). Lookup
+tables use SipHash-keyed `tam_map_t` and all tree passes are iterative so
+malformed or deeply nested mail cannot trigger hash flooding or stack
+overflow. Self-loops and multi-node `References` cycles are detected and
+broken before linking; replies to a missing parent stay grouped through
+subject fallback and then promote their oldest child to root so every
+displayed row is a real openable message.
+
+Collapse state lives on `clif_state.thread_toggles` as stable Maildir
+keys (the basename before `:2,`) recording overrides against
+`[messages] threads_collapsed`, so collapse state survives flag renames
+and background rescans and clears on mailbox switch. The projected
+`clif_thread_tree` is ephemeral on `clif_session`. `t`
+(`CLIF_INTENT_TOGGLE_THREAD`) collapses or expands the focused thread,
+snapping the cursor to the root if collapsing hides it.

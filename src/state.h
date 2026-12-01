@@ -53,6 +53,10 @@ struct clif_state {
 	char *cursor_key;
 	char **marks;
 	size_t mark_count;
+	/* Stable message keys whose thread collapse state is toggled from the
+	 * configured default (threads_collapsed). */
+	char **thread_toggles;
+	size_t thread_toggle_count;
 	/* First visible message row in the Messages pane. */
 	size_t viewport_top;
 };
@@ -102,5 +106,17 @@ void clif_state_ensure_viewport(struct clif_state *state,
                                 const struct clif_mailbox *box, size_t shown);
 bool clif_state_at_cursor(const struct clif_state *state, const char *filename);
 bool clif_state_is_marked(const struct clif_state *state, const char *filename);
+
+/* Thread collapse state keyed by stable message identity (Maildir key before
+ * ":2,"). Survives rescans and flag renames; cleared on mailbox switch. */
+bool clif_state_is_collapsed(const struct clif_state *state,
+                             const char *filename, bool default_collapsed);
+int clif_state_set_collapsed(struct clif_state *state,
+                             const struct clif_snapshot *snapshot,
+                             const char *filename, bool collapsed,
+                             bool default_collapsed);
+int clif_state_toggle_collapsed(struct clif_state *state,
+                                const struct clif_snapshot *snapshot,
+                                const char *filename);
 
 #endif

@@ -61,6 +61,11 @@ int clif_maildir_scan(int mailboxfd, unsigned opts,
  * clamped to the end of the array. */
 int clif_maildir_describe(int mailboxfd, struct clif_message *messages,
                           size_t count, size_t start, size_t n);
+/* Describe a non-contiguous set of message indices (e.g. visible rows of a
+ * threaded view), reusing one header buffer. Out-of-range indices are skipped. */
+int clif_maildir_describe_indices(int mailboxfd, struct clif_message *messages,
+                                  size_t count, const size_t *indices,
+                                  size_t index_count);
 void clif_maildir_free_messages(const struct clif_message *messages,
                                 size_t count);
 void clif_maildir_list_free(struct clif_maildir_list *list);

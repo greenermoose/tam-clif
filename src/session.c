@@ -106,6 +106,15 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	s->clear_screen = true;
 }
 
+void clif_session_free(struct clif_session *s)
+{
+	if (!s)
+		return;
+	clif_thread_free(&s->threads);
+	clif_view_close(&s->view);
+	clif_state_free(&s->state);
+}
+
 static int view_cols(const struct clif_session *s)
 {
 	int cols = s->layout.panes[CLIF_PANE_MESSAGES].cols - 2;
@@ -174,6 +183,65 @@ static long page_rows(const struct clif_session *s)
 	return (long)shown_rows(s);
 }
 
+static void ensure_viewport(struct clif_session *s,
+                            const struct clif_mailbox *box)
+{
+	size_t shown = shown_rows(s);
+
+	if (!box || shown == 0)
+		return;
+	if (!s->threads.active) {
+		clif_state_ensure_viewport(&s->state, box, shown);
+		return;
+	}
+	size_t total = s->threads.visible_count;
+	size_t at = clif_thread_visible_index(&s->threads, box, &s->state);
+	if (at >= total) {
+		s->state.viewport_top = 0;
+		return;
+	}
+	if (s->state.viewport_top > at)
+		s->state.viewport_top = at;
+	else if (at >= s->state.viewport_top + shown)
+		s->state.viewport_top = at - shown + 1;
+	if (total <= shown)
+		s->state.viewport_top = 0;
+	else if (s->state.viewport_top > total - shown)
+		s->state.viewport_top = total - shown;
+}
+
+static int move_message_cursor(struct clif_session *s, long step)
+{
+	if (!s->threads.active)
+		return clif_state_move_cursor(&s->state, s->snapshot, step);
+
+	const struct clif_account *account =
+		clif_state_account(&s->state, s->snapshot);
+	const struct clif_mailbox *box = clif_state_mailbox(&s->state, account);
+
+	if (!box || s->threads.visible_count == 0)
+		return 0;
+	size_t last = s->threads.visible_count - 1;
+	size_t at = clif_thread_visible_index(&s->threads, box, &s->state);
+	size_t to;
+	if (at > last) {
+		to = step == LONG_MAX ? last : 0;
+	} else if (step < 0) {
+		size_t up = step == LONG_MIN ? at : (size_t)-step;
+		to = up >= at ? 0 : at - up;
+	} else {
+		size_t down = (size_t)step;
+		to = down >= last - at ? last : at + down;
+	}
+	if (to == at)
+		return 0;
+	size_t mi = s->threads.nodes[s->threads.visible[to]].msg_index;
+	if (mi >= box->message_count)
+		return 0;
+	return clif_state_set_cursor(&s->state, s->snapshot,
+	                             box->messages[mi].filename) == 0 ? 1 : -1;
+}
+
 /* Describe labels for the visible message window under the open mailbox. */
 static void describe_visible(struct clif_session *s)
 {
@@ -188,18 +256,142 @@ static void describe_visible(struct clif_session *s)
 	box = clif_state_mailbox(&s->state, account);
 	if (!account || !account->maildir || !box || box->message_count == 0)
 		return;
-	clif_state_ensure_viewport(&s->state, box, shown_rows(s));
+	ensure_viewport(s, box);
 	messages = (struct clif_message *)box->messages;
 	rootfd = clif_maildir_open_root(account->maildir);
 	if (rootfd < 0)
 		return;
 	boxfd = clif_maildir_open(rootfd, box->id);
 	if (boxfd >= 0) {
-		(void)clif_maildir_describe(boxfd, messages, box->message_count,
-		                            s->state.viewport_top, shown_rows(s));
+		if (s->threads.active) {
+			size_t shown = shown_rows(s);
+			size_t start = s->state.viewport_top;
+			if (start < s->threads.visible_count) {
+				size_t avail = s->threads.visible_count - start;
+				if (shown > avail)
+					shown = avail;
+				size_t *indices = tam_reallocarray(NULL, shown,
+				                                   sizeof *indices);
+				if (indices) {
+					for (size_t i = 0; i < shown; i++)
+						indices[i] =
+							s->threads.nodes[s->threads.visible[start + i]]
+								.msg_index;
+					(void)clif_maildir_describe_indices(
+						boxfd, messages, box->message_count,
+						indices, shown);
+					free(indices);
+				}
+			}
+		} else {
+			(void)clif_maildir_describe(boxfd, messages,
+			                            box->message_count,
+			                            s->state.viewport_top,
+			                            shown_rows(s));
+		}
 		close(boxfd);
 	}
 	close(rootfd);
+}
+
+int clif_session_refresh_threads(struct clif_session *s)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	int rootfd = -1, boxfd = -1;
+	int rc = 0;
+
+	if (!s || !s->snapshot || !s->cfg || !s->cfg->messages.threads) {
+		if (s)
+			clif_thread_free(&s->threads);
+		return 0;
+	}
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box) {
+		clif_thread_free(&s->threads);
+		return 0;
+	}
+
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0) {
+		clif_thread_free(&s->threads);
+		return -1;
+	}
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd < 0) {
+		clif_thread_free(&s->threads);
+		rc = -1;
+		goto done;
+	}
+	rc = clif_thread_build_maildir(boxfd, box, true, &s->threads);
+	if (rc == 0) {
+		(void)clif_thread_project(&s->threads, box, &s->state,
+		                          s->cfg->messages.threads_collapsed);
+		/* If default_collapsed hid the cursor, snap it to its root. */
+		if (s->threads.visible_count > 0 &&
+		    clif_thread_visible_index(&s->threads, box, &s->state) >=
+		        s->threads.visible_count) {
+			size_t mi = clif_state_cursor_index(&s->state, box);
+			size_t ni = clif_thread_find_msg(&s->threads, mi);
+			size_t target_mi;
+			if (ni < s->threads.node_count)
+				target_mi = s->threads.nodes[s->threads.nodes[ni].root_node]
+					.msg_index;
+			else
+				target_mi = s->threads.nodes[s->threads.visible[0]].msg_index;
+			if (target_mi < box->message_count)
+				(void)clif_state_set_cursor(&s->state, s->snapshot,
+				                            box->messages[target_mi].filename);
+		}
+	}
+
+done:
+	{
+		int saved = errno;
+		if (boxfd >= 0)
+			close(boxfd);
+		if (rootfd >= 0)
+			close(rootfd);
+		errno = saved;
+	}
+	return rc;
+}
+
+static int toggle_thread(struct clif_session *s)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	size_t mi, ni, root_ni;
+	const struct clif_thread_node *root;
+	const char *root_file;
+
+	if (!s->snapshot || !s->cfg || !s->threads.active)
+		return 0;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!box || box->message_count == 0)
+		return 0;
+	mi = clif_state_cursor_index(&s->state, box);
+	ni = clif_thread_find_msg(&s->threads, mi);
+	if (ni >= s->threads.node_count)
+		return 0;
+	root_ni = s->threads.nodes[ni].root_node;
+	root = &s->threads.nodes[root_ni];
+	if (root->descendant_count == 0 || root->msg_index >= box->message_count)
+		return 0;
+
+	root_file = box->messages[root->msg_index].filename;
+	if (clif_state_toggle_collapsed(&s->state, s->snapshot, root_file) < 0)
+		return -1;
+	(void)clif_thread_project(&s->threads, box, &s->state,
+	                          s->cfg->messages.threads_collapsed);
+	if (clif_thread_visible_index(&s->threads, box, &s->state) >=
+	    s->threads.visible_count)
+		(void)clif_state_set_cursor(&s->state, s->snapshot, root_file);
+	ensure_viewport(s, box);
+	describe_visible(s);
+	return 1;
 }
 
 /* Toggle Seen or Flagged on the cursor message and refresh the mailbox. */
@@ -249,8 +441,10 @@ static int toggle_cursor_flag(struct clif_session *s, unsigned flag)
 		goto done;
 	}
 	rc = clif_state_reconcile(&s->state, s->snapshot);
-	if (rc == 0)
+	if (rc == 0) {
+		(void)clif_session_refresh_threads(s);
 		describe_visible(s);
+	}
 
 done:
 	{
@@ -286,6 +480,8 @@ static int switch_folder(struct clif_session *s)
 	if (changed > 0 && clif_state_reconcile(&s->state, s->snapshot) < 0)
 		return -1;
 	s->state.focus = CLIF_PANE_MESSAGES;
+	if (changed > 0)
+		(void)clif_session_refresh_threads(s);
 	describe_visible(s);
 	return 0;
 }
@@ -411,7 +607,7 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			return CLIF_KEY_MOVE;
 		}
 		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
-			if (clif_state_move_cursor(&s->state, s->snapshot, step) > 0) {
+			if (move_message_cursor(s, step) > 0) {
 				describe_visible(s);
 				s->need_draw = true;
 			}
@@ -419,6 +615,15 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		}
 		return CLIF_KEY_NONE;
 	}
+
+	case CLIF_INTENT_TOGGLE_THREAD:
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+		    !s->view.open) {
+			if (toggle_thread(s) > 0)
+				s->need_draw = true;
+			return CLIF_KEY_THREAD;
+		}
+		return CLIF_KEY_NONE;
 
 	case CLIF_INTENT_TOGGLE_READ:
 	case CLIF_INTENT_TOGGLE_FLAG:
@@ -457,7 +662,7 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		if (s->view.open && s->state.focus == CLIF_PANE_MESSAGES &&
 		    s->snapshot) {
 			long move = intent == CLIF_INTENT_NEXT_MESSAGE ? 1 : -1;
-			if (clif_state_move_cursor(&s->state, s->snapshot, move) > 0) {
+			if (move_message_cursor(s, move) > 0) {
 				close_view(s);
 				(void)open_message(s);
 				s->need_draw = true;
@@ -514,7 +719,7 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 	if (len < 0 || (size_t)len >= sizeof status)
 		return -1;
 
-	clif_state_ensure_viewport(&s->state, box, shown_rows(s));
+	ensure_viewport(s, box);
 	describe_visible(s);
 
 	bool framed = s->display.sync_output &&
@@ -522,7 +727,7 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
 	if (clif_layout_draw(&s->layout, &s->display, &s->state,
-	                     snapshot, &s->view, status,
+	                     snapshot, &s->view, &s->threads, status,
 	                     tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
@@ -559,6 +764,7 @@ int clif_session_run(const struct clif_config *cfg,
 		tam_tty_close(&s.tty);
 		return -1;
 	}
+	(void)clif_session_refresh_threads(&s);
 
 	s.display = clif_display_detect(cfg, getenv("TERM"), getenv("NO_COLOR"),
 	                                s.tty.colors, s.tty.sync_output);
@@ -640,7 +846,6 @@ done:
 	(void)tam_tty_cursor_visible(&s.tty, true);
 	(void)tam_tty_alt_screen(&s.tty, false);
 	tam_tty_close(&s.tty);
-	clif_view_close(&s.view);
-	clif_state_free(&s.state);
+	clif_session_free(&s);
 	return status;
 }

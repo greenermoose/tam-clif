@@ -141,6 +141,42 @@ multipart_mixed() {
 }
 multipart_mixed
 
+# A 4-message nested thread and a 2-message subject-fallback thread so 't'
+# can exercise collapsing and expanding.
+headers 98 'From: Alice <alice@example.org>' \
+	'To: you@example.org' \
+	'Subject: Threading demo discussion' \
+	'Date: Sun, 30 Nov 2025 19:00:00 +0000' \
+	'Message-ID: <thread-root@example.org>'
+headers 99 'From: Bob <bob@example.org>' \
+	'To: you@example.org' \
+	'Subject: Re: Threading demo discussion' \
+	'Date: Sun, 30 Nov 2025 19:05:00 +0000' \
+	'Message-ID: <thread-r1@example.org>' \
+	'References: <thread-root@example.org>'
+headers 100 'From: Carol <carol@example.org>' \
+	'To: you@example.org' \
+	'Subject: Re: Threading demo discussion' \
+	'Date: Sun, 30 Nov 2025 19:10:00 +0000' \
+	'Message-ID: <thread-r1a@example.org>' \
+	'References: <thread-root@example.org> <thread-r1@example.org>'
+headers 101 'From: Dave <dave@example.org>' \
+	'To: you@example.org' \
+	'Subject: Re: Threading demo discussion' \
+	'Date: Sun, 30 Nov 2025 19:15:00 +0000' \
+	'Message-ID: <thread-r2@example.org>' \
+	'In-Reply-To: <thread-root@example.org>'
+headers 102 'From: Eve <eve@example.org>' \
+	'To: you@example.org' \
+	'Subject: Subject fallback demo' \
+	'Date: Sun, 30 Nov 2025 19:20:00 +0000' \
+	'Message-ID: <subj-1@example.org>'
+headers 103 'From: Frank <frank@example.org>' \
+	'To: you@example.org' \
+	'Subject: Re: Subject fallback demo' \
+	'Date: Sun, 30 Nov 2025 19:25:00 +0000' \
+	'Message-ID: <subj-2@example.org>'
+
 message "$one/.Lists.Tamlinux" 1 "List traffic about Tamlinux"
 message "$one/.Lists.Tamlinux" 2 "Another list post" S
 message "$one/.Lists.Tamlinux" 3 "Unread on the list"
@@ -168,7 +204,7 @@ INI
 
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
-echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*."
+echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*, t (thread)."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"
 echo "J/K next/prev message, q closes. ] on the multipart message runs"
 echo "the playpen text/html = cat filter. S saves the current part as a"

@@ -28,6 +28,12 @@ struct clif_ui {
 	enum clif_ascii ascii;
 };
 
+/* Message list threading (0.4.1). */
+struct clif_messages_cfg {
+	bool threads;
+	bool threads_collapsed;
+};
+
 /* Message pager (0.3.1). headers is a space-separated list of field names. */
 struct clif_view_cfg {
 	char *headers;
@@ -49,6 +55,7 @@ struct clif_filters_cfg {
 
 struct clif_config {
 	struct clif_ui ui;
+	struct clif_messages_cfg messages;
 	struct clif_view_cfg view;
 	struct clif_filters_cfg filters;
 };

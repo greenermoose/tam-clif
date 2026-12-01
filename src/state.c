@@ -80,9 +80,19 @@ static void clear_marks(struct clif_state *state)
 	state->mark_count = 0;
 }
 
+static void clear_thread_toggles(struct clif_state *state)
+{
+	for (size_t i = 0; i < state->thread_toggle_count; i++)
+		free(state->thread_toggles[i]);
+	free(state->thread_toggles);
+	state->thread_toggles = NULL;
+	state->thread_toggle_count = 0;
+}
+
 void clif_state_free(struct clif_state *state)
 {
 	clear_marks(state);
+	clear_thread_toggles(state);
 	free(state->account_id);
 	free(state->mailbox_id);
 	free(state->folder_id);
@@ -148,6 +158,7 @@ int clif_state_reconcile(struct clif_state *state,
 		free(state->mailbox_id);
 		state->mailbox_id = mailbox_id;
 		clear_marks(state);
+		clear_thread_toggles(state);
 		state->viewport_top = 0;
 	}
 	if (!keep_folder) {
@@ -169,6 +180,17 @@ int clif_state_reconcile(struct clif_state *state,
 			free(mark);
 	}
 	state->mark_count = kept;
+
+	size_t kept_toggles = 0;
+	for (size_t i = 0; i < state->thread_toggle_count; i++) {
+		char *key = state->thread_toggles[i];
+
+		if (find_message(box, key))
+			state->thread_toggles[kept_toggles++] = key;
+		else
+			free(key);
+	}
+	state->thread_toggle_count = kept_toggles;
 	return 0;
 }
 
@@ -336,6 +358,7 @@ int clif_state_open_folder(struct clif_state *state,
 	free(state->mailbox_id);
 	state->mailbox_id = id;
 	clear_marks(state);
+	clear_thread_toggles(state);
 	state->viewport_top = 0;
 	free(state->cursor_key);
 	state->cursor_key = NULL;
@@ -370,4 +393,75 @@ bool clif_state_at_cursor(const struct clif_state *state, const char *filename)
 bool clif_state_is_marked(const struct clif_state *state, const char *filename)
 {
 	return mark_index(state, filename) < state->mark_count;
+}
+
+static size_t thread_toggle_index(const struct clif_state *state,
+                                  const char *filename)
+{
+	if (!state || !filename)
+		return state ? state->thread_toggle_count : 0;
+	for (size_t i = 0; i < state->thread_toggle_count; i++) {
+		if (message_matches(state->thread_toggles[i], filename))
+			return i;
+	}
+	return state->thread_toggle_count;
+}
+
+bool clif_state_is_collapsed(const struct clif_state *state,
+                             const char *filename, bool default_collapsed)
+{
+	bool toggled = state &&
+		thread_toggle_index(state, filename) < state->thread_toggle_count;
+
+	return toggled ? !default_collapsed : default_collapsed;
+}
+
+int clif_state_set_collapsed(struct clif_state *state,
+                             const struct clif_snapshot *snapshot,
+                             const char *filename, bool collapsed,
+                             bool default_collapsed)
+{
+	const struct clif_mailbox *box =
+		clif_state_mailbox(state, clif_state_account(state, snapshot));
+	bool want_toggled = collapsed != default_collapsed;
+
+	if (!find_message(box, filename))
+		return -1;
+
+	size_t index = thread_toggle_index(state, filename);
+	if (index < state->thread_toggle_count) {
+		if (!want_toggled) {
+			free(state->thread_toggles[index]);
+			state->thread_toggles[index] =
+				state->thread_toggles[--state->thread_toggle_count];
+		}
+		return 0;
+	}
+	if (!want_toggled)
+		return 0;
+
+	if (state->thread_toggle_count == SIZE_MAX / sizeof *state->thread_toggles)
+		return -1;
+	char *key = strndup(filename, key_length(filename));
+	if (!key)
+		return -1;
+	char **toggles = realloc(state->thread_toggles,
+	                         (state->thread_toggle_count + 1) * sizeof *toggles);
+	if (!toggles) {
+		free(key);
+		return -1;
+	}
+	state->thread_toggles = toggles;
+	state->thread_toggles[state->thread_toggle_count++] = key;
+	return 0;
+}
+
+int clif_state_toggle_collapsed(struct clif_state *state,
+                                const struct clif_snapshot *snapshot,
+                                const char *filename)
+{
+	bool currently = clif_state_is_collapsed(state, filename, false);
+
+	return clif_state_set_collapsed(state, snapshot, filename,
+	                                !currently, false);
 }

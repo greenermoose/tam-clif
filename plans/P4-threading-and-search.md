@@ -1,6 +1,6 @@
 # P4: Threading, search, and mailbox actions
 
-- **Status:** in progress (0.4.0 done; 0.4.1 next)
+- **Status:** in progress (0.4.0–0.4.1 done; 0.4.2 next)
 - **Versions:** 0.4.0–0.4.4
 
 ## Goal

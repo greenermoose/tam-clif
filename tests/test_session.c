@@ -3,6 +3,7 @@
  * Unit and PTY tests for the 0.1.2 terminal session.
  */
 #define _GNU_SOURCE
+#include "accounts.h"
 #include "session.h"
 
 #include "maildir.h"
@@ -635,6 +636,95 @@ cleanup:
 	return ok;
 }
 
+static void test_thread_keys(void)
+{
+	char dir[] = "/tmp/tam-clif-sess-thread-XXXXXX";
+	CHECK(mkdtemp(dir) != NULL);
+	char p[300];
+	snprintf(p, sizeof p, "%s/cur", dir); CHECK(mkdir(p, 0700) == 0);
+	snprintf(p, sizeof p, "%s/new", dir); CHECK(mkdir(p, 0700) == 0);
+	snprintf(p, sizeof p, "%s/tmp", dir); CHECK(mkdir(p, 0700) == 0);
+
+	FILE *f;
+	snprintf(p, sizeof p, "%s/cur/1700000100.M1.h:2,S", dir);
+	f = fopen(p, "w"); CHECK(f != NULL);
+	if (f) {
+		fputs("From: A <a@ex>\nSubject: Thread\n"
+		      "Date: Tue, 14 Nov 2023 22:15:00 +0000\n"
+		      "Message-ID: <t1@ex>\n\nRoot\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/cur/1700000200.M2.h:2,S", dir);
+	f = fopen(p, "w"); CHECK(f != NULL);
+	if (f) {
+		fputs("From: B <b@ex>\nSubject: Re: Thread\n"
+		      "Date: Tue, 14 Nov 2023 22:20:00 +0000\n"
+		      "Message-ID: <t2@ex>\nReferences: <t1@ex>\n\nReply\n", f);
+		fclose(f);
+	}
+	snprintf(p, sizeof p, "%s/cur/1700000300.M3.h:2,S", dir);
+	f = fopen(p, "w"); CHECK(f != NULL);
+	if (f) {
+		fputs("From: C <c@ex>\nSubject: Solo\n"
+		      "Date: Tue, 14 Nov 2023 22:25:00 +0000\n"
+		      "Message-ID: <t3@ex>\n\nSolo\n", f);
+		fclose(f);
+	}
+
+	snprintf(p, sizeof p, "%s/accounts.ini", dir);
+	f = fopen(p, "w"); CHECK(f != NULL);
+	if (f) {
+		fprintf(f, "[account.test]\nmaildir = %s\n", dir);
+		fclose(f);
+	}
+
+	struct clif_config cfg;
+	struct clif_snapshot snap = { 0 };
+	struct clif_session s;
+	char err[256] = "";
+	CHECK(clif_config_init(&cfg) == 0);
+	CHECK(clif_accounts_load(p, &snap, err, sizeof err) == 0);
+	clif_session_init(&s, &cfg, "xterm-256color", NULL);
+	s.snapshot = &snap;
+	CHECK(clif_state_reconcile(&s.state, &snap) == 0);
+	s.state.focus = CLIF_PANE_MESSAGES;
+	CHECK(clif_session_refresh_threads(&s) == 0);
+	CHECK(s.threads.active);
+	CHECK(s.threads.visible_count == 3);
+
+	/* Move down to child t2, then press 't' to collapse thread: cursor snaps to t1. */
+	tam_key_event_t down = { .type = TAM_KEY_CHAR, .codepoint = 'j' };
+	tam_key_event_t toggle = { .type = TAM_KEY_CHAR, .codepoint = 't' };
+	tam_key_event_t flag = { .type = TAM_KEY_CHAR, .codepoint = '*' };
+	CHECK(clif_session_key(&s, &down) == CLIF_KEY_MOVE);
+	CHECK(strcmp(s.state.cursor_key, "1700000200.M2.h") == 0);
+	CHECK(clif_session_key(&s, &toggle) == CLIF_KEY_THREAD);
+	CHECK(s.threads.visible_count == 2);
+	CHECK(strcmp(s.state.cursor_key, "1700000100.M1.h") == 0);
+
+	/* Flagging the collapsed root triggers rename + rescan; collapse survives. */
+	CHECK(clif_session_key(&s, &flag) == CLIF_KEY_FLAG);
+	CHECK(s.threads.visible_count == 2);
+
+	/* Moving down skips collapsed child and lands on solo t3. */
+	CHECK(clif_session_key(&s, &down) == CLIF_KEY_MOVE);
+	CHECK(strcmp(s.state.cursor_key, "1700000300.M3.h") == 0);
+
+	clif_session_free(&s);
+	clif_accounts_free(&snap);
+	clif_config_free(&cfg);
+
+	snprintf(p, sizeof p, "%s/cur/1700000100.M1.h:2,FS", dir); unlink(p);
+	snprintf(p, sizeof p, "%s/cur/1700000100.M1.h:2,S", dir); unlink(p);
+	snprintf(p, sizeof p, "%s/cur/1700000200.M2.h:2,S", dir); unlink(p);
+	snprintf(p, sizeof p, "%s/cur/1700000300.M3.h:2,S", dir); unlink(p);
+	snprintf(p, sizeof p, "%s/accounts.ini", dir); unlink(p);
+	snprintf(p, sizeof p, "%s/cur", dir); rmdir(p);
+	snprintf(p, sizeof p, "%s/new", dir); rmdir(p);
+	snprintf(p, sizeof p, "%s/tmp", dir); rmdir(p);
+	rmdir(dir);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 3 && strcmp(argv[1], "--accounts") == 0) {
@@ -649,6 +739,7 @@ int main(int argc, char **argv)
 	test_navigation();
 	test_folder_keys();
 	test_view_keys();
+	test_thread_keys();
 	CHECK(run_pty_session() == true);
 	CHECK(run_pty_linux(NULL) == true);
 	if (failures != 0) {

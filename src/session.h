@@ -17,6 +17,7 @@
 #include "config.h"
 #include "intent.h"
 #include "layout.h"
+#include "thread.h"
 #include "view.h"
 
 enum clif_key_action {
@@ -35,7 +36,8 @@ enum clif_key_action {
 	CLIF_KEY_CLOSE,		/* view: q / Ctrl+D return to the list */
 	CLIF_KEY_PART,		/* view: Alt+J/K or [/] cycle MIME parts */
 	CLIF_KEY_HEADERS,	/* view: H toggle raw headers */
-	CLIF_KEY_SAVE		/* view: S / Ctrl+S save the current part */
+	CLIF_KEY_SAVE,		/* view: S / Ctrl+S save the current part */
+	CLIF_KEY_THREAD		/* messages: t collapse or expand a thread */
 };
 
 struct clif_display {
@@ -52,6 +54,7 @@ struct clif_session {
 	struct clif_layout layout;
 	struct clif_state state;
 	struct clif_view view;
+	struct clif_thread_tree threads;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */
 	struct clif_snapshot *snapshot;
@@ -71,6 +74,12 @@ struct clif_display clif_display_detect(const struct clif_config *cfg,
 /* Prepare a session for key tests. No terminal is touched. */
 void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
                        const char *term, const char *no_color);
+
+/* Release owned state, view, and thread buffers on s. */
+void clif_session_free(struct clif_session *s);
+
+/* Build or clear the active mailbox's JWZ thread tree per cfg->messages. */
+int clif_session_refresh_threads(struct clif_session *s);
 
 /* Active keybinding context for the current focus and view state. */
 enum clif_context clif_session_context(const struct clif_session *s);

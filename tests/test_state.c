@@ -218,12 +218,57 @@ static void test_folder_and_viewport(void)
 	clif_state_free(&state);
 }
 
+static void test_collapse_state(void)
+{
+	const struct clif_message m1[] = {
+		{ "100.a:2,S", "A" },
+		{ "200.b:2,S", "B" },
+	};
+	const struct clif_message m2[] = {
+		{ "100.a:2,FS", "A" },
+	};
+	const struct clif_mailbox boxes1[] = {
+		{ ".", "INBOX", m1, 2 },
+		{ ".Other", "Other", NULL, 0 },
+	};
+	const struct clif_mailbox boxes2[] = {
+		{ ".", "INBOX", m2, 1 },
+		{ ".Other", "Other", NULL, 0 },
+	};
+	const struct clif_account acc1[] = {{ "a", "A", boxes1, 2, NULL }};
+	const struct clif_account acc2[] = {{ "a", "A", boxes2, 2, NULL }};
+	const struct clif_snapshot snap1 = { acc1, 1 };
+	const struct clif_snapshot snap2 = { acc2, 1 };
+	struct clif_state state = { 0 };
+
+	CHECK(clif_state_reconcile(&state, &snap1) == 0);
+	CHECK(!clif_state_is_collapsed(&state, "100.a:2,S", false));
+	CHECK(clif_state_is_collapsed(&state, "100.a:2,S", true));
+	CHECK(clif_state_toggle_collapsed(&state, &snap1, "100.a:2,S") == 0);
+	CHECK(clif_state_toggle_collapsed(&state, &snap1, "200.b:2,S") == 0);
+	CHECK(clif_state_is_collapsed(&state, "100.a:2,S", false));
+	CHECK(clif_state_set_collapsed(&state, &snap1, "missing", true, false) < 0);
+
+	/* Rescan: 100.a renamed flags (kept), 200.b deleted (pruned). */
+	CHECK(clif_state_reconcile(&state, &snap2) == 0);
+	CHECK(clif_state_is_collapsed(&state, "100.a:2,FS", false));
+	CHECK(!clif_state_is_collapsed(&state, "200.b:2,S", false));
+	CHECK(state.thread_toggle_count == 1);
+
+	/* Switching folders clears collapse toggles. */
+	CHECK(clif_state_set_folder(&state, &snap2, ".Other") == 0);
+	CHECK(clif_state_open_folder(&state, &snap2) == 1);
+	CHECK(state.thread_toggle_count == 0);
+	clif_state_free(&state);
+}
+
 int main(void)
 {
 	test_focus();
 	test_rescan();
 	test_move();
 	test_folder_and_viewport();
+	test_collapse_state();
 	if (failures)
 		return 1;
 	puts("test_state: focus, cursor/folder moves, viewport and stable "
