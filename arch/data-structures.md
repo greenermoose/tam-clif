@@ -280,3 +280,31 @@ filter rows; folder `j`/`k` steps through the filtered projection.
 Cursor, marks, collapse state, and the folder highlight stay keyed by
 stable identity across rescans, and the view resets to `all` on
 mailbox switch while the folder filter persists.
+
+## Compose buffers and templates (0.5.0)
+
+`src/compose.{h,c}` holds the only compose state, ephemeral on
+`clif_session` (never in `clif_state`): a generated header set plus a
+quoted body, all heap-allocated and bounded. `c` (`compose`, and the
+`Ctrl+N` alias) starts a blank draft addressed from the current
+account id; `r`/`R`/`f` (`reply`/`reply-all`/`forward`) answer the
+cursor message, or the open message when the pager is showing it
+(through the view's already-loaded raw bytes). Reply targets
+`Reply-To` when the source carries one, else `From`; reply-all leads
+with that target and then the source `To`/`Cc` minus self. Subjects
+gain one `Re:`/`Fwd:` prefix (`Fw:` counts as present); replies chain
+`In-Reply-To`/`References` (root plus the newest that fit, as in the
+header policy) while forwards carry neither. Quoting prefers the
+first text/plain non-attachment MIME part (decoded bytes, else the raw
+span for 7bit/8bit/binary) and falls back to the raw body slice;
+controls become `?`, output is capped with a truncation marker, and
+generated header values refuse CR/LF/NUL. `{{From}}`, `{{Date}}`,
+`{{Subject}}`, and `{{Body}}` expand in templates; unknown and
+unclosed placeholders stay literal. `[compose]` accepts `editor`,
+`quote_prefix`, `signature_file`, and `templates_dir` under the usual
+strict rules, but the INI layer trims surrounding whitespace, so a
+trailing space in `quote_prefix` does not survive (`"> "` stays the
+default). `Ctrl+D` discards the open draft (before the viewer, which
+opened first); quitting with an open draft is refused until it is
+discarded. The `$EDITOR` handoff, Drafts, and sending arrive in
+0.5.1–0.5.3; `edit-draft` moved to 0.5.1 with Drafts.

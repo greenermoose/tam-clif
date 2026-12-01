@@ -134,6 +134,13 @@ actions (`u`, `*`, `a`, `d`) stay inside the current view.
 
 ### `[compose]` (header editor, attachments, and `$EDITOR` handoff)
 
+In 0.5.0 only the draft buffer exists behind these keys: `c` / `r` /
+`R` / `f` open a generated draft (reply-all keeps every recipient
+except self, forwards carry no threading headers), `Ctrl+D` discards
+it, and quitting with an open draft is refused. Field editing,
+`$EDITOR`, attachments, sending, and saving drafts arrive in
+0.5.1–0.5.3.
+
 | Key | `TERM=linux` fallback | Widget | Behavior |
 | --- | --- | --- | --- |
 | `Tab` / `Shift+Tab` | `Tab` / `Alt+I` | `field-next` / `field-prev` | Move between header fields (`To`, `Cc`, `Subject`) and attachment list |

@@ -33,13 +33,13 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_DEFAULT_SOURCE -DTAM_CLIF_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/config.c src/filter.c \
+CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/compose.c src/config.c src/filter.c \
 	src/header.c src/intent.c src/layout.c src/maildir.c src/mime.c \
 	src/raw.c src/search.c src/session.c src/sidebar.c src/state.c \
 	src/text.c src/thread.c src/view.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
-TEST_NAMES = test_actions test_attach test_config test_filter test_header test_intent \
+TEST_NAMES = test_actions test_attach test_compose test_config test_filter test_header test_intent \
 	test_layout test_maildir test_mime test_raw test_search test_session \
 	test_sidebar test_state test_text test_thread test_version test_view
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))

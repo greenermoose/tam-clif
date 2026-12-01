@@ -3,31 +3,31 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W25
+Updated: 2026-12-01, with W26
 
 
 STATE
 
-  0.4.4 implemented on dev, uncommitted (W25). P1, P2, P3 and P4
-  done. src/sidebar.{h,c} adds folder search-by-name and virtual
-  mailbox views (all/unread/flagged) from Maildir flags alone; /
-  in Folders types a name query, V cycles the view, Ctrl+A and
-  :filter stay inside the visible rows. libtam 0.20.7 minimum.
+  0.5.0 implemented on dev, uncommitted (W26). P1, P2, P3 and P4
+  done; P5 in progress. src/compose.{h,c} generates draft buffers
+  (new, reply, reply-all, forward) with template expansion; [compose]
+  keys accepted; c/r/R/f open drafts, Ctrl+D discards, quitting with
+  an open draft is refused. Edit-draft moved to 0.5.1 with Drafts.
+  libtam 0.20.7 minimum.
 
 
 NEXT
 
-  1. 0.5.0 in plans/P5-compose-and-send.md: compose buffers and
-     templates (new, reply, reply-all, forward, edit-draft).
+  1. 0.5.1 in plans/P5-compose-and-send.md: $EDITOR handoff and
+     Drafts persistence (with edit-draft).
 
 
 WAITING FOR FRED
 
-  Try 0.4.4: sh playpen/try.sh, / folder search in Folders with
-  Escape, V all/unread/flagged, Ctrl+A inside a view, :filter
-  inside a view, folder switch resetting the view to all, and
-  collapse interplay (t) to confirm cursor, marks and collapse
-  state survive rescan. Covers the 0.4.1–0.4.3 ground too.
+  Try 0.5.0: sh playpen/try.sh, c for a blank draft, r/R/f on a
+  message and on an open pager message, Ctrl+D to discard, Ctrl+Q
+  refused while a draft is open; quoting from the multipart and
+  base64 fixtures. Covers the 0.4.4 ground too.
 
 
 WATCH OUT
@@ -65,10 +65,14 @@ WATCH OUT
     Enter copies folder_id to mailbox_id and refreshes.
   - clif_raw.total is bytes held; len stays header-only. MIME needs
     clif_raw_load_full so total covers the body.
-  - View, thread-tree, search, filter, sidebar and action state live
-    on clif_session (ephemeral); only stable collapse overrides
-    (thread_toggles) live on clif_state, and the cursor always
-    resolves by key.
+  - View, thread-tree, search, filter, sidebar, action and compose
+    state live on clif_session (ephemeral); only stable collapse
+    overrides (thread_toggles) live on clif_state, and the cursor
+    always resolves by key.
+  - INI values arrive trimmed: a trailing space in quote_prefix
+    does not survive (default "> " unaffected). Drafts, the editor
+    handoff and sending wait for 0.5.1-0.5.3; From is the account
+    id until submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).

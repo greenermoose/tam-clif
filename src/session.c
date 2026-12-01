@@ -122,6 +122,8 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	clif_search_init(&s->search);
 	clif_sidebar_init(&s->sidebar);
 	clif_actions_init(&s->actions);
+	clif_compose_init(&s->compose);
+	s->compose_open = false;
 	s->running = true;
 	s->need_draw = true;
 	s->clear_screen = true;
@@ -136,6 +138,8 @@ void clif_session_free(struct clif_session *s)
 	clif_search_free(&s->search);
 	clif_sidebar_free(&s->sidebar);
 	clif_actions_free(&s->actions);
+	clif_compose_free(&s->compose);
+	s->compose_open = false;
 	clif_state_free(&s->state);
 }
 
@@ -1838,6 +1842,116 @@ static long move_step(const struct clif_session *s, enum clif_intent intent)
 	}
 }
 
+/* ---- 0.5.0 compose buffers ---- */
+
+static const char *compose_from(struct clif_session *s)
+{
+	const struct clif_account *account =
+		clif_state_account(&s->state, s->snapshot);
+	return (account && account->id) ? account->id : "";
+}
+
+static enum clif_key_action open_compose_new(struct clif_session *s)
+{
+	clif_compose_free(&s->compose);
+	if (clif_compose_new(&s->compose, compose_from(s), 0) < 0) {
+		search_note(s, "cannot start a message");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	s->compose_open = true;
+	search_note(s, "composing a new message");
+	s->need_draw = true;
+	return CLIF_KEY_COMPOSE;
+}
+
+/* Load the full raw source for the cursor message. 0, or -1. */
+static int cursor_source(struct clif_session *s, struct clif_raw *raw)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	const char *file = NULL;
+	int rootfd = -1, boxfd = -1;
+	int rc = -1;
+
+	if (!s->snapshot || !s->state.cursor_key || !s->cfg)
+		return -1;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box)
+		return -1;
+	for (size_t i = 0; i < box->message_count; i++) {
+		if (clif_state_at_cursor(&s->state,
+		                         box->messages[i].filename)) {
+			file = box->messages[i].filename;
+			break;
+		}
+	}
+	if (!file)
+		return -1;
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0)
+		return -1;
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd < 0)
+		goto done;
+	rc = clif_maildir_raw_full(boxfd, file, 0, raw);
+done:
+	{
+		int saved = errno;
+		if (boxfd >= 0)
+			close(boxfd);
+		if (rootfd >= 0)
+			close(rootfd);
+		errno = saved;
+	}
+	return rc;
+}
+
+static enum clif_key_action open_compose_kind(struct clif_session *s,
+                                              enum clif_compose_kind kind)
+{
+	bool reply_all = kind == CLIF_COMPOSE_REPLY_ALL;
+	bool forward = kind == CLIF_COMPOSE_FORWARD;
+	struct clif_raw raw = { 0 };
+	const struct clif_raw *src;
+	bool owned = false;
+	int rc;
+
+	if (s->view.open) {
+		src = &s->view.raw;
+	} else {
+		if (cursor_source(s, &raw) < 0) {
+			search_note(s, "no message to answer");
+			s->need_draw = true;
+			return CLIF_KEY_NONE;
+		}
+		src = &raw;
+		owned = true;
+	}
+	clif_compose_free(&s->compose);
+	if (forward)
+		rc = clif_compose_forward(&s->compose, src,
+		                          compose_from(s), 0,
+		                          s->cfg->compose.quote_prefix);
+	else
+		rc = clif_compose_reply(&s->compose, src, compose_from(s),
+		                        reply_all, 0,
+		                        s->cfg->compose.quote_prefix);
+	if (owned)
+		clif_raw_free(&raw);
+	if (rc < 0) {
+		search_note(s, "cannot answer that message");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	s->compose_open = true;
+	search_note(s, forward ? "forwarding the message" :
+	            reply_all ? "replying to all" : "replying to the sender");
+	s->need_draw = true;
+	return CLIF_KEY_COMPOSE;
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -1922,6 +2036,12 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		return CLIF_KEY_PAUSE;
 
 	case CLIF_INTENT_QUIT:
+		if (s->compose_open) {
+			search_note(s,
+			            "unsent message (Ctrl+D discards it)");
+			s->need_draw = true;
+			return CLIF_KEY_NONE;
+		}
 		s->running = false;
 		return CLIF_KEY_QUIT;
 
@@ -1936,6 +2056,14 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		return CLIF_KEY_FOCUS_PREV;
 
 	case CLIF_INTENT_CLOSE:
+		/* The draft opened last, so it closes first. */
+		if (s->compose_open) {
+			clif_compose_free(&s->compose);
+			s->compose_open = false;
+			search_note(s, "compose discarded");
+			s->need_draw = true;
+			return CLIF_KEY_CLOSE;
+		}
 		if (s->view.open) {
 			close_view(s);
 			s->need_draw = true;
@@ -1967,6 +2095,36 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			return CLIF_KEY_OPEN;
 		}
 		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_COMPOSE:
+		if (s->snapshot && !s->view.open &&
+		    (ctx == CLIF_CTX_MESSAGES ||
+		     ctx == CLIF_CTX_DEFAULT))
+			return open_compose_new(s);
+		if (s->view.open) {
+			search_note(s, "close the viewer first (q)");
+			s->need_draw = true;
+		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_REPLY:
+	case CLIF_INTENT_REPLY_ALL:
+	case CLIF_INTENT_FORWARD:
+		if (!s->snapshot ||
+		    s->state.focus != CLIF_PANE_MESSAGES)
+			return CLIF_KEY_NONE;
+		if (ctx == CLIF_CTX_VIEW && !s->view.open)
+			return CLIF_KEY_NONE;
+		if (ctx == CLIF_CTX_MESSAGES && s->view.open)
+			return CLIF_KEY_NONE;
+		if (ctx != CLIF_CTX_MESSAGES && ctx != CLIF_CTX_VIEW)
+			return CLIF_KEY_NONE;
+		return open_compose_kind(s,
+		                         intent == CLIF_INTENT_FORWARD ?
+		                         CLIF_COMPOSE_FORWARD :
+		                         intent == CLIF_INTENT_REPLY_ALL ?
+		                         CLIF_COMPOSE_REPLY_ALL :
+		                         CLIF_COMPOSE_REPLY);
 
 	case CLIF_INTENT_LINE_UP:
 	case CLIF_INTENT_LINE_DOWN:

@@ -1,6 +1,6 @@
 # P5: Composition, templates, and sending
 
-- **Status:** not started (target versions 0.5.0–0.5.4; 0.5.0 next)
+- **Status:** 0.5.0 done (target versions 0.5.0–0.5.4; 0.5.1 next)
 - **Versions:** 0.5.0–0.5.4
 
 ## Goal
@@ -11,7 +11,8 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
 ## Versions
 
 - **0.5.0:**
-  - Compose new, reply, reply-all, forward, and edit draft.
+  - Compose new, reply, reply-all, and forward (edit-draft waits
+    for Drafts in 0.5.1, since there is nothing to edit from yet).
   - Lightweight template substitution (`{{From}}`, `{{Date}}`,
     `{{Subject}}`, quoted body).
   - `[compose]` keys are accepted in this version: `editor`,
@@ -19,8 +20,8 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
 - **0.5.1:**
   - Clean `$EDITOR` handoff (suspending and restoring `tam_tty` raw
     mode), with `$EDITOR` falling back to `tam-edit`.
-  - Drafts Maildir persistence: atomic writes, resume, and a prompt
-    before closing an unsaved buffer.
+  - Drafts Maildir persistence: atomic writes, resume, edit-draft,
+    and a prompt before closing an unsaved buffer.
 - **0.5.2:**
   - Attachment picker and detach (`a` / `d`), with validated paths.
   - Outbound safety: strip CR, LF, and NUL from header values, enforce
@@ -42,7 +43,8 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
 ## Acceptance
 
 - **0.5.0:** generated new/reply/reply-all/forward headers and quoted
-  bodies match fixtures under ASan/UBSan.
+  bodies match fixtures under ASan/UBSan. (Edit-draft moved to
+  0.5.1 with Drafts; see Versions.)
 - **0.5.1:** a fake editor round trip restores the terminal on success
   and failure; an interrupted draft resumes from Drafts.
 - **0.5.2:** header-injection fixtures are rejected or sanitized, and

@@ -36,6 +36,9 @@
 #define FILTER_COMMAND_MAX 1024
 #define FILTER_MIME_MAX 128
 #define FILTER_ENTRIES_MAX 128
+#define COMPOSE_EDITOR_MAX 256
+#define COMPOSE_PREFIX_MAX 64
+#define COMPOSE_PATH_MAX 1024
 
 struct parse_ctx {
 	struct clif_config *cfg;
@@ -50,6 +53,10 @@ struct parse_ctx {
 	bool seen_msg_threads_collapsed;
 	bool seen_view_headers;
 	bool seen_view_wrap;
+	bool seen_compose_editor;
+	bool seen_compose_quote_prefix;
+	bool seen_compose_signature_file;
+	bool seen_compose_templates_dir;
 	bool seen_filter_timeout;
 	bool seen_filter_max_output;
 };
@@ -78,11 +85,17 @@ int clif_config_init(struct clif_config *cfg)
 	cfg->messages.threads_collapsed = false;
 	cfg->view.headers = strdup(VIEW_HEADERS_DEFAULT);
 	cfg->view.wrap = 80;
+	cfg->compose.editor = NULL;
+	cfg->compose.quote_prefix = strdup("> ");
+	cfg->compose.signature_file = NULL;
+	cfg->compose.templates_dir = NULL;
 	cfg->filters.timeout_ms = FILTER_TIMEOUT_DEFAULT_MS;
 	cfg->filters.max_output = FILTER_MAX_OUTPUT_DEFAULT;
-	if (!cfg->ui.date_format || !cfg->view.headers) {
+	if (!cfg->ui.date_format || !cfg->view.headers ||
+	    !cfg->compose.quote_prefix) {
 		free(cfg->ui.date_format);
 		free(cfg->view.headers);
+		free(cfg->compose.quote_prefix);
 		memset(cfg, 0, sizeof *cfg);
 		return -1;
 	}
@@ -95,6 +108,10 @@ void clif_config_free(struct clif_config *cfg)
 		return;
 	free(cfg->ui.date_format);
 	free(cfg->view.headers);
+	free(cfg->compose.editor);
+	free(cfg->compose.quote_prefix);
+	free(cfg->compose.signature_file);
+	free(cfg->compose.templates_dir);
 	for (size_t i = 0; i < cfg->filters.count; i++) {
 		free(cfg->filters.entries[i].mime);
 		free(cfg->filters.entries[i].command);
@@ -297,6 +314,50 @@ static int handle_view(struct parse_ctx *ctx, const char *section,
 	FAIL("unknown key '%s' in [%s]", name, section);
 }
 
+static int handle_compose(struct parse_ctx *ctx, const char *section,
+                          const char *name, const char *value)
+{
+	const char *why = check_text(value);
+	size_t max = 0;
+	char **slot = NULL;
+	bool *seen = NULL;
+
+	if (why)
+		FAIL("'%s' in [%s] %s", name, section, why);
+
+	if (strcmp(name, "editor") == 0) {
+		max = COMPOSE_EDITOR_MAX;
+		slot = &ctx->cfg->compose.editor;
+		seen = &ctx->seen_compose_editor;
+	} else if (strcmp(name, "quote_prefix") == 0) {
+		max = COMPOSE_PREFIX_MAX;
+		slot = &ctx->cfg->compose.quote_prefix;
+		seen = &ctx->seen_compose_quote_prefix;
+	} else if (strcmp(name, "signature_file") == 0) {
+		max = COMPOSE_PATH_MAX;
+		slot = &ctx->cfg->compose.signature_file;
+		seen = &ctx->seen_compose_signature_file;
+	} else if (strcmp(name, "templates_dir") == 0) {
+		max = COMPOSE_PATH_MAX;
+		slot = &ctx->cfg->compose.templates_dir;
+		seen = &ctx->seen_compose_templates_dir;
+	} else {
+		FAIL("unknown key '%s' in [%s]", name, section);
+	}
+
+	if (*seen)
+		FAIL("'%s' is given twice in [%s]", name, section);
+	*seen = true;
+	if (strlen(value) > max)
+		FAIL("'%s' in [%s] is too long", name, section);
+	char *dup = strdup(value);
+	if (!dup)
+		FAIL("out of memory");
+	free(*slot);
+	*slot = dup;
+	return 0;
+}
+
 static int parse_timeout_ms(const char *v, int *out)
 {
 	size_t len;
@@ -489,6 +550,8 @@ static int handler(void *user, const char *section, const char *name,
 		return handle_messages(ctx, section, name, value);
 	if (strcmp(section, "view") == 0)
 		return handle_view(ctx, section, name, value);
+	if (strcmp(section, "compose") == 0)
+		return handle_compose(ctx, section, name, value);
 	if (strcmp(section, "filters") == 0)
 		return handle_filters(ctx, section, name, value);
 

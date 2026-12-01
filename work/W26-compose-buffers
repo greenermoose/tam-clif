@@ -1,0 +1,73 @@
+W26 COMPOSE BUFFERS AND TEMPLATES
+
+Date: 2026-12-01
+AI harness: Muse Code
+AI model: Muse Spark (Meta)
+Continues: W25
+
+GUIDANCE
+
+  Fred: plan 0.5.0 shown in tam-view, "Approved" implied by "go".
+
+DONE
+
+  - src/compose.{h,c} (new): in-memory draft buffers (new, reply,
+    reply-all, forward) plus {{From}}/{{Date}}/{{Subject}}/{{Body}}
+    template expansion. Reply targets Reply-To else From; reply-all
+    leads with the target then To/Cc minus self; Re:/Fwd: prefixed
+    once; threading headers chained (root plus newest that fit);
+    forwards carry none. Quoting prefers the first text/plain
+    non-attachment MIME part (decoded, else the raw span for
+    7bit/8bit/binary), falls back to the raw body slice; controls
+    become '?', output capped with a truncation marker. Generated
+    headers refuse CR/LF/NUL; From defaults to the account id.
+  - src/config.{h,c}: [compose] keys editor, quote_prefix (default
+    "> "), signature_file, templates_dir; strict unknown/repeated/
+    empty/control/too-long rules like the other sections.
+  - src/session.{h,c}: ephemeral compose buffer on clif_session;
+    c/Ctrl+N opens a draft, r/R/f answer the cursor or open message,
+    Ctrl+D discards the draft (before the viewer), quitting with an
+    open draft is refused; CLIF_KEY_COMPOSE added.
+  - tests/test_compose.c (new): header/threading/quote/template
+    fixtures, [compose] config tests, key-driven session tests
+    (open, reply, reply-all, forward, discard, quit refusal, view
+    reply, no-source refusal). test_config.c: [compose] is known
+    now; defaults and refusal cases updated.
+  - P5 plan: edit-draft moved to 0.5.1 with Drafts (0.5.0 has
+    nothing to edit from). Docs: ROADMAP 0.5.0 done, P5/roadmap
+    status, arch/data-structures.md 0.5.0 section, keybindings
+    0.5.0 scope note, playpen/try.sh compose hints; VERSION 0.5.0.
+  - make check (plain) passes; make test (plain + ASan/UBSan)
+    passes, sanitizer leg run outside the sandbox.
+
+FAILED
+
+  - First build: handle_compose FAIL macro missed the `why` arg
+    (-Werror=format); snprintf year-width truncation in
+    clif_compose_date (bounded the year instead).
+  - First compose tests: quoted last line gained a stray "> "
+    (skipped empty tail now), reply-all dropped the target and the
+    id array overflowed past 130 refs (heap-sized now), format_addr
+    dropped bare display names (kept unquoted) and the quoted
+    branch was one byte short (UBSan caught it), 7bit MIME parts
+    never matched quotable (raw span counts).
+  - Config tests: relied on untrimmed INI values, but tam_ini trims
+    surrounding whitespace (quote_prefix "| " stores "|"; long
+    space-padded values shrink). Tests use unpadded values and pin
+    the trim. Noted in data-structures.md: trailing spaces in
+    quote_prefix cannot be configured.
+  - Session test helper kept message filenames on its own stack, so
+    the snapshot dangled after return; static literals now. CLOSE
+    discarded the viewer before the newer draft; LIFO now.
+  - Existing test_config refusal ("unknown section [compose]") was
+    the P4-era gate; updated to the 0.5.0 contract.
+
+HANDOFF
+
+  - 0.5.0 compose buffers and templates done on dev, uncommitted.
+    P1-P4 done; P5 in progress, next is 0.5.1 $EDITOR handoff and
+    Drafts (with edit-draft).
+  - Fred tries the build: sh playpen/try.sh, c for a blank draft,
+    r/R/f on a message and on an open pager message, Ctrl+D to
+    discard, Ctrl+Q refused while a draft is open; quoting from the
+    multipart/alternative and base64 fixtures.

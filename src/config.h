@@ -40,6 +40,16 @@ struct clif_view_cfg {
 	int wrap;
 };
 
+/* Compose buffers and templates (0.5.0). editor, signature_file and
+ * templates_dir stay unset until 0.5.1 uses them; quote_prefix applies
+ * to quoted bodies now. */
+struct clif_compose_cfg {
+	char *editor;
+	char *quote_prefix;
+	char *signature_file;
+	char *templates_dir;
+};
+
 /* MIME type → external command (0.3.2). mime is "type/subtype". */
 struct clif_filter_entry {
 	char *mime;
@@ -57,6 +67,7 @@ struct clif_config {
 	struct clif_ui ui;
 	struct clif_messages_cfg messages;
 	struct clif_view_cfg view;
+	struct clif_compose_cfg compose;
 	struct clif_filters_cfg filters;
 };
 

@@ -4,9 +4,9 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.4.4` (branch `dev`)
-- **Progress:** P1 and P2 accepted through 0.2.5. P3 done (0.3.0–0.3.3).
-  P4 done (0.4.0–0.4.4); next: P5 compose and send (0.5.0)
+- **Current version:** `0.5.0` (branch `dev`)
+- **Progress:** P1, P2, P3 and P4 done. P5 in progress
+  (0.5.0 done; next: 0.5.1 `$EDITOR` handoff and Drafts)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -122,7 +122,7 @@ bare Linux virtual consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.5.0** | Compose buffers and templates: new, reply, reply-all, forward and edit-draft paths, `{{From}}`, `{{Date}}`, `{{Subject}}` and quoted-body substitution, `[compose]` keys | Planned |
+| **0.5.0** | Compose buffers and templates: new, reply, reply-all, forward paths, `{{From}}`, `{{Date}}`, `{{Subject}}` and quoted-body substitution, `[compose]` keys | Done |
 | **0.5.1** | `$EDITOR` handoff and Drafts persistence: suspend/restore `tam_tty`, `$EDITOR`/`tam-edit`, atomic draft writes, resume and unsaved-buffer prompt | Planned |
 | **0.5.2** | Attachments and outbound safety: picker and detach, sanitized attachment paths, CR/LF/NUL stripped from header values and validation before submission | Planned |
 | **0.5.3** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |

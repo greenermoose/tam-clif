@@ -37,6 +37,11 @@ static void test_defaults(void)
 	CHECK(cfg.filters.count == 0);
 	CHECK(cfg.filters.timeout_ms == 5000);
 	CHECK(cfg.filters.max_output == 4u * 1024u * 1024u);
+	CHECK(cfg.compose.editor == NULL);
+	CHECK(cfg.compose.quote_prefix != NULL);
+	CHECK(strcmp(cfg.compose.quote_prefix, "> ") == 0);
+	CHECK(cfg.compose.signature_file == NULL);
+	CHECK(cfg.compose.templates_dir == NULL);
 	clif_config_free(&cfg);
 }
 
@@ -76,7 +81,12 @@ static void test_good(void)
 		"timeout = 200ms\n"
 		"max_output = 64K\n"
 		"text/html = cat\n"
-		"text/x-diff = colordiff\n";
+		"text/x-diff = colordiff\n"
+		"[compose]\n"
+		"editor = vim\n"
+		"quote_prefix = >>\n"
+		"signature_file = ~/.signature\n"
+		"templates_dir = ~/templates\n";
 	struct clif_config cfg;
 	char err[256] = "";
 	CHECK(clif_config_init(&cfg) == 0);
@@ -97,6 +107,10 @@ static void test_good(void)
 	CHECK(strcmp(cfg.filters.entries[0].command, "cat") == 0);
 	CHECK(strcmp(cfg.filters.entries[1].mime, "text/x-diff") == 0);
 	CHECK(strcmp(cfg.filters.entries[1].command, "colordiff") == 0);
+	CHECK(strcmp(cfg.compose.editor, "vim") == 0);
+	CHECK(strcmp(cfg.compose.quote_prefix, ">>") == 0);
+	CHECK(strcmp(cfg.compose.signature_file, "~/.signature") == 0);
+	CHECK(strcmp(cfg.compose.templates_dir, "~/templates") == 0);
 	clif_config_free(&cfg);
 }
 
@@ -185,7 +199,16 @@ static void test_refusals(void)
 	        "given twice");
 	refused("[messages]\nthreads = maybe\n", "must be yes or no");
 	refused("[messages]\nthreads_collapsed = 2\n", "must be yes or no");
-	refused("[compose]\neditor = vi\n", "unknown section [compose]");
+	refused("[compose]\nsmoke = yes\n", "unknown key 'smoke'");
+	refused("[compose]\neditor = vim\neditor = nano\n", "given twice");
+	refused("[compose]\nquote_prefix = >\nquote_prefix = |\n",
+	        "given twice");
+	refused("[compose]\nsignature_file = a\nsignature_file = b\n",
+	        "given twice");
+	refused("[compose]\ntemplates_dir = a\ntemplates_dir = b\n",
+	        "given twice");
+	refused("[compose]\neditor =\n", "has no value");
+	refused("[compose]\neditor = LEAKME\x01\n", "control character");
 }
 
 static void test_load_reports_file_and_line(void)

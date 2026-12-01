@@ -15,6 +15,7 @@
 #include <tam_tty.h>
 
 #include "actions.h"
+#include "compose.h"
 #include "config.h"
 #include "intent.h"
 #include "layout.h"
@@ -44,7 +45,8 @@ enum clif_key_action {
 	CLIF_KEY_SEARCH,	/* search/filter state changed (/, \, n, N, :filter, Escape) */
 	CLIF_KEY_TEXT,		/* prompt input buffer edited */
 	CLIF_KEY_MARK,		/* messages: selection marks changed (v, Ctrl+A) */
-	CLIF_KEY_ACTION		/* messages: bulk mutation, undo or redo applied */
+	CLIF_KEY_ACTION,	/* messages: bulk mutation, undo or redo applied */
+	CLIF_KEY_COMPOSE	/* compose: a draft buffer opened, replaced or discarded */
 };
 
 struct clif_display {
@@ -65,6 +67,8 @@ struct clif_session {
 	struct clif_search search;
 	struct clif_sidebar sidebar;
 	struct clif_actions actions;
+	struct clif_compose compose;	/* open draft; compose_open guards it */
+	bool compose_open;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */
 	struct clif_snapshot *snapshot;
