@@ -17,6 +17,7 @@
 #include "config.h"
 #include "intent.h"
 #include "layout.h"
+#include "search.h"
 #include "thread.h"
 #include "view.h"
 
@@ -37,7 +38,9 @@ enum clif_key_action {
 	CLIF_KEY_PART,		/* view: Alt+J/K or [/] cycle MIME parts */
 	CLIF_KEY_HEADERS,	/* view: H toggle raw headers */
 	CLIF_KEY_SAVE,		/* view: S / Ctrl+S save the current part */
-	CLIF_KEY_THREAD		/* messages: t collapse or expand a thread */
+	CLIF_KEY_THREAD,	/* messages: t collapse or expand a thread */
+	CLIF_KEY_SEARCH,	/* search/filter state changed (/, \, n, N, :filter, Escape) */
+	CLIF_KEY_TEXT		/* prompt input buffer edited */
 };
 
 struct clif_display {
@@ -55,6 +58,7 @@ struct clif_session {
 	struct clif_state state;
 	struct clif_view view;
 	struct clif_thread_tree threads;
+	struct clif_search search;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */
 	struct clif_snapshot *snapshot;

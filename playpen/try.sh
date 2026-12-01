@@ -205,6 +205,8 @@ INI
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*, t (thread)."
+echo "/ searches forward, \\ searches backward, n/N step through matches,"
+echo ":filter <text> shows only matches (Escape clears, :filter alone too)."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"
 echo "J/K next/prev message, q closes. ] on the multipart message runs"
 echo "the playpen text/html = cat filter. S saves the current part as a"

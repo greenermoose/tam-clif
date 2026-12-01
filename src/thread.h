@@ -88,4 +88,10 @@ size_t clif_thread_prefix(const struct clif_thread_tree *tree,
                           size_t visible_row, bool collapsed, bool ascii,
                           char *buf, size_t buflen);
 
+/* Same as clif_thread_prefix but for a node index (e.g. a filtered row
+ * resolved with clif_thread_find_msg) instead of a visible row. */
+size_t clif_thread_prefix_node(const struct clif_thread_tree *tree,
+                               size_t node_index, bool collapsed, bool ascii,
+                               char *buf, size_t buflen);
+
 #endif

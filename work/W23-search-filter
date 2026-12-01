@@ -1,0 +1,50 @@
+W23 SEARCH AND FILTER
+
+Date: 2026-12-01
+AI harness: Muse Code 1.4.25
+AI model: Muse Spark (Meta)
+Continues: W22
+
+GUIDANCE
+
+  Fred: "do the next work slice of tam-clif" -> 0.4.2 plan reviewed in
+  tam-view, then "Have / search forward and \\ search backward", then
+  "Approved. Proceed."
+
+DONE
+
+  - src/search.{h,c}: bounded matcher (ASCII case-insensitive
+    substring, empty never matches), query validation, ephemeral
+    search/filter/view state with 4096-hit cap and overflow flag.
+  - src/intent.{h,c}: find-back intent (M_MSG|M_VIEW); \\ bindings in
+    [messages] and [view]; ? stays unbound per Fred's direction.
+  - src/session.{h,c}: prompt input mode (print/edit/accept/cancel),
+    live recompute, n/N stepping with wrap, :filter virtual view,
+    Escape/Ctrl+\\ cancel, cursor by stable key, filter-cleared and
+    rescan/flag/collapse recompute hooks, search status segments.
+  - src/thread.c: prefix factored into node-index form for filtered
+    rows; src/layout.{h,c}: msg_filter row projection in draw.
+  - tests/test_search.c: matcher/validate/lifecycle units plus key
+    driven session tests (step, wrap, cancel, edits, filter command,
+    header/body/binary matching, pager search, rescan stability,
+    collapse interaction, 4096-hit cap) and a layout filtered-draw
+    test; test_intent.c covers the new bindings.
+  - Docs: keybindings (\\ rows, :filter scope), arch/data-structures
+    search section, playpen/try.sh hints; VERSION 0.4.2, roadmap and
+    P4 plan status, WHATNOW revised.
+  - make check (plain) and make test (plain + ASan/UBSan) pass
+    outside the sandbox, including the new tests.
+
+FAILED
+
+  - Plain make inside the sandbox worked this time, but sanitizer
+    binaries still abort there; ran make test outside it instead.
+  - First test draft over-read string literals with guessed write
+    lengths; ASan caught it, now strlen/exact lengths.
+
+HANDOFF
+
+  - 0.4.2 search and filter done on dev, uncommitted. Next is 0.4.3
+    multi-select and undoable Maildir actions.
+  - Fred tries the build: sh playpen/try.sh, / and \\ search, n/N,
+    :filter, Escape, collapse interplay, rescan stability.

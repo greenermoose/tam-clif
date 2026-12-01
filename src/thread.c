@@ -1092,13 +1092,26 @@ size_t clif_thread_prefix(const struct clif_thread_tree *tree,
                           size_t visible_row, bool collapsed, bool ascii,
                           char *buf, size_t buflen)
 {
+	if (!tree || !tree->active || visible_row >= tree->visible_count) {
+		if (buf && buflen > 0)
+			buf[0] = '\0';
+		return 0;
+	}
+	return clif_thread_prefix_node(tree, tree->visible[visible_row],
+	                               collapsed, ascii, buf, buflen);
+}
+
+size_t clif_thread_prefix_node(const struct clif_thread_tree *tree,
+                               size_t node_index, bool collapsed, bool ascii,
+                               char *buf, size_t buflen)
+{
 	if (!buf || buflen == 0)
 		return 0;
 	buf[0] = '\0';
-	if (!tree || !tree->active || visible_row >= tree->visible_count)
+	if (!tree || !tree->active || node_index >= tree->node_count)
 		return 0;
 
-	const struct clif_thread_node *n = &tree->nodes[tree->visible[visible_row]];
+	const struct clif_thread_node *n = &tree->nodes[node_index];
 	if (n->depth == 0) {
 		if (n->descendant_count > 0 && collapsed) {
 			int w = snprintf(buf, buflen, "[+%zu] ", n->descendant_count);

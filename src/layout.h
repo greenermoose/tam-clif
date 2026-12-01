@@ -42,6 +42,14 @@ void clif_layout_compute(struct clif_layout *l, int rows, int cols,
 /* Pane title used in the border and by tests. */
 const char *clif_pane_title(enum clif_pane pane);
 
+/* Optional Messages-pane row projection for the :filter virtual view:
+ * row i shows box->messages[rows[i]]. NULL selects the natural order
+ * (thread-visible rows, or mailbox order when threading is off). */
+struct clif_msg_filter {
+	const size_t *rows;
+	size_t count;
+};
+
 /* Write one whole frame. status is a caller-built single-line string.
  * When view is open, the Messages pane shows the pager instead of the
  * list. A failing sink makes the frame fail. 0 on success, -1 otherwise. */
@@ -52,6 +60,7 @@ int clif_layout_draw(const struct clif_layout *l,
                      const struct clif_snapshot *snapshot,
                      const struct clif_view *view,
                      const struct clif_thread_tree *threads,
+                     const struct clif_msg_filter *filter,
                      const char *status, clif_sink_t sink, void *ctx);
 
 #endif

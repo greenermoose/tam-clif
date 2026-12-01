@@ -209,3 +209,27 @@ and background rescans and clears on mailbox switch. The projected
 `clif_thread_tree` is ephemeral on `clif_session`. `t`
 (`CLIF_INTENT_TOGGLE_THREAD`) collapses or expands the focused thread,
 snapping the cursor to the root if collapsing hides it.
+
+## Incremental search and :filter (0.4.2)
+
+`src/search.c` holds the only search state, ephemeral on `clif_session`
+(never in `clif_state`): the prompt input buffer, the applied query and
+direction, list and pager match lists, and the `:filter` row projection.
+The matcher is an ASCII case-insensitive substring over the row label
+first (no I/O), then one bounded read per message
+(`CLIF_SEARCH_FILE_MAX`, 64 KiB) for decoded `From`/`To`/`Cc`/`Subject`/
+`Message-ID` fields and the body; missing or moved files simply do not
+match. Match lists stop at `CLIF_SEARCH_HITS_MAX` (4096) and report the
+overflow instead of growing.
+
+`/` searches forward and `\` backward (`find`/`find-back`, both in
+`[messages]` and `[view]`; `Ctrl+F` stays the forward alias); `n` steps
+in the search direction and `N` against it, wrapping at the ends. Typing
+recomputes matches live without moving the cursor; `Enter` lands on the
+current match and `Escape` (or `Ctrl+\`) cancels. `:` types a command and
+only `:filter <text>` applies, projecting the natural row order (thread
+rows, or mailbox order with threading off) into a virtual view the
+layout draws through `struct clif_msg_filter`; the cursor snaps to the
+first row only when it falls outside. Rescans, flag renames, and
+collapse toggles recompute matches and rows without moving the cursor,
+which always resolves by stable Maildir key.

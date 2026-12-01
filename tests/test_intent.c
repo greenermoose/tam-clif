@@ -239,6 +239,17 @@ static void test_context_bindings(void)
 	CHECK(resolve_name(CLIF_CTX_VIEW, "[") == CLIF_INTENT_PREV_PART);
 	CHECK(resolve_name(CLIF_CTX_VIEW, "Alt+K") == CLIF_INTENT_PREV_PART);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "]") == CLIF_INTENT_NONE);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "/") == CLIF_INTENT_FIND);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "\\") == CLIF_INTENT_FIND_BACK);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "/") == CLIF_INTENT_FIND);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "\\") == CLIF_INTENT_FIND_BACK);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "n") == CLIF_INTENT_FIND_NEXT);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "N") == CLIF_INTENT_FIND_PREV);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "n") == CLIF_INTENT_FIND_NEXT);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "N") == CLIF_INTENT_FIND_PREV);
+	CHECK(resolve_name(CLIF_CTX_DEFAULT, "\\") == CLIF_INTENT_NONE);
+	CHECK(resolve_name(CLIF_CTX_COMPOSE, "\\") == CLIF_INTENT_NONE);
+	CHECK(resolve_name(CLIF_CTX_PROMPT, "\\") == CLIF_INTENT_NONE);
 	CHECK(resolve_name(CLIF_CTX_VIEW, "H") == CLIF_INTENT_TOGGLE_HEADERS);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "H") == CLIF_INTENT_NONE);
 	CHECK(resolve_name(CLIF_CTX_VIEW, "S") == CLIF_INTENT_SAVE_PART);
@@ -330,7 +341,7 @@ static void test_forbidden_chords(void)
 	/* Allowed chords pass clif_key_name_allowed. */
 	static const char *const allowed_names[] = {
 		"Ctrl+Q", "Ctrl+\\", "Alt+I", "Alt+J", "Alt+K", "Alt+1",
-		"Shift+Tab", "PageUp", "F5", "G", "]", "["
+		"Shift+Tab", "PageUp", "F5", "G", "]", "[", "\\", "/", "n", "N"
 	};
 	for (size_t i = 0; i < sizeof allowed_names / sizeof allowed_names[0]; i++) {
 		tam_key_event_t ev;

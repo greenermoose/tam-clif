@@ -82,7 +82,7 @@ Tamlinux standard verbatim:
 
 | Key | `TERM=linux` fallback | Widget | Behavior |
 | --- | --- | --- | --- |
-| `:` | `:` | `command-prompt` | Open the `:` ex-command bar |
+| `:` | `:` | `command-prompt` | Open the `:` ex-command bar (0.4.2: only `:filter <text>` applies; the full bar arrives in 0.6.2) |
 | `Tab` / `Shift+Tab` | `Tab` / `Alt+I` | `focus-next` / `focus-prev` | Cycle focus across all four panes: account tab bar, folder list, message list/view, and status / `:` prompt |
 | `Alt+1`–`Alt+9`, `Alt+0` | `Alt+1`–`Alt+9`, `Alt+0` | `tab-1`..`tab-9`, `tab-0` | Switch directly to account tab 1–10 |
 | `Alt+P` / `Alt+N` | `Alt+P` / `Alt+N` | `tab-prev` / `tab-next` | Switch to previous / next account tab |
@@ -95,8 +95,8 @@ Tamlinux standard verbatim:
 | `Up` / `Down`, `k` / `j` | same | `line-up` / `line-down` | Move selection up / down one message or folder |
 | `PageUp` / `PageDown`, `b` / `Space` | same | `page-up` / `page-down` | Scroll message list up / down one page |
 | `Home` / `End`, `g` / `G` | same | `buffer-start` / `buffer-end` | Jump to first / last message |
-| `/` | `/` | `find` | Search messages in current folder (alias for `Ctrl+F`) |
-| `n` / `N` | `n` / `N` | `find-next` / `find-prev` | Jump to next / previous search match |
+| `/` / `\` | `/` / `\` | `find` / `find-back` | Search messages forward / backward in current folder (`/` aliases `Ctrl+F`) |
+| `n` / `N` | `n` / `N` | `find-next` / `find-prev` | Step to next / previous match in the search direction and against it |
 | `Enter` | `Enter` | `open-message` | Open selected message in `[view]` (or switch to selected folder) |
 | `c` | `c` | `compose` | Compose a new message (alias for `Ctrl+N`) |
 | `r` / `R` | `r` / `R` | `reply` / `reply-all` | Reply to sender / reply to all recipients |
@@ -116,7 +116,7 @@ Tamlinux standard verbatim:
 | `Up` / `Down`, `k` / `j` | same | `line-up` / `line-down` | Scroll message body up / down one line |
 | `PageUp` / `PageDown`, `b` / `Space` | same | `page-up` / `page-down` | Scroll message body up / down one page |
 | `Home` / `End`, `g` / `G` | same | `buffer-start` / `buffer-end` | Jump to top / bottom of message |
-| `/`, `n`, `N` | same | `find`, `find-next`, `find-prev` | Search within message body and step through matches |
+| `/` / `\`, `n`, `N` | same | `find`, `find-back`, `find-next`, `find-prev` | Search within message body forward / backward and step through matches |
 | `J` / `K` | `J` / `K` | `next-message` / `prev-message` | Open next / previous message in the folder |
 | `Alt+J` / `Alt+K`, `]` / `[` | same | `next-part` / `prev-part` | Cycle to next / previous MIME part |
 | `H` | `H` | `toggle-headers` | Toggle full raw RFC 5322 headers |

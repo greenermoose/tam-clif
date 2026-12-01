@@ -1,6 +1,6 @@
 # P4: Threading, search, and mailbox actions
 
-- **Status:** in progress (0.4.0–0.4.1 done; 0.4.2 next)
+- **Status:** in progress (0.4.0–0.4.2 done; 0.4.3 next)
 - **Versions:** 0.4.0–0.4.4
 
 ## Goal
@@ -25,7 +25,7 @@ Manage high-volume inboxes and mailing lists effortlessly.
     (`threads`, `threads_collapsed`) accepted in this version and
     collapse state keyed by stable message identity.
 - **0.4.2:**
-  - Incremental search (`/`, `?`, `n`, `N`) and a bounded `:filter`
+  - Incremental search (`/`, `\`, `n`, `N`) and a bounded `:filter`
     predicate across headers and body, with a virtual filtered view;
     the full `:` ex-command bar arrives in `0.6.2`.
   - Search-first views may expose named queries over headers and bodies
