@@ -226,6 +226,9 @@ static void test_context_bindings(void)
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "*") == CLIF_INTENT_TOGGLE_FLAG);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "t") == CLIF_INTENT_TOGGLE_THREAD);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "v") == CLIF_INTENT_TOGGLE_MARK);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "V") == CLIF_INTENT_CYCLE_VIEW);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "V") == CLIF_INTENT_NONE);
+	CHECK(resolve_name(CLIF_CTX_COMPOSE, "V") == CLIF_INTENT_NONE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "c") == CLIF_INTENT_COMPOSE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "r") == CLIF_INTENT_REPLY);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "R") == CLIF_INTENT_REPLY_ALL);

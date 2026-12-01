@@ -107,7 +107,14 @@ Tamlinux standard verbatim:
 | `d` / `Delete` | `d` / `Delete` | `delete-message` | Move selected/marked messages to Trash (undoable via `Ctrl+Z`) |
 | `a` | `a` | `archive-message` | Move selected/marked messages to Archive (undoable via `Ctrl+Z`) |
 | `t` | `t` | `toggle-thread` | Collapse or expand the focused message thread |
+| `V` | `V` | `cycle-view` | Cycle the virtual mailbox view: all, unread, flagged |
 | `q` | `q` | `quit` | Quit `tam-clif` (alias for `Ctrl+Q`) |
+
+In the Folders pane, `/` (`Ctrl+F`) types a folder search-by-name
+query instead of a message search (`Enter` applies, `Escape` cancels
+typing or clears the filter). Virtual views compose with the 0.4.2
+`:filter` view and the 0.4.3 multi-select: `Ctrl+A` marks and bulk
+actions (`u`, `*`, `a`, `d`) stay inside the current view.
 
 ### `[view]` (MIME message pager)
 

@@ -208,9 +208,12 @@ INI
 
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
+echo "In Folders, / searches folders by name (Escape clears the filter)."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*, t (thread)."
 echo "v marks, Ctrl+A marks all, u/* flag the marked set, a archives,"
 echo "d trashes, Ctrl+Z undoes and Ctrl+Y redoes the last bulk action."
+echo "V cycles the virtual views: all, unread, flagged (select-all and"
+echo ":filter stay inside the current view)."
 echo "/ searches forward, \\ searches backward, n/N step through matches,"
 echo ":filter <text> shows only matches (Escape clears, :filter alone too)."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"

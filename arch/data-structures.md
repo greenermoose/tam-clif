@@ -255,3 +255,28 @@ onto the undo stack, each followed by a rescan-anchored refresh
 Trash resolve by folder id (`archive`/`trash`, `.Archive`/`.Trash`) or
 label, and refuse with a status note when the folder is missing; both
 stacks clear on mailbox switch.
+
+## Sidebar search and virtual views (0.4.4)
+
+`src/sidebar.{h,c}` holds the only sidebar state, ephemeral on
+`clif_session` (never in `clif_state`): a folder search-by-name
+projection (query plus matching account mailbox indices in account
+order) and a virtual mailbox view (`all`, `unread`, `flagged`) as
+cached message indices in natural row order. `/` (`find`, and the
+`Ctrl+F` alias) with Folders focus types a folder query into the
+shared prompt buffer instead of a message search; `Enter` applies it
+and `Escape` cancels typing or clears the filter, with focus back on
+Folders. `V` (`cycle-view`) rotates all -> unread -> flagged over the
+message list and snaps the cursor into the view only when it falls
+outside. View membership parses Maildir info flags straight from the
+basename (`clif_maildir_flags`), with no indexer, no I/O, and no
+derived cache: rescans recompute the rows, so flag renames by `mbsync`
+or bulk actions move messages between views on the next refresh.
+`:filter` predicates apply on top of the view, and `Ctrl+A` plus bulk
+actions resolve through the same projection, so they stay inside the
+visible rows. The layout draws the Folders pane through
+`struct clif_folder_filter` and the Messages pane through the view or
+filter rows; folder `j`/`k` steps through the filtered projection.
+Cursor, marks, collapse state, and the folder highlight stay keyed by
+stable identity across rescans, and the view resets to `all` on
+mailbox switch while the folder filter persists.

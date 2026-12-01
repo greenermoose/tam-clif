@@ -19,6 +19,7 @@
 #include "intent.h"
 #include "layout.h"
 #include "search.h"
+#include "sidebar.h"
 #include "thread.h"
 #include "view.h"
 
@@ -62,6 +63,7 @@ struct clif_session {
 	struct clif_view view;
 	struct clif_thread_tree threads;
 	struct clif_search search;
+	struct clif_sidebar sidebar;
 	struct clif_actions actions;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */

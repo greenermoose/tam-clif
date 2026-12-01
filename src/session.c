@@ -120,6 +120,7 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	clif_layout_compute(&s->layout, 24, 80, cfg);
 	clif_view_init(&s->view);
 	clif_search_init(&s->search);
+	clif_sidebar_init(&s->sidebar);
 	clif_actions_init(&s->actions);
 	s->running = true;
 	s->need_draw = true;
@@ -133,6 +134,7 @@ void clif_session_free(struct clif_session *s)
 	clif_thread_free(&s->threads);
 	clif_view_close(&s->view);
 	clif_search_free(&s->search);
+	clif_sidebar_free(&s->sidebar);
 	clif_actions_free(&s->actions);
 	clif_state_free(&s->state);
 }
@@ -221,7 +223,8 @@ static void ensure_viewport(struct clif_session *s,
 
 	if (!box || shown == 0)
 		return;
-	if (!s->threads.active && !s->search.filter_active) {
+	if (!s->threads.active && !s->search.filter_active &&
+	    !clif_sidebar_view_active(&s->sidebar)) {
 		clif_state_ensure_viewport(&s->state, box, shown);
 		return;
 	}
@@ -243,7 +246,8 @@ static void ensure_viewport(struct clif_session *s,
 
 static int move_message_cursor(struct clif_session *s, long step)
 {
-	if (!s->threads.active && !s->search.filter_active)
+	if (!s->threads.active && !s->search.filter_active &&
+	    !clif_sidebar_view_active(&s->sidebar))
 		return clif_state_move_cursor(&s->state, s->snapshot, step);
 
 	const struct clif_account *account =
@@ -294,7 +298,8 @@ static void describe_visible(struct clif_session *s)
 		return;
 	boxfd = clif_maildir_open(rootfd, box->id);
 	if (boxfd >= 0) {
-		if (s->threads.active || s->search.filter_active) {
+		if (s->threads.active || s->search.filter_active ||
+		    clif_sidebar_view_active(&s->sidebar)) {
 			size_t shown = shown_rows(s);
 			size_t start = s->state.viewport_top;
 			size_t total = list_count(s, box);
@@ -1004,6 +1009,7 @@ static int switch_folder(struct clif_session *s)
 	s->state.focus = CLIF_PANE_MESSAGES;
 	if (changed > 0) {
 		clif_search_clear(&s->search);
+		clif_sidebar_clear_view(&s->sidebar);
 		clif_actions_clear(&s->actions);
 		(void)clif_session_refresh_threads(s);
 	}
@@ -1034,36 +1040,14 @@ static void search_note(struct clif_session *s, const char *msg)
 }
 
 /* Display-order row count and mapping. With a :filter the rows are the
- * filtered message indices; otherwise the thread-visible rows, or
- * mailbox order when threading is off. */
-static size_t natural_count(const struct clif_session *s,
-                            const struct clif_mailbox *box)
-{
-	if (s->threads.active)
-		return s->threads.visible_count;
-	return box ? box->message_count : 0;
-}
-
-static size_t natural_msg_index(const struct clif_session *s,
-                                const struct clif_mailbox *box, size_t row)
-{
-	size_t mi;
-
-	if (s->threads.active) {
-		if (row >= s->threads.visible_count)
-			return box ? box->message_count : 0;
-		mi = s->threads.nodes[s->threads.visible[row]].msg_index;
-		return box && mi < box->message_count ? mi : box->message_count;
-	}
-	return row;
-}
-
+ * filtered message indices; otherwise the virtual mailbox view over the
+ * thread-visible rows (or mailbox order when threading is off). */
 static size_t list_count(const struct clif_session *s,
                          const struct clif_mailbox *box)
 {
 	if (s->search.filter_active)
 		return s->search.row_count;
-	return natural_count(s, box);
+	return clif_sidebar_view_count(&s->sidebar, box, &s->threads);
 }
 
 static size_t list_msg_index(const struct clif_session *s,
@@ -1077,7 +1061,8 @@ static size_t list_msg_index(const struct clif_session *s,
 		mi = s->search.rows[row];
 		return box && mi < box->message_count ? mi : box->message_count;
 	}
-	return natural_msg_index(s, box, row);
+	return clif_sidebar_view_index(&s->sidebar, box, &s->threads,
+	                               row);
 }
 
 /* Display row of the cursor in the current view; list_count when absent. */
@@ -1334,9 +1319,11 @@ static void recompute_view_search(struct clif_session *s)
 	}
 }
 
-/* Rebuild the :filter virtual view from the predicate over the natural
- * row order. The cursor snaps to the first row only when it falls
- * outside the view; otherwise it stays by stable filename. */
+/* Rebuild the :filter virtual view from the predicate over the virtual
+ * row order (thread-visible rows narrowed by the virtual mailbox view,
+ * or mailbox order when both are off). The cursor snaps to the first
+ * row only when it falls outside the view; otherwise it stays by
+ * stable filename. */
 static void recompute_filter_rows(struct clif_session *s)
 {
 	struct clif_search *se = &s->search;
@@ -1363,9 +1350,10 @@ static void recompute_filter_rows(struct clif_session *s)
 			boxfd = -1;
 		}
 	}
-	total = natural_count(s, box);
+	total = clif_sidebar_view_count(&s->sidebar, box, &s->threads);
 	for (i = 0; i < total; i++) {
-		size_t mi = natural_msg_index(s, box, i);
+		size_t mi = clif_sidebar_view_index(&s->sidebar, box,
+		                                     &s->threads, i);
 
 		if (mi >= box->message_count)
 			continue;
@@ -1387,30 +1375,41 @@ static void recompute_filter_rows(struct clif_session *s)
 		                            box->messages[se->rows[0]].filename);
 }
 
-/* Refresh matches after a rescan, flag rename, collapse toggle or folder
- * switch. Never moves the cursor except to keep it inside the filter. */
+/* Refresh matches after a rescan, flag rename, collapse toggle, folder
+ * switch or virtual-view change. Never moves the cursor except to keep
+ * it inside the filter. */
 static void research_after_refresh(struct clif_session *s)
 {
+	const struct clif_account *account = NULL;
+	const struct clif_mailbox *box = NULL;
+
+	if (s->snapshot) {
+		account = clif_state_account(&s->state, s->snapshot);
+		box = clif_state_mailbox(&s->state, account);
+	}
+	clif_sidebar_recompute_view(&s->sidebar, box, &s->threads);
 	if (s->search.filter_active)
 		recompute_filter_rows(s);
 	recompute_list_search(s);
 	recompute_view_search(s);
 }
 
-static void start_typing(struct clif_session *s, bool command, bool backward)
+static void start_typing(struct clif_session *s, bool command, bool backward,
+                         bool sidebar)
 {
 	struct clif_search *se = &s->search;
 
 	se->typing = true;
 	se->command = command;
 	se->backward = backward;
+	se->sidebar = sidebar && !command;
 	se->input_len = 0;
 	se->input[0] = '\0';
 	se->input_cursor = 0;
 	se->note[0] = '\0';
 	s->state.focus = CLIF_PANE_PROMPT;
 	s->need_draw = true;
-	if (!command) {
+	if (!command && !se->sidebar) {
 		recompute_list_search(s);
 		recompute_view_search(s);
 	}
@@ -1423,12 +1422,43 @@ static void stop_typing(struct clif_session *s)
 	s->need_draw = true;
 }
 
-/* Apply the prompt line: :filter commands, or landing a search. */
+/* Apply the prompt line: folder search-by-name, :filter commands,
+ * or landing a search. */
 static void apply_prompt(struct clif_session *s)
 {
 	struct clif_search *se = &s->search;
+	const struct clif_account *account;
 	const char *pred;
 
+	if (se->sidebar) {
+		se->sidebar = false;
+		if (se->input_len == 0) {
+			clif_sidebar_clear_filter(&s->sidebar);
+			search_note(s, "folders filter cleared");
+		} else if (clif_search_validate(se->input, se->input_len) !=
+		           0) {
+			search_note(s, "query too long");
+		} else {
+			snprintf(s->sidebar.query, sizeof s->sidebar.query,
+			         "%s", se->input);
+			s->sidebar.query_len = se->input_len;
+			s->sidebar.filter_active = true;
+			account = clif_state_account(&s->state, s->snapshot);
+			clif_sidebar_recompute_folders(&s->sidebar, account);
+			if (s->sidebar.folder_count == 0) {
+				search_note(s, "folders: no matches");
+			} else {
+				char note[64];
+
+				snprintf(note, sizeof note, "folders: %zu",
+				         s->sidebar.folder_count);
+				search_note(s, note);
+			}
+		}
+		stop_typing(s);
+		s->state.focus = CLIF_PANE_FOLDERS;
+		return;
+	}
 	if (se->command) {
 		if (strcmp(se->input, "filter") == 0) {
 			clif_search_clear_filter(se);
@@ -1682,7 +1712,7 @@ static void prompt_refreshed(struct clif_session *s)
 {
 	struct clif_search *se = &s->search;
 
-	if (se->command)
+	if (se->command || se->sidebar)
 		return;
 	recompute_list_search(s);
 	recompute_view_search(s);
@@ -1700,6 +1730,12 @@ static enum clif_key_action prompt_key(struct clif_session *s,
 		return CLIF_KEY_SEARCH;
 	case CLIF_INTENT_CANCEL_MODE:
 	case CLIF_INTENT_BREAK:
+		if (se->sidebar) {
+			se->sidebar = false;
+			stop_typing(s);
+			s->state.focus = CLIF_PANE_FOLDERS;
+			return CLIF_KEY_SEARCH;
+		}
 		if (!se->command)
 			clif_search_clear_search(se);
 		stop_typing(s);
@@ -1824,13 +1860,17 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	switch (intent) {
 	case CLIF_INTENT_FIND:
 		if (ctx == CLIF_CTX_MESSAGES || ctx == CLIF_CTX_VIEW) {
-			start_typing(s, false, false);
+			bool folders = s->state.focus == CLIF_PANE_FOLDERS;
+
+			start_typing(s, false, false, folders);
 			return CLIF_KEY_TEXT;
 		}
 		return CLIF_KEY_NONE;
 	case CLIF_INTENT_FIND_BACK:
 		if (ctx == CLIF_CTX_MESSAGES || ctx == CLIF_CTX_VIEW) {
-			start_typing(s, false, true);
+			bool folders = s->state.focus == CLIF_PANE_FOLDERS;
+
+			start_typing(s, false, true, folders);
 			return CLIF_KEY_TEXT;
 		}
 		return CLIF_KEY_NONE;
@@ -1843,10 +1883,17 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			return step_match(s, s->search.active_backward ? 1 : -1);
 		return CLIF_KEY_NONE;
 	case CLIF_INTENT_COMMAND_PROMPT:
-		start_typing(s, true, false);
+		start_typing(s, true, false, false);
 		return CLIF_KEY_TEXT;
 	case CLIF_INTENT_CANCEL_MODE:
 		if (ctx == CLIF_CTX_MESSAGES || ctx == CLIF_CTX_VIEW) {
+			if (s->state.focus == CLIF_PANE_FOLDERS &&
+			    s->sidebar.filter_active) {
+				clif_sidebar_clear_filter(&s->sidebar);
+				search_note(s, "folders filter cleared");
+				s->need_draw = true;
+				return CLIF_KEY_SEARCH;
+			}
 			if (s->search.filter_active) {
 				const struct clif_mailbox *box;
 				clif_search_clear_filter(&s->search);
@@ -1935,11 +1982,54 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			return CLIF_KEY_MOVE;
 		}
 		if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
+			const struct clif_account *faccount;
+			size_t ftotal, fat, fto, fai;
+
 			if (intent != CLIF_INTENT_LINE_UP &&
 			    intent != CLIF_INTENT_LINE_DOWN)
 				return CLIF_KEY_NONE;
-			if (clif_state_move_folder(&s->state, s->snapshot, step) > 0)
-				s->need_draw = true;
+			faccount = clif_state_account(&s->state,
+			                                s->snapshot);
+			if (!faccount || faccount->mailbox_count == 0)
+				return CLIF_KEY_NONE;
+			ftotal = clif_sidebar_folder_count(&s->sidebar,
+			                                     faccount);
+			if (ftotal == 0)
+				return CLIF_KEY_MOVE;
+			fat = ftotal;
+			for (size_t i = 0; i < ftotal; i++) {
+				fai = clif_sidebar_folder_index(
+					&s->sidebar, faccount, i);
+				if (fai < faccount->mailbox_count &&
+				    s->state.folder_id &&
+				    strcmp(s->state.folder_id,
+				           faccount->mailboxes[fai].id) == 0) {
+					fat = i;
+					break;
+				}
+			}
+			if (fat > ftotal - 1) {
+				fto = step == LONG_MAX ? ftotal - 1 : 0;
+			} else if (step < 0) {
+				size_t up = step == LONG_MIN ?
+					fat : (size_t)-step;
+
+				fto = up >= fat ? 0 : fat - up;
+			} else {
+				size_t down = (size_t)step;
+
+				fto = down >= ftotal - 1 - fat ?
+					ftotal - 1 : fat + down;
+			}
+			if (fto != fat) {
+				fai = clif_sidebar_folder_index(
+					&s->sidebar, faccount, fto);
+				if (fai < faccount->mailbox_count &&
+				    clif_state_set_folder(
+					    &s->state, s->snapshot,
+					    faccount->mailboxes[fai].id) == 0)
+					s->need_draw = true;
+			}
 			return CLIF_KEY_MOVE;
 		}
 		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot) {
@@ -1960,6 +2050,40 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 			return CLIF_KEY_THREAD;
 		}
 		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_CYCLE_VIEW: {
+		const struct clif_account *vaccount;
+		const struct clif_mailbox *vbox;
+		enum clif_view_mode vmode;
+		char vnote[64];
+
+		if (s->state.focus != CLIF_PANE_MESSAGES || !s->snapshot ||
+		    s->view.open)
+			return CLIF_KEY_NONE;
+		vaccount = clif_state_account(&s->state, s->snapshot);
+		vbox = clif_state_mailbox(&s->state, vaccount);
+		if (!vbox)
+			return CLIF_KEY_NONE;
+		vmode = clif_sidebar_cycle(&s->sidebar);
+		research_after_refresh(s);
+		if (vmode != CLIF_VIEW_ALL &&
+		    cursor_row(s, vbox) >= list_count(s, vbox) &&
+		    s->sidebar.vrow_count > 0) {
+			size_t mi = s->sidebar.vrows[0];
+
+			if (mi < vbox->message_count)
+				(void)clif_state_set_cursor(
+					&s->state, s->snapshot,
+					vbox->messages[mi].filename);
+		}
+		ensure_viewport(s, vbox);
+		describe_visible(s);
+		snprintf(vnote, sizeof vnote, "view: %s (%zu)",
+		         clif_sidebar_view_name(vmode), list_count(s, vbox));
+		search_note(s, vnote);
+		s->need_draw = true;
+		return CLIF_KEY_SEARCH;
+	}
 
 	case CLIF_INTENT_TOGGLE_MARK: {
 		const struct clif_account *account;
@@ -2122,9 +2246,35 @@ static void append_search_status(const struct clif_session *s, char *status,
 	if (used >= size)
 		return;
 	if (se->typing) {
+		if (se->sidebar) {
+			snprintf(status + used, size - used, " folders:/%s",
+			         se->input);
+			return;
+		}
 		dir = se->command ? ':' : (se->backward ? '\\' : '/');
 		snprintf(status + used, size - used, " %c%s", dir, se->input);
 		return;
+	}
+	if (s->sidebar.filter_active) {
+		snprintf(status + used, size - used, " | folders:%.100s %zu",
+		         s->sidebar.query, s->sidebar.folder_count);
+		used = strlen(status);
+		if (used >= size)
+			return;
+	}
+	if (clif_sidebar_view_active(&s->sidebar)) {
+		const struct clif_account *vaccount =
+			clif_state_account(&s->state, s->snapshot);
+		const struct clif_mailbox *vbox =
+			clif_state_mailbox(&s->state, vaccount);
+
+		snprintf(status + used, size - used, " | view:%s %zu",
+		         clif_sidebar_view_name(s->sidebar.view),
+		         clif_sidebar_view_count(&s->sidebar, vbox,
+		                                 &s->threads));
+		used = strlen(status);
+		if (used >= size)
+			return;
 	}
 	if (se->filter_active) {
 		snprintf(status + used, size - used, " | filter:%.100s %zu",
@@ -2155,8 +2305,16 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 		clif_state_mailbox(&s->state, account);
 	struct clif_msg_filter view_filter = { s->search.rows,
 	                                       s->search.row_count };
+	struct clif_msg_filter virtual_filter = { s->sidebar.vrows,
+	                                          s->sidebar.vrow_count };
 	const struct clif_msg_filter *filter =
-		s->search.filter_active ? &view_filter : NULL;
+		s->search.filter_active ? &view_filter :
+		clif_sidebar_view_active(&s->sidebar) ? &virtual_filter :
+		NULL;
+	struct clif_folder_filter folder_view = { s->sidebar.folders,
+	                                          s->sidebar.folder_count };
+	const struct clif_folder_filter *folder_filter =
+		s->sidebar.filter_active ? &folder_view : NULL;
 	char status[512];
 	int len;
 
@@ -2186,8 +2344,8 @@ static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
 	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
 		return -1;
 	if (clif_layout_draw(&s->layout, &s->display, &s->state,
-	                     snapshot, &s->view, &s->threads, filter, status,
-	                     tty_sink, s) < 0)
+	                     snapshot, &s->view, &s->threads, filter,
+	                     folder_filter, status, tty_sink, s) < 0)
 		return -1;
 	if (framed && tam_tty_frame_end(&s->tty) < 0)
 		return -1;

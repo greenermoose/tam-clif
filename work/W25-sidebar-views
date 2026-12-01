@@ -1,0 +1,57 @@
+W25 SIDEBAR SEARCH AND VIRTUAL VIEWS
+
+Date: 2026-12-01
+AI harness: Muse Code
+AI model: Muse Spark (Meta)
+Continues: W24
+
+GUIDANCE
+
+  Fred: 0.4.4 plan shown in tam-view, then "Approved. Proceed."
+
+DONE
+
+  - src/sidebar.{h,c} (new): folder search-by-name projection
+    (query plus matching mailbox indices) and virtual mailbox views
+    (all/unread/flagged) as cached message indices; membership parses
+    Maildir info flags from the basename, no indexer, no I/O.
+  - src/session.{h,c}: ephemeral sidebar state on clif_session; /
+    and Ctrl+F with Folders focus type a folder query (shared prompt
+    buffer, se->sidebar), V cycles the view with cursor snap-in,
+    Escape clears the folder filter first, folder j/k steps through
+    the projection, :filter applies on top of the view, view resets
+    to all on mailbox switch; cursor, marks, collapse and folder
+    highlight stay keyed by stable identity.
+  - src/intent.{h,c}: cycle-view intent (M_MSG), V binding in
+    [messages]; src/layout.{h,c}: Folders-pane folder filter drawn
+    through struct clif_folder_filter.
+  - tests/test_sidebar.c: view predicate, cycle order, folder search
+    keys/movement/cancel, per-view movement, view-scoped Ctrl+A,
+    :filter composition, rescan stability, folder-switch reset,
+    pager refusal, folder-filter render. test_intent.c covers V
+    resolution; test_layout.c carries the new draw argument.
+  - Docs: keybindings.md V row plus Folders-search note,
+    arch/data-structures.md 0.4.4 section, playpen/try.sh sidebar
+    and V hints; VERSION 0.4.4, roadmap and P4 plan status flipped
+    to done, WHATNOW revised.
+  - make check (plain) passes; make test (plain + ASan/UBSan)
+    passes, sanitizer leg run outside the sandbox.
+
+FAILED
+
+  - First build: session.c natural_count/natural_msg_index unused
+    after the view layer moved in (removed).
+  - First test run: 2 failures, j stepped past the unread view;
+    move_message_cursor fast path missed the view check (fixed).
+  - A sed adding the layout draw argument mangled test_layout.c
+    through & expansion; reverted and redone with \&.
+
+HANDOFF
+
+  - 0.4.4 sidebar and virtual views done on dev, uncommitted.
+    P1-P4 done; next is P5 0.5.0 compose buffers and templates.
+  - Fred tries the build: sh playpen/try.sh, / folder search in
+    Folders with Escape, V all/unread/flagged, Ctrl+A inside a
+    view, :filter inside a view, folder switch resetting the view,
+    and collapse interplay (t) to confirm cursor, marks and
+    collapse state survive rescan.

@@ -28,10 +28,13 @@
 
 struct clif_search {
 	/* Prompt input mode: '/' or '\' types a search query, ':' types
-	 * a command. Backslash direction is kept while typing. */
+	 * a command. Backslash direction is kept while typing. The
+	 * sidebar flag types a folder search-by-name query instead of a
+	 * message search; the applied folder filter lives on clif_sidebar. */
 	bool typing;
 	bool command;
 	bool backward;
+	bool sidebar;
 	char input[CLIF_SEARCH_QUERY_MAX + 1];
 	size_t input_len;
 	size_t input_cursor;

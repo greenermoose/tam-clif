@@ -4,11 +4,9 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.4.3` (branch `dev`)
+- **Current version:** `0.4.4` (branch `dev`)
 - **Progress:** P1 and P2 accepted through 0.2.5. P3 done (0.3.0–0.3.3).
-  P4 in progress: 0.4.0 intent dispatch, 0.4.1 JWZ-style threading,
-  0.4.2 incremental search and `:filter`, and 0.4.3 multi-select and
-  undoable Maildir actions done; next: 0.4.4 sidebar and virtual views
+  P4 done (0.4.0–0.4.4); next: P5 compose and send (0.5.0)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -26,7 +24,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **P1** | 0.1.0–0.1.5 | Build/sanitizer harness, INI config, `tam_tty` multi-pane compositor, state ownership, terminal foundations | [P1-foundation.md](plans/P1-foundation.md) | Done |
 | **P2** | 0.2.0–0.2.5 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Done |
 | **P3** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Done |
-| **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | In progress |
+| **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Done |
 | **P5** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | Planned |
 | **P6** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P6-async-and-commands.md](plans/P6-async-and-commands.md) | Planned |
 | **P7** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P7-hardening.md](plans/P7-hardening.md) | Planned |
@@ -118,7 +116,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.4.1** | JWZ-style threading: `Message-ID`, `References`, `In-Reply-To`, subject fallback, cycle and broken-reference handling, collapsible trees and stable collapse state | Done |
 | **0.4.2** | Incremental search and `:filter`: `/`, `\`, `n`, `N`, bounded header/body matcher and virtual filtered view; full ex-command bar arrives in `0.6.2` | Done |
 | **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Done |
-| **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Planned |
+| **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Done |
 
 ### Phase P5: Composition, templates, and sending (0.5.0–0.5.4) — [P5-compose-and-send.md](plans/P5-compose-and-send.md)
 

@@ -1,34 +1,33 @@
 WHATNOW
 
-What tam-clif is doing now and what comes next. Read this first.
+What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W24
+Updated: 2026-12-01, with W25
 
 
 STATE
 
-  0.4.3 implemented on dev, uncommitted (W24). P1, P2 and P3 done;
-  P4 in progress (0.4.0–0.4.3 done). src/actions.{h,c} adds bounded
-  undo/redo stacks of rename batches; v flips the cursor mark, Ctrl+A
-  marks the current thread/filtered view, u/* flag the marked set
-  (cursor fallback), a/d move it to Archive/Trash, and Ctrl+Z/Ctrl+Y
-  undo/redo through confined atomic renames. libtam 0.20.7 minimum.
+  0.4.4 implemented on dev, uncommitted (W25). P1, P2, P3 and P4
+  done. src/sidebar.{h,c} adds folder search-by-name and virtual
+  mailbox views (all/unread/flagged) from Maildir flags alone; /
+  in Folders types a name query, V cycles the view, Ctrl+A and
+  :filter stay inside the visible rows. libtam 0.20.7 minimum.
 
 
 NEXT
 
-  1. 0.4.4 in plans/P4-threading-and-search.md: sidebar and virtual
-     views with folder search-by-name, no notmuch/Xapian/SQLite
-     dependency.
+  1. 0.5.0 in plans/P5-compose-and-send.md: compose buffers and
+     templates (new, reply, reply-all, forward, edit-draft).
 
 
 WAITING FOR FRED
 
-  Try 0.4.3: sh playpen/try.sh, v and Ctrl+A marking, u/* flagging,
-  a/d archive/trash with Ctrl+Z/Ctrl+Y, :filter-scoped select-all,
-  and collapse interplay (t) to confirm cursor, marks and collapse
-  state survive rescan. Covers the 0.4.1–0.4.2 ground too.
+  Try 0.4.4: sh playpen/try.sh, / folder search in Folders with
+  Escape, V all/unread/flagged, Ctrl+A inside a view, :filter
+  inside a view, folder switch resetting the view to all, and
+  collapse interplay (t) to confirm cursor, marks and collapse
+  state survive rescan. Covers the 0.4.1–0.4.3 ground too.
 
 
 WATCH OUT
@@ -39,6 +38,14 @@ WATCH OUT
   - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
   - binds.ini stays unprobed until P6.
+  - V cycles views only in [messages] with the pager closed; the
+    view resets to all on mailbox switch while the folder filter
+    persists across folders.
+  - Sidebar typing shares the prompt buffer (search.sidebar);
+    prompt edits stay out of the list/pager search while it is set.
+  - Virtual rows recompute from flags on every refresh, so flag
+    renames move messages between views; cursor snaps in only when
+    it falls outside.
   - S saves into "." on purpose: : takes search and :filter input
     since 0.4.2, but a destination picker still waits for
     P6-adjacent work. Archive/Trash resolve by folder id or label;
@@ -48,19 +55,20 @@ WATCH OUT
     mailbox switch.
   - The snapshot structs in state.h are initialized positionally in
     session.c and the tests; a new field breaks -Werror there.
-  - Tests that check described labels set TZ=UTC; dates in labels are
-    local time.
-  - struct clif_header is about 40 KiB; allocate it, do not put it on
-    the stack.
+  - Tests that check described labels set TZ=UTC; dates in labels
+    are local time.
+  - struct clif_header is about 40 KiB; allocate it, do not put it
+    on the stack.
   - clif_account.maildir holds the configured root for refresh; free
     it with the account. Demo and fixture accounts leave it NULL.
   - folder_id is the Folders highlight; mailbox_id is the open folder.
     Enter copies folder_id to mailbox_id and refreshes.
   - clif_raw.total is bytes held; len stays header-only. MIME needs
     clif_raw_load_full so total covers the body.
-  - View, thread-tree, search and filter state live on clif_session
-    (ephemeral); only stable collapse overrides (thread_toggles)
-    live on clif_state, and the cursor always resolves by key.
+  - View, thread-tree, search, filter, sidebar and action state live
+    on clif_session (ephemeral); only stable collapse overrides
+    (thread_toggles) live on clif_state, and the cursor always
+    resolves by key.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).

@@ -82,6 +82,7 @@ static const struct clif_intent_spec intent_specs[] = {
 	{ CLIF_INTENT_DELETE_MESSAGE,  "delete-message",  M_MSG },
 	{ CLIF_INTENT_ARCHIVE_MESSAGE, "archive-message", M_MSG },
 	{ CLIF_INTENT_TOGGLE_THREAD,   "toggle-thread",   M_MSG },
+	{ CLIF_INTENT_CYCLE_VIEW,      "cycle-view",      M_MSG },
 	{ CLIF_INTENT_NEXT_MESSAGE,    "next-message",    M_VIEW },
 	{ CLIF_INTENT_PREV_MESSAGE,    "prev-message",    M_VIEW },
 	{ CLIF_INTENT_NEXT_PART,       "next-part",       M_VIEW },
@@ -205,6 +206,7 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_DELETE,    0, CLIF_INTENT_DELETE_MESSAGE),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'a',               0, CLIF_INTENT_ARCHIVE_MESSAGE),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 't',               0, CLIF_INTENT_TOGGLE_THREAD),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'V',               0, CLIF_INTENT_CYCLE_VIEW),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'q',               0, CLIF_INTENT_QUIT),
 
 	/* [view] */
