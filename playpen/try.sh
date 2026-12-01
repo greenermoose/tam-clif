@@ -51,8 +51,12 @@ two="$work/mail/work"
 mailbox "$one"
 mailbox "$one/.Lists.Tamlinux"
 mailbox "$one/.Receipts"
+mailbox "$one/.Archive"
+mailbox "$one/.Trash"
 mailbox "$two"
 mailbox "$two/.Projects"
+mailbox "$two/.Archive"
+mailbox "$two/.Trash"
 
 i=1
 while [ "$i" -le 80 ]; do
@@ -102,15 +106,15 @@ multipart_alt() {
 		printf 'MIME-Version: 1.0\n'
 		printf 'Content-Type: multipart/alternative; boundary="bnd"\n'
 		printf '\n'
-		printf '--bnd\n'
+		printf '%s\n' '--bnd'
 		printf 'Content-Type: text/plain; charset=utf-8\n'
 		printf '\n'
 		printf 'Plain part: open with Enter, cycle with ] and [.\n'
-		printf '--bnd\n'
+		printf '%s\n' '--bnd'
 		printf 'Content-Type: text/html; charset=utf-8\n'
 		printf '\n'
 		printf '<p>HTML part (filtered by cat in playpen)</p>\n'
-		printf '--bnd--\n'
+		printf '%s\n' '--bnd--'
 	} > "$file"
 }
 multipart_alt
@@ -205,6 +209,8 @@ INI
 echo "Made-up store in $work (removed when tam-clif quits)."
 echo "Tab to Folders, j/k to move, Enter to open a folder."
 echo "In Messages: Up/Down, j/k, Home/End, PageUp/PageDown, u/*, t (thread)."
+echo "v marks, Ctrl+A marks all, u/* flag the marked set, a archives,"
+echo "d trashes, Ctrl+Z undoes and Ctrl+Y redoes the last bulk action."
 echo "/ searches forward, \\ searches backward, n/N step through matches,"
 echo ":filter <text> shows only matches (Escape clears, :filter alone too)."
 echo "Enter or Ctrl+O opens the pager; j/k scroll, ]/[ parts, H headers,"

@@ -14,6 +14,7 @@
 #include <tam_key.h>
 #include <tam_tty.h>
 
+#include "actions.h"
 #include "config.h"
 #include "intent.h"
 #include "layout.h"
@@ -40,7 +41,9 @@ enum clif_key_action {
 	CLIF_KEY_SAVE,		/* view: S / Ctrl+S save the current part */
 	CLIF_KEY_THREAD,	/* messages: t collapse or expand a thread */
 	CLIF_KEY_SEARCH,	/* search/filter state changed (/, \, n, N, :filter, Escape) */
-	CLIF_KEY_TEXT		/* prompt input buffer edited */
+	CLIF_KEY_TEXT,		/* prompt input buffer edited */
+	CLIF_KEY_MARK,		/* messages: selection marks changed (v, Ctrl+A) */
+	CLIF_KEY_ACTION		/* messages: bulk mutation, undo or redo applied */
 };
 
 struct clif_display {
@@ -59,6 +62,7 @@ struct clif_session {
 	struct clif_view view;
 	struct clif_thread_tree threads;
 	struct clif_search search;
+	struct clif_actions actions;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.
 	 * NULL in key tests. */
 	struct clif_snapshot *snapshot;

@@ -3,33 +3,32 @@ WHATNOW
 What tam-clif is doing now and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W23
+Updated: 2026-12-01, with W24
 
 
 STATE
 
-  0.4.2 implemented on dev, uncommitted (W23). P1, P2 and P3 done;
-  P4 in progress (0.4.0–0.4.2 done). src/search.c adds bounded
-  incremental search (/ forward, \ backward, n/N step with wrap) over
-  labels, decoded headers and body, plus a :filter virtual view; the
-  prompt pane takes search and :filter input, and Escape clears back
-  to the full list. Threading (W22) unchanged. libtam 0.20.7 minimum.
+  0.4.3 implemented on dev, uncommitted (W24). P1, P2 and P3 done;
+  P4 in progress (0.4.0–0.4.3 done). src/actions.{h,c} adds bounded
+  undo/redo stacks of rename batches; v flips the cursor mark, Ctrl+A
+  marks the current thread/filtered view, u/* flag the marked set
+  (cursor fallback), a/d move it to Archive/Trash, and Ctrl+Z/Ctrl+Y
+  undo/redo through confined atomic renames. libtam 0.20.7 minimum.
 
 
 NEXT
 
-  1. 0.4.3 in plans/P4-threading-and-search.md: multi-select (v,
-     Ctrl+A) and undoable Maildir actions (read/unread, flag,
-     archive, move, trash) through atomic renames with an undo stack,
-     cursor/marks/collapse stable across rescan.
+  1. 0.4.4 in plans/P4-threading-and-search.md: sidebar and virtual
+     views with folder search-by-name, no notmuch/Xapian/SQLite
+     dependency.
 
 
 WAITING FOR FRED
 
-  Try 0.4.2: sh playpen/try.sh, / and \ search with n/N stepping,
-  :filter and Escape, collapse interplay (t), and flag toggles to
-  confirm matches and collapse state survive rescan. Covers the
-  0.4.1 threading ground too.
+  Try 0.4.3: sh playpen/try.sh, v and Ctrl+A marking, u/* flagging,
+  a/d archive/trash with Ctrl+Z/Ctrl+Y, :filter-scoped select-all,
+  and collapse interplay (t) to confirm cursor, marks and collapse
+  state survive rescan. Covers the 0.4.1–0.4.2 ground too.
 
 
 WATCH OUT
@@ -42,7 +41,11 @@ WATCH OUT
   - binds.ini stays unprobed until P6.
   - S saves into "." on purpose: : takes search and :filter input
     since 0.4.2, but a destination picker still waits for
-    P6-adjacent work.
+    P6-adjacent work. Archive/Trash resolve by folder id or label;
+    a missing folder refuses with a status note.
+  - Bulk moves keep basenames: a colliding destination refuses with
+    EEXIST and the batch rolls back; undo/redo stacks clear on
+    mailbox switch.
   - The snapshot structs in state.h are initialized positionally in
     session.c and the tests; a new field breaks -Werror there.
   - Tests that check described labels set TZ=UTC; dates in labels are

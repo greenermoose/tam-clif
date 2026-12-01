@@ -4,11 +4,11 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.4.2` (branch `dev`)
+- **Current version:** `0.4.3` (branch `dev`)
 - **Progress:** P1 and P2 accepted through 0.2.5. P3 done (0.3.0–0.3.3).
-  P4 in progress: 0.4.0 intent dispatch, 0.4.1 JWZ-style threading, and
-  0.4.2 incremental search and `:filter` done; next: 0.4.3 multi-select
-  and undoable Maildir actions
+  P4 in progress: 0.4.0 intent dispatch, 0.4.1 JWZ-style threading,
+  0.4.2 incremental search and `:filter`, and 0.4.3 multi-select and
+  undoable Maildir actions done; next: 0.4.4 sidebar and virtual views
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -117,7 +117,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.4.0** | Intent dispatch and context guards: built-in action names for the four contexts and prompt, universal `Ctrl` map, forbidden `Alt+[`/`Alt+]`/VT chords refused; `binds.ini` stays in P6 | Done |
 | **0.4.1** | JWZ-style threading: `Message-ID`, `References`, `In-Reply-To`, subject fallback, cycle and broken-reference handling, collapsible trees and stable collapse state | Done |
 | **0.4.2** | Incremental search and `:filter`: `/`, `\`, `n`, `N`, bounded header/body matcher and virtual filtered view; full ex-command bar arrives in `0.6.2` | Done |
-| **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Planned |
+| **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Done |
 | **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Planned |
 
 ### Phase P5: Composition, templates, and sending (0.5.0–0.5.4) — [P5-compose-and-send.md](plans/P5-compose-and-send.md)

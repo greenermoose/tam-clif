@@ -1,0 +1,56 @@
+W24 MULTI-SELECT AND UNDOABLE ACTIONS
+
+Date: 2026-12-01
+AI harness: Muse Code 1.4.25
+AI model: Muse Spark (Meta)
+Continues: W23
+
+GUIDANCE
+
+  Fred: "do the next work slice of tam-clif" -> 0.4.3 plan reviewed in
+  tam-view, then "Approved. Proceed."
+
+DONE
+
+  - src/actions.{h,c}: bounded undo/redo stacks of rename batches
+    (1024 msgs, 32 depth, oldest drops), plus confined move_as
+    (same-basename rename between two open mailbox fds, :2, to cur/,
+    else new/, EEXIST on collision, EINVAL on unsafe names).
+  - src/session.{h,c}: v toggles the cursor mark, Ctrl+A marks the
+    current thread/filtered view, u/* bulk-toggle read/flag on the
+    marked set (cursor fallback), a/d move to Archive/Trash
+    (id, then .Archive/.Trash, then label; missing folder refuses),
+    Ctrl+Z/Ctrl+Y undo/redo one batch with a rescan-anchored refresh;
+    mid-batch failure rolls back and reports; stacks clear on folder
+    switch. New CLIF_KEY_MARK/CLIF_KEY_ACTION; no-maildir toggles are
+    now no-ops (test_session updated).
+  - tests/test_actions.c: mark toggle, select-all + bulk flag with
+    undo/redo/redo-clear, archive round-trip, delete cursor fallback,
+    missing folders and empty stacks, collision rollback, rescan
+    stability, :filter-scoped select-all, collapse survival, move_as
+    validation, stack limits. Makefile wires actions.c/test_actions.
+  - Docs: arch/data-structures.md 0.4.3 section, playpen/try.sh
+    Archive/Trash folders and action hints (keybindings.md already
+    carried the 0.4.3 rows); VERSION 0.4.3, roadmap and P4 plan
+    status, WHATNOW revised.
+  - make check (plain) passes, including the new tests (also under
+    TZ=UTC).
+
+FAILED
+
+  - First thread-collapse fixture duplicated Message-ID headers so the
+    reply never joined the thread; the fixture now writes one id per
+    message. Flag-letter order is ASCII (FS, not SF) in one fixture.
+
+HANDOFF
+
+  - 0.4.3 multi-select and undoable actions done on dev, uncommitted.
+    Next is 0.4.4 sidebar and virtual views.
+  - Fred tries the build: sh playpen/try.sh, v and Ctrl+A marking,
+    u/* flagging, a/d with Ctrl+Z/Ctrl+Y, :filter-scoped select-all,
+    collapse interplay, rescan stability.
+  - Sanitizer leg (make test) ran outside the sandbox after this
+    record was written: all pass, including test_actions.
+  - Follow-up: try.sh hit a pre-existing bug (printf '--bnd' fails
+    under this sh); fixed to printf '%s\n' '--bnd' (3 lines) and
+    dry-ran the script non-interactively to exit 0.

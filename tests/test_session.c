@@ -198,13 +198,13 @@ static void test_navigation(void)
 		CHECK(clif_state_cursor_index(&s.state, &boxes[0]) == (size_t)want);
 	}
 
-	/* u and * report FLAG even without a maildir path to rename. */
+	/* u and * are no-ops without a maildir path to rename (0.4.3). */
 	tam_key_init(&p);
 	CHECK(tam_key_feed(&p, "u*", 2) == 2);
 	CHECK(tam_key_next(&p, &ev) == 1);
-	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FLAG);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
 	CHECK(tam_key_next(&p, &ev) == 1);
-	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_FLAG);
+	CHECK(clif_session_key(&s, &ev) == CLIF_KEY_NONE);
 	clif_state_free(&s.state);
 	clif_config_free(&cfg);
 }
@@ -703,7 +703,7 @@ static void test_thread_keys(void)
 	CHECK(strcmp(s.state.cursor_key, "1700000100.M1.h") == 0);
 
 	/* Flagging the collapsed root triggers rename + rescan; collapse survives. */
-	CHECK(clif_session_key(&s, &flag) == CLIF_KEY_FLAG);
+	CHECK(clif_session_key(&s, &flag) == CLIF_KEY_ACTION);
 	CHECK(s.threads.visible_count == 2);
 
 	/* Moving down skips collapsed child and lands on solo t3. */

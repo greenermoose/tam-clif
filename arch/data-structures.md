@@ -233,3 +233,25 @@ layout draws through `struct clif_msg_filter`; the cursor snaps to the
 first row only when it falls outside. Rescans, flag renames, and
 collapse toggles recompute matches and rows without moving the cursor,
 which always resolves by stable Maildir key.
+
+## Multi-select and undoable actions (0.4.3)
+
+`src/actions.{h,c}` holds the only undo state, ephemeral on
+`clif_session` (never in `clif_state`): bounded undo and redo stacks of
+batches, each batch recording per-message before/after locations (box
+id plus basename). `v` (`toggle-mark`) flips the cursor row's mark and
+`Ctrl+A` (`select-all`) marks every row of the current thread/filtered
+view; both are pure `clif_state` changes with no I/O. Bulk flag
+toggles (`u`/`\*`), archive (`a`), and trash (`d`) resolve the marked
+set in view order, or the cursor message when nothing is marked, then
+rename through confined helpers: flags via `clif_maildir_set_flags`,
+moves via `clif_action_move_as` (same-basename rename between two open
+mailbox fds, destination `cur/` or `new/` by `:2,` suffix, collisions
+refused with `EEXIST`). Mid-batch failure rolls the applied prefix back
+and reports instead of pushing; undo (`Ctrl+Z`) walks the batch
+backward onto the redo stack and redo (`Ctrl+Y`) walks it forward back
+onto the undo stack, each followed by a rescan-anchored refresh
+(cursor, marks, collapse state, threads, search, labels). Archive and
+Trash resolve by folder id (`archive`/`trash`, `.Archive`/`.Trash`) or
+label, and refuse with a status note when the folder is missing; both
+stacks clear on mailbox switch.

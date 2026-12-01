@@ -39,6 +39,7 @@ static size_t list_msg_index(const struct clif_session *s,
                              const struct clif_mailbox *box, size_t row);
 static size_t cursor_row(const struct clif_session *s,
                          const struct clif_mailbox *box);
+static void search_note(struct clif_session *s, const char *msg);
 static void recompute_view_search(struct clif_session *s);
 static void research_after_refresh(struct clif_session *s);
 
@@ -119,6 +120,7 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	clif_layout_compute(&s->layout, 24, 80, cfg);
 	clif_view_init(&s->view);
 	clif_search_init(&s->search);
+	clif_actions_init(&s->actions);
 	s->running = true;
 	s->need_draw = true;
 	s->clear_screen = true;
@@ -131,6 +133,7 @@ void clif_session_free(struct clif_session *s)
 	clif_thread_free(&s->threads);
 	clif_view_close(&s->view);
 	clif_search_free(&s->search);
+	clif_actions_free(&s->actions);
 	clif_state_free(&s->state);
 }
 
@@ -424,69 +427,557 @@ static int toggle_thread(struct clif_session *s)
 	return 1;
 }
 
-/* Toggle Seen or Flagged on the cursor message and refresh the mailbox. */
-static int toggle_cursor_flag(struct clif_session *s, unsigned flag)
+/* ---- 0.4.3 multi-select and undoable Maildir actions ---- */
+
+static void free_names(char **names, size_t count)
+{
+	if (!names)
+		return;
+	for (size_t i = 0; i < count; i++)
+		free(names[i]);
+	free(names);
+}
+
+/* Copy the bulk-action targets in view order: every marked message, or
+ * the cursor message when nothing is marked. Returns the count, or -1
+ * on allocation failure. The caller frees each entry and the vector. */
+static int resolve_targets(struct clif_session *s,
+                           const struct clif_mailbox *box, char ***out)
+{
+	size_t total, marked = 0, kept = 0, mi;
+	char **names = NULL;
+
+	*out = NULL;
+	if (!box || box->message_count == 0)
+		return 0;
+	total = list_count(s, box);
+	for (size_t i = 0; i < total; i++) {
+		mi = list_msg_index(s, box, i);
+		if (mi < box->message_count &&
+		    clif_state_is_marked(&s->state, box->messages[mi].filename))
+			marked++;
+	}
+	if (marked == 0) {
+		mi = clif_state_cursor_index(&s->state, box);
+		if (mi >= box->message_count)
+			return 0;
+		marked = 1;
+	}
+	if (marked > CLIF_ACTION_MSGS_MAX) {
+		marked = CLIF_ACTION_MSGS_MAX;
+		search_note(s, "first 1024 marked messages used");
+	}
+	names = malloc(marked * sizeof *names);
+	if (!names)
+		return -1;
+	if (marked == 1) {
+		/* Cursor fallback: exactly one target. */
+		mi = clif_state_cursor_index(&s->state, box);
+		if (mi >= box->message_count) {
+			free(names);
+			return 0;
+		}
+		names[0] = strdup(box->messages[mi].filename);
+		if (!names[0]) {
+			free(names);
+			return -1;
+		}
+		*out = names;
+		return 1;
+	}
+	for (size_t i = 0; i < total && kept < marked; i++) {
+		mi = list_msg_index(s, box, i);
+		if (mi >= box->message_count ||
+		    !clif_state_is_marked(&s->state, box->messages[mi].filename))
+			continue;
+		names[kept] = strdup(box->messages[mi].filename);
+		if (!names[kept]) {
+			free_names(names, kept);
+			return -1;
+		}
+		kept++;
+	}
+	*out = names;
+	return (int)kept;
+}
+
+/* Refresh the active mailbox plus one other box, then re-anchor cursor,
+ * marks, collapse state, threads, search and the visible labels. */
+static void refresh_after_action(struct clif_session *s, const char *other_box)
+{
+	const struct clif_account *account =
+		clif_state_account(&s->state, s->snapshot);
+	const struct clif_mailbox *mbox;
+
+	if (!account)
+		return;
+	if (s->state.mailbox_id)
+		(void)clif_accounts_refresh_mailbox(s->snapshot, account->id,
+		                                    s->state.mailbox_id);
+	if (other_box && (!s->state.mailbox_id ||
+	                  strcmp(other_box, s->state.mailbox_id) != 0))
+		(void)clif_accounts_refresh_mailbox(s->snapshot, account->id,
+		                                    other_box);
+	(void)clif_state_reconcile(&s->state, s->snapshot);
+	(void)clif_session_refresh_threads(s);
+	research_after_refresh(s);
+	mbox = clif_state_mailbox(&s->state, account);
+	ensure_viewport(s, mbox);
+	describe_visible(s);
+}
+
+/* Refresh every box named in a batch (undo/redo), then re-anchor. */
+static void refresh_after_batch(struct clif_session *s,
+                                const struct clif_action *act)
+{
+	const struct clif_account *account =
+		clif_state_account(&s->state, s->snapshot);
+	const char *seen[16];
+	size_t nseen = 0;
+
+	if (!account)
+		return;
+	if (s->state.mailbox_id)
+		(void)clif_accounts_refresh_mailbox(s->snapshot, account->id,
+		                                    s->state.mailbox_id);
+	for (size_t i = 0; i < act->count; i++) {
+		const char *ids[2] = { act->msgs[i].from_box,
+			               act->msgs[i].to_box };
+
+		for (size_t k = 0; k < 2; k++) {
+			size_t j;
+
+			if (!ids[k] || (s->state.mailbox_id &&
+			                strcmp(ids[k], s->state.mailbox_id) == 0))
+				continue;
+			for (j = 0; j < nseen; j++) {
+				if (strcmp(seen[j], ids[k]) == 0)
+					break;
+			}
+			if (j < nseen)
+				continue;
+			(void)clif_accounts_refresh_mailbox(s->snapshot,
+			                                    account->id, ids[k]);
+			if (nseen < sizeof seen / sizeof seen[0])
+				seen[nseen++] = ids[k];
+		}
+	}
+	(void)clif_state_reconcile(&s->state, s->snapshot);
+	(void)clif_session_refresh_threads(s);
+	research_after_refresh(s);
+	{
+		const struct clif_mailbox *mbox =
+			clif_state_mailbox(&s->state, account);
+
+		ensure_viewport(s, mbox);
+	}
+	describe_visible(s);
+}
+
+static void free_action_msgs(struct clif_action *act, size_t keep)
+{
+	for (size_t i = keep; i < act->count; i++) {
+		free(act->msgs[i].from_box);
+		free(act->msgs[i].to_box);
+		free(act->msgs[i].before);
+		free(act->msgs[i].after);
+	}
+}
+
+static int append_action_msg(struct clif_action *act, const char *from_box,
+                             const char *to_box, const char *before,
+                             const char *after)
+{
+	struct clif_action_msg *msgs =
+		realloc(act->msgs, (act->count + 1) * sizeof *msgs);
+
+	if (!msgs)
+		return -1;
+	act->msgs = msgs;
+	msgs[act->count].from_box = strdup(from_box);
+	msgs[act->count].to_box = strdup(to_box);
+	msgs[act->count].before = strdup(before);
+	msgs[act->count].after = strdup(after);
+	if (!msgs[act->count].from_box || !msgs[act->count].to_box ||
+	    !msgs[act->count].before || !msgs[act->count].after) {
+		free(msgs[act->count].from_box);
+		free(msgs[act->count].to_box);
+		free(msgs[act->count].before);
+		free(msgs[act->count].after);
+		return -1;
+	}
+	act->count++;
+	return 0;
+}
+
+/* Roll one applied flag batch back (after -> before, same box). */
+static void rollback_flags(int boxfd, struct clif_action *act, size_t applied)
+{
+	for (size_t i = 0; i < applied; i++)
+		(void)clif_action_move_as(boxfd, boxfd, act->msgs[i].after,
+		                          act->msgs[i].before, NULL, 0);
+	free_action_msgs(act, 0);
+	free(act->msgs);
+	act->msgs = NULL;
+	act->count = 0;
+}
+
+/* Toggle Seen or Flagged on every target; record one undoable batch. */
+static enum clif_key_action bulk_toggle_flag(struct clif_session *s,
+                                             unsigned flag, const char *verb)
 {
 	const struct clif_account *account;
 	const struct clif_mailbox *box;
-	const struct clif_message *msg = NULL;
-	int rootfd = -1, boxfd = -1;
-	char newname[CLIF_MAILDIR_NAME_MAX];
-	unsigned have;
-	int rc = -1;
+	char **names = NULL;
+	int count, rootfd = -1, boxfd = -1;
+	struct clif_action act = { 0 };
+	size_t applied = 0;
 
-	if (!s->snapshot || !s->state.cursor_key)
-		return -1;
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
 	account = clif_state_account(&s->state, s->snapshot);
 	box = clif_state_mailbox(&s->state, account);
 	if (!account || !account->maildir || !box)
-		return -1;
-	for (size_t i = 0; i < box->message_count; i++) {
-		if (clif_state_at_cursor(&s->state, box->messages[i].filename)) {
-			msg = &box->messages[i];
-			break;
+		return CLIF_KEY_NONE;
+	count = resolve_targets(s, box, &names);
+	if (count < 0) {
+		search_note(s, "out of memory");
+		return CLIF_KEY_NONE;
+	}
+	if (count == 0) {
+		search_note(s, "nothing to change");
+		return CLIF_KEY_NONE;
+	}
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0) {
+		search_note(s, "cannot open the mail store");
+		free_names(names, (size_t)count);
+		return CLIF_KEY_NONE;
+	}
+	boxfd = clif_maildir_open(rootfd, box->id);
+	if (boxfd < 0) {
+		search_note(s, "cannot open the mailbox");
+		close(rootfd);
+		free_names(names, (size_t)count);
+		return CLIF_KEY_NONE;
+	}
+	for (int i = 0; i < count; i++) {
+		char newname[CLIF_MAILDIR_NAME_MAX];
+		unsigned have = clif_maildir_flags(names[i]);
+		int rc = have & flag ?
+			clif_maildir_set_flags(boxfd, names[i], 0, flag,
+			                       newname, sizeof newname) :
+			clif_maildir_set_flags(boxfd, names[i], flag, 0,
+			                       newname, sizeof newname);
+
+		if (rc < 0)
+			goto fail;
+		if (strcmp(names[i], newname) == 0)
+			continue;
+		if (append_action_msg(&act, box->id, box->id, names[i],
+		                      newname) < 0)
+			goto fail;
+		applied++;
+	}
+	close(boxfd);
+	close(rootfd);
+	free_names(names, (size_t)count);
+	if (act.count == 0) {
+		search_note(s, "nothing to change");
+		return CLIF_KEY_NONE;
+	}
+	{
+		size_t changed = act.count;
+
+		if (clif_actions_push(&s->actions, &act) < 0) {
+			clif_action_free(&act);
+			search_note(s, "out of memory");
+			return CLIF_KEY_NONE;
+		}
+		refresh_after_action(s, NULL);
+		{
+			char note[64];
+
+			snprintf(note, sizeof note, "%s %zu (Ctrl+Z undoes)",
+			         verb, changed);
+			search_note(s, note);
 		}
 	}
-	if (!msg)
-		return -1;
+	s->need_draw = true;
+	return CLIF_KEY_ACTION;
 
-	have = clif_maildir_flags(msg->filename);
-
-	rootfd = clif_maildir_open_root(account->maildir);
-	if (rootfd < 0)
-		return -1;
-	boxfd = clif_maildir_open(rootfd, box->id);
-	if (boxfd < 0)
-		goto done;
-	if (have & flag)
-		rc = clif_maildir_set_flags(boxfd, msg->filename, 0, flag,
-		                            newname, sizeof newname);
-	else
-		rc = clif_maildir_set_flags(boxfd, msg->filename, flag, 0,
-		                            newname, sizeof newname);
-	if (rc < 0)
-		goto done;
-	if (clif_accounts_refresh_mailbox(s->snapshot, account->id, box->id) < 0) {
-		rc = -1;
-		goto done;
-	}
-	rc = clif_state_reconcile(&s->state, s->snapshot);
-	if (rc == 0) {
-		(void)clif_session_refresh_threads(s);
-		research_after_refresh(s);
-		describe_visible(s);
-	}
-
-done:
+fail:
 	{
 		int saved = errno;
-		if (boxfd >= 0)
-			close(boxfd);
-		if (rootfd >= 0)
-			close(rootfd);
+
+		rollback_flags(boxfd, &act, applied);
+		close(boxfd);
+		close(rootfd);
+		free_names(names, (size_t)count);
+		refresh_after_action(s, NULL);
 		errno = saved;
+		search_note(s, "flag change failed halfway; rolled back");
+		s->need_draw = true;
+		return CLIF_KEY_ACTION;
 	}
-	return rc;
+}
+
+/* Find the Archive or Trash folder: the demo/test ids, the Maildir++
+ * ids, then a matching label. NULL when the folder does not exist. */
+static const char *dest_box_id(const struct clif_account *account, bool archive)
+{
+	const char *want_id = archive ? "archive" : "trash";
+	const char *want_dot = archive ? ".Archive" : ".Trash";
+	const char *want_label = archive ? "Archive" : "Trash";
+	size_t i;
+
+	if (!account)
+		return NULL;
+	for (i = 0; i < account->mailbox_count; i++) {
+		if (strcmp(account->mailboxes[i].id, want_id) == 0)
+			return account->mailboxes[i].id;
+	}
+	for (i = 0; i < account->mailbox_count; i++) {
+		if (strcmp(account->mailboxes[i].id, want_dot) == 0)
+			return account->mailboxes[i].id;
+	}
+	for (i = 0; i < account->mailbox_count; i++) {
+		if (strcmp(account->mailboxes[i].label, want_label) == 0)
+			return account->mailboxes[i].id;
+	}
+	return NULL;
+}
+
+/* Move every target into the Archive or Trash folder; one undo batch. */
+static enum clif_key_action move_to_folder(struct clif_session *s, bool archive)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	const char *dest;
+	char **names = NULL;
+	int count, rootfd = -1, fromfd = -1, tofd = -1;
+	struct clif_action act = { 0 };
+	size_t applied = 0;
+	const char *kind = archive ? "archive" : "trash";
+
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box)
+		return CLIF_KEY_NONE;
+	dest = dest_box_id(account, archive);
+	if (!dest) {
+		search_note(s, archive ? "no Archive folder" : "no Trash folder");
+		return CLIF_KEY_NONE;
+	}
+	if (strcmp(dest, box->id) == 0) {
+		search_note(s, archive ? "already in Archive" : "already in Trash");
+		return CLIF_KEY_NONE;
+	}
+	count = resolve_targets(s, box, &names);
+	if (count < 0) {
+		search_note(s, "out of memory");
+		return CLIF_KEY_NONE;
+	}
+	if (count == 0) {
+		search_note(s, "nothing to move");
+		return CLIF_KEY_NONE;
+	}
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0) {
+		search_note(s, "cannot open the mail store");
+		free_names(names, (size_t)count);
+		return CLIF_KEY_NONE;
+	}
+	fromfd = clif_maildir_open(rootfd, box->id);
+	tofd = fromfd >= 0 ? clif_maildir_open(rootfd, dest) : -1;
+	if (fromfd < 0 || tofd < 0) {
+		search_note(s, "cannot open the mailbox");
+		goto fail_open;
+	}
+	for (int i = 0; i < count; i++) {
+		char newname[CLIF_MAILDIR_NAME_MAX];
+
+		if (clif_action_move_as(fromfd, tofd, names[i], names[i],
+		                        newname, sizeof newname) < 0)
+			goto fail_move;
+		if (append_action_msg(&act, box->id, dest, names[i],
+		                      newname) < 0)
+			goto fail_move;
+		applied++;
+	}
+	close(fromfd);
+	close(tofd);
+	close(rootfd);
+	free_names(names, (size_t)count);
+	if (clif_actions_push(&s->actions, &act) < 0) {
+		clif_action_free(&act);
+		search_note(s, "out of memory");
+		return CLIF_KEY_NONE;
+	}
+	refresh_after_action(s, dest);
+	{
+		char note[64];
+
+		snprintf(note, sizeof note, "%s %d (Ctrl+Z undoes)", kind, count);
+		search_note(s, note);
+	}
+	s->need_draw = true;
+	return CLIF_KEY_ACTION;
+
+fail_move:
+	for (size_t i = 0; i < applied; i++)
+		(void)clif_action_move_as(tofd, fromfd, act.msgs[i].after,
+		                          act.msgs[i].before, NULL, 0);
+	free_action_msgs(&act, 0);
+	free(act.msgs);
+	refresh_after_action(s, dest);
+	search_note(s, "move failed halfway; rolled back");
+	close(fromfd);
+	close(tofd);
+	close(rootfd);
+	free_names(names, (size_t)count);
+	s->need_draw = true;
+	return CLIF_KEY_ACTION;
+
+fail_open:
+	if (fromfd >= 0)
+		close(fromfd);
+	if (tofd >= 0)
+		close(tofd);
+	if (rootfd >= 0)
+		close(rootfd);
+	free_names(names, (size_t)count);
+	return CLIF_KEY_NONE;
+}
+
+/* Apply one batch forward (redo) or backward (undo) through rename_as. */
+static size_t apply_batch(int rootfd, const struct clif_action *act,
+                          bool reverse)
+{
+	size_t done = 0;
+
+	for (size_t n = 0; n < act->count; n++) {
+		size_t i = reverse ? act->count - 1 - n : n;
+		const char *srcbox = reverse ? act->msgs[i].to_box :
+		                               act->msgs[i].from_box;
+		const char *dstbox = reverse ? act->msgs[i].from_box :
+		                               act->msgs[i].to_box;
+		const char *srcname = reverse ? act->msgs[i].after :
+		                                act->msgs[i].before;
+		const char *dstname = reverse ? act->msgs[i].before :
+		                                act->msgs[i].after;
+		int fromfd = clif_maildir_open(rootfd, srcbox);
+		int tofd = fromfd >= 0 ? clif_maildir_open(rootfd, dstbox) : -1;
+		int rc = -1;
+
+		if (fromfd >= 0 && tofd >= 0)
+			rc = clif_action_move_as(fromfd, tofd, srcname,
+			                         dstname, NULL, 0);
+		if (fromfd >= 0)
+			close(fromfd);
+		if (tofd >= 0)
+			close(tofd);
+		if (rc < 0)
+			break;
+		done++;
+	}
+	return done;
+}
+
+static enum clif_key_action undo_last(struct clif_session *s)
+{
+	const struct clif_account *account;
+	struct clif_action act = { 0 };
+	int rootfd = -1;
+	size_t done;
+
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
+	account = clif_state_account(&s->state, s->snapshot);
+	if (!account || !account->maildir)
+		return CLIF_KEY_NONE;
+	if (clif_actions_pop_undo(&s->actions, &act) < 0) {
+		search_note(s, "nothing to undo");
+		return CLIF_KEY_NONE;
+	}
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0) {
+		search_note(s, "cannot open the mail store");
+		clif_action_free(&act);
+		return CLIF_KEY_NONE;
+	}
+	done = apply_batch(rootfd, &act, true);
+	close(rootfd);
+	if (done < act.count) {
+		refresh_after_batch(s, &act);
+		clif_action_free(&act);
+		search_note(s, "undo incomplete; redo dropped");
+		s->need_draw = true;
+		return CLIF_KEY_ACTION;
+	}
+	if (clif_actions_stage_redo(&s->actions, &act) < 0) {
+		clif_action_free(&act);
+		search_note(s, "out of memory");
+		return CLIF_KEY_NONE;
+	}
+	refresh_after_batch(s, &s->actions.redo[s->actions.redo_count - 1]);
+	{
+		char note[64];
+
+		snprintf(note, sizeof note, "undid %zu (Ctrl+Y redoes)", done);
+		search_note(s, note);
+	}
+	s->need_draw = true;
+	return CLIF_KEY_ACTION;
+}
+
+static enum clif_key_action redo_last(struct clif_session *s)
+{
+	const struct clif_account *account;
+	struct clif_action act = { 0 };
+	int rootfd = -1;
+	size_t done;
+
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
+	account = clif_state_account(&s->state, s->snapshot);
+	if (!account || !account->maildir)
+		return CLIF_KEY_NONE;
+	if (clif_actions_pop_redo(&s->actions, &act) < 0) {
+		search_note(s, "nothing to redo");
+		return CLIF_KEY_NONE;
+	}
+	rootfd = clif_maildir_open_root(account->maildir);
+	if (rootfd < 0) {
+		search_note(s, "cannot open the mail store");
+		clif_action_free(&act);
+		return CLIF_KEY_NONE;
+	}
+	done = apply_batch(rootfd, &act, false);
+	close(rootfd);
+	if (done < act.count) {
+		refresh_after_batch(s, &act);
+		clif_action_free(&act);
+		search_note(s, "redo incomplete");
+		s->need_draw = true;
+		return CLIF_KEY_ACTION;
+	}
+	if (clif_actions_stage_undo(&s->actions, &act) < 0) {
+		clif_action_free(&act);
+		search_note(s, "out of memory");
+		return CLIF_KEY_NONE;
+	}
+	refresh_after_batch(s, &s->actions.undo[s->actions.undo_count - 1]);
+	{
+		char note[64];
+
+		snprintf(note, sizeof note, "redid %zu", done);
+		search_note(s, note);
+	}
+	s->need_draw = true;
+	return CLIF_KEY_ACTION;
 }
 
 /* Open the highlighted folder: refresh its messages and focus Messages. */
@@ -513,6 +1004,7 @@ static int switch_folder(struct clif_session *s)
 	s->state.focus = CLIF_PANE_MESSAGES;
 	if (changed > 0) {
 		clif_search_clear(&s->search);
+		clif_actions_clear(&s->actions);
 		(void)clif_session_refresh_threads(s);
 	}
 	describe_visible(s);
@@ -1469,16 +1961,98 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		}
 		return CLIF_KEY_NONE;
 
+	case CLIF_INTENT_TOGGLE_MARK: {
+		const struct clif_account *account;
+		const struct clif_mailbox *box;
+		const char *file = NULL;
+
+		if (s->state.focus != CLIF_PANE_MESSAGES || !s->snapshot ||
+		    s->view.open)
+			return CLIF_KEY_NONE;
+		account = clif_state_account(&s->state, s->snapshot);
+		box = clif_state_mailbox(&s->state, account);
+		if (!box || box->message_count == 0)
+			return CLIF_KEY_NONE;
+		{
+			size_t mi = cursor_row(s, box) < list_count(s, box) ?
+				list_msg_index(s, box, cursor_row(s, box)) :
+				box->message_count;
+
+			if (mi < box->message_count)
+				file = box->messages[mi].filename;
+		}
+		if (!file)
+			return CLIF_KEY_NONE;
+		if (clif_state_set_mark(&s->state, s->snapshot, file,
+		                        !clif_state_is_marked(&s->state,
+		                                              file)) < 0)
+			return CLIF_KEY_NONE;
+		s->need_draw = true;
+		return CLIF_KEY_MARK;
+	}
+
+	case CLIF_INTENT_SELECT_ALL: {
+		const struct clif_account *account;
+		const struct clif_mailbox *box;
+		size_t total, marked = 0;
+
+		if (s->state.focus != CLIF_PANE_MESSAGES || !s->snapshot ||
+		    s->view.open)
+			return CLIF_KEY_NONE;
+		account = clif_state_account(&s->state, s->snapshot);
+		box = clif_state_mailbox(&s->state, account);
+		if (!box)
+			return CLIF_KEY_NONE;
+		total = list_count(s, box);
+		for (size_t i = 0; i < total; i++) {
+			size_t mi = list_msg_index(s, box, i);
+
+			if (mi >= box->message_count)
+				continue;
+			if (clif_state_set_mark(&s->state, s->snapshot,
+			                        box->messages[mi].filename,
+			                        true) == 0)
+				marked++;
+		}
+		if (marked == 0)
+			return CLIF_KEY_NONE;
+		s->need_draw = true;
+		return CLIF_KEY_MARK;
+	}
+
 	case CLIF_INTENT_TOGGLE_READ:
 	case CLIF_INTENT_TOGGLE_FLAG:
 		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
 		    !s->view.open) {
 			unsigned flag = intent == CLIF_INTENT_TOGGLE_READ
 				? CLIF_FLAG_SEEN : CLIF_FLAG_FLAGGED;
-			if (toggle_cursor_flag(s, flag) == 0)
-				s->need_draw = true;
-			return CLIF_KEY_FLAG;
+
+			return bulk_toggle_flag(s, flag, intent ==
+			                        CLIF_INTENT_TOGGLE_READ ?
+			                        "read" : "flagged");
 		}
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_ARCHIVE_MESSAGE:
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+		    !s->view.open)
+			return move_to_folder(s, true);
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_DELETE_MESSAGE:
+		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
+		    !s->view.open)
+			return move_to_folder(s, false);
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_UNDO:
+		if (ctx == CLIF_CTX_MESSAGES && s->snapshot && !s->view.open)
+			return undo_last(s);
+		return CLIF_KEY_NONE;
+
+	case CLIF_INTENT_REDO:
+		if (ctx == CLIF_CTX_MESSAGES && s->snapshot && !s->view.open)
+			return redo_last(s);
 		return CLIF_KEY_NONE;
 
 	case CLIF_INTENT_NEXT_PART:
