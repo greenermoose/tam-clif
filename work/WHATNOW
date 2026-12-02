@@ -3,31 +3,37 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W26
+Updated: 2026-12-02, with W27
 
 
 STATE
 
-  0.5.0 implemented on dev, uncommitted (W26). P1, P2, P3 and P4
-  done; P5 in progress. src/compose.{h,c} generates draft buffers
-  (new, reply, reply-all, forward) with template expansion; [compose]
-  keys accepted; c/r/R/f open drafts, Ctrl+D discards, quitting with
-  an open draft is refused. Edit-draft moved to 0.5.1 with Drafts.
+  0.5.1 implemented on dev, uncommitted (W27). P1, P2, P3 and P4
+  done; P5 in progress. src/draft.{h,c} renders and parses
+  draft files and runs $EDITOR (else [compose] editor, else
+  tam-edit) with tam_tty suspended; p saves to the account
+  Drafts Maildir through an atomic tmp/ rename, e resumes a
+  Drafts row or the open pager message. The [compose] keys stay
+  modeless (e/p in the list and pager); Ctrl+S is unchanged.
+  Quitting with an open draft is still refused.
   libtam 0.20.7 minimum.
 
 
 NEXT
 
-  1. 0.5.1 in plans/P5-compose-and-send.md: $EDITOR handoff and
-     Drafts persistence (with edit-draft).
+  1. 0.5.2 in plans/P5-compose-and-send.md: attachment picker
+     and detach (a/d) plus outbound safety (CR/LF/NUL stripped
+     from header values, bounds, filename validation before
+     submission).
 
 
 WAITING FOR FRED
 
-  Try 0.5.0: sh playpen/try.sh, c for a blank draft, r/R/f on a
-  message and on an open pager message, Ctrl+D to discard, Ctrl+Q
-  refused while a draft is open; quoting from the multipart and
-  base64 fixtures. Covers the 0.4.4 ground too.
+  Try 0.5.1: sh playpen/try.sh, c for a blank draft, e with
+  $EDITOR set (or tam-edit), p to save, restart and open the
+  new Drafts folder, e on a Drafts row to resume. Covers the
+  0.5.0 ground too (r/R/f quoting, Ctrl+D discard, quit
+  refusal while a draft is open).
 
 
 WATCH OUT
@@ -70,9 +76,9 @@ WATCH OUT
     overrides (thread_toggles) live on clif_state, and the cursor
     always resolves by key.
   - INI values arrive trimmed: a trailing space in quote_prefix
-    does not survive (default "> " unaffected). Drafts, the editor
-    handoff and sending wait for 0.5.1-0.5.3; From is the account
-    id until submission validates it.
+    does not survive (default "> " unaffected). Attachments and
+    sending wait for 0.5.2-0.5.3; From is the account id until
+    submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).
@@ -83,4 +89,17 @@ WATCH OUT
     leading dots; ASCII space stays allowed. Existing files are
     never overwritten: a numeric suffix picks a free name.
   - Sanitizer test binaries abort inside the sandbox (ptrace); run
-    make test outside it for the ASan/UBSan leg.
+    make test outside the sandbox for the ASan/UBSan leg.
+  - Drafts lists as a folder only after a restart: folders are
+    found at load, so the first save cannot show it until the
+    next start (folder rediscovery waits for P6).
+  - Saving keeps the buffer open and clears dirty; quitting with
+    any open draft is still refused (a real prompt waits).
+  - e/p work modelessly in [messages]/[view] while a draft is
+    open; Ctrl+S keeps its 0.5.0 meaning (part save, no-op in
+    the list); y stays unbound in the list.
+  - Only our own draft files resume: foreign files in Drafts
+    refuse with a status note.
+  - Session tests that save must load snapshots with
+    clif_accounts_load (refresh frees loader-owned arrays);
+    hand-built snapshots are for parse-only tests.

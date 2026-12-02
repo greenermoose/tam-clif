@@ -1,0 +1,63 @@
+W27 EDITOR HANDOFF AND DRAFTS
+
+Date: 2026-12-02
+AI harness: Muse Code
+AI model: Muse Spark (Meta)
+Continues: W26
+
+GUIDANCE
+
+  Fred: approved the 0.5.1 plan ("Approved. Proceed.").
+
+DONE
+
+  - src/draft.{h,c} (new): draft render/parse, atomic Drafts
+    writes, $EDITOR handoff. Render emits headers plus
+    X-Tam-Clif-Kind plus the body verbatim; parse refuses NUL,
+    missing separator, unknown kind and bad headers. Save
+    creates .Drafts (cur/new/tmp) and renames tmp/ into new/
+    under a fresh unique name; load reads new/ then cur/.
+    Edit splits the editor command like a filter (%1 names the
+    temp file, else the path is appended) and forks with the
+    terminal inherited; a changed body returns 1, unchanged 0,
+    failure -1 with the old body kept.
+  - src/session.c: run_editor suspends tam_tty only while raw
+    mode is on (key tests still drive fake editors);
+    resume_draft parses a Drafts row or the open pager message;
+    save_draft writes, clears dirty and rescans the mailbox
+    plus Drafts. e/p dispatch modelessly from the list and the
+    pager; Ctrl+S is untouched (part save, else no-op).
+  - src/intent.c: open-in-editor and save-draft masks grow to
+    M_MSG|M_VIEW (modal map stays for later); e/p bound in
+    [messages] and [view]. y stays unbound in the list per the
+    pinned contract.
+  - tests/test_draft.c (new): editor resolution, render/parse
+    round trips and refusals, save/load (incl. cur/ rename),
+    fake-editor round trips (true/false/append/%1/NUL/missing)
+    and session edit/save/resume incl. pager resume.
+    test_intent.c pins the new bindings. Makefile builds
+    draft.o and test_draft.
+  - Docs: ROADMAP 0.5.1 done, P5 status, [compose] keybinding
+    scope and e/p rows, data-structures Drafts section,
+    try.sh Drafts folders and hints; VERSION 0.5.1.
+  - make check passes; make sanitize passes outside the
+    sandbox (plain + ASan/UBSan).
+
+FAILED
+
+  - First test run crashed freeing a hand-built snapshot:
+    refresh_after_action frees loader-owned message arrays, so
+    session tests that save must load snapshots with
+    clif_accounts_load like test_actions.c does. Rebuilt the
+    save test on the loader pattern; parse-only tests keep
+    hand-built snapshots.
+  - First draft.c build missed <stdio.h>; the test key helper
+    copied tam_key_next(&p) instead of (p). Fixed both.
+
+HANDOFF
+
+  - 0.5.1 editor handoff and Drafts done on dev, uncommitted.
+    P1-P4 done; P5 in progress, next is 0.5.2 attachments and
+    outbound safety.
+  - Fred tries the build: c then e with $EDITOR, p saves to
+    Drafts, restart shows Drafts, e on a Drafts row resumes.

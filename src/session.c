@@ -10,6 +10,7 @@
 #include "session.h"
 
 #include "accounts.h"
+#include "draft.h"
 #include "header.h"
 #include "maildir.h"
 
@@ -1952,6 +1953,117 @@ static enum clif_key_action open_compose_kind(struct clif_session *s,
 	return CLIF_KEY_COMPOSE;
 }
 
+/* ---- 0.5.1 $EDITOR handoff and Drafts ---- */
+
+/* Run the resolved editor on the open draft body. The tty is only
+ * suspended while raw mode is on, so key-driven tests (no terminal)
+ * still exercise the editor round trip with a fake $EDITOR. */
+static enum clif_key_action run_editor(struct clif_session *s)
+{
+	const char *editor = clif_draft_editor(s->cfg->compose.editor);
+	bool raw = s->tty.raw;
+	int rc;
+
+	if (raw)
+		(void)tam_tty_suspend(&s->tty);
+	rc = clif_draft_edit(editor, &s->compose.body);
+	if (raw) {
+		(void)tam_tty_resume(&s->tty);
+		s->need_draw = true;
+		s->clear_screen = true;
+	}
+	if (rc < 0) {
+		search_note(s, "editor failed (draft kept)");
+		s->need_draw = true;
+		return CLIF_KEY_COMPOSE;
+	}
+	if (rc > 0) {
+		s->compose.dirty = true;
+		search_note(s, "draft updated");
+	} else {
+		search_note(s, "draft unchanged");
+	}
+	s->need_draw = true;
+	return CLIF_KEY_COMPOSE;
+}
+
+/* Load the cursor (or open pager) message from Drafts back into the
+ * compose buffer. Only Drafts messages resume; anywhere else refuses
+ * with a note naming the folder. */
+static enum clif_key_action resume_draft(struct clif_session *s)
+{
+	const struct clif_account *account;
+	const struct clif_mailbox *box;
+	const struct clif_raw *src = NULL;
+	struct clif_raw raw = { 0 };
+	bool owned = false;
+	int rc;
+
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
+	account = clif_state_account(&s->state, s->snapshot);
+	box = clif_state_mailbox(&s->state, account);
+	if (!account || !account->maildir || !box ||
+	    strcmp(box->id, CLIF_DRAFTS_ID) != 0) {
+		search_note(s, "open Drafts to resume a draft");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	if (s->view.open) {
+		src = &s->view.raw;
+	} else {
+		if (cursor_source(s, &raw) < 0) {
+			search_note(s, "no draft to resume");
+			s->need_draw = true;
+			return CLIF_KEY_NONE;
+		}
+		src = &raw;
+		owned = true;
+	}
+	clif_compose_free(&s->compose);
+	rc = clif_draft_parse(src->bytes, src->total, &s->compose);
+	if (owned)
+		clif_raw_free(&raw);
+	if (rc < 0) {
+		search_note(s, "cannot resume that draft");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	s->compose_open = true;
+	search_note(s, "resumed the draft (e edits it, p saves it)");
+	s->need_draw = true;
+	return CLIF_KEY_COMPOSE;
+}
+
+static enum clif_key_action save_draft(struct clif_session *s)
+{
+	const struct clif_account *account;
+
+	if (!s->compose_open) {
+		search_note(s, "no open draft (c starts one)");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	if (!s->snapshot)
+		return CLIF_KEY_NONE;
+	account = clif_state_account(&s->state, s->snapshot);
+	if (!account || !account->maildir) {
+		search_note(s, "no mail store for this account");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	if (clif_draft_save(account->maildir, &s->compose, NULL, 0) < 0) {
+		search_note(s, "cannot save the draft");
+		s->need_draw = true;
+		return CLIF_KEY_NONE;
+	}
+	s->compose.dirty = false;
+	refresh_after_action(s, CLIF_DRAFTS_ID);
+	search_note(s, "saved to Drafts");
+	s->need_draw = true;
+	return CLIF_KEY_SAVE;
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -2125,6 +2237,22 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		                         intent == CLIF_INTENT_REPLY_ALL ?
 		                         CLIF_COMPOSE_REPLY_ALL :
 		                         CLIF_COMPOSE_REPLY);
+
+	case CLIF_INTENT_OPEN_IN_EDITOR:
+		if ((ctx != CLIF_CTX_MESSAGES && ctx != CLIF_CTX_VIEW &&
+		     ctx != CLIF_CTX_COMPOSE) ||
+		    s->state.focus != CLIF_PANE_MESSAGES)
+			return CLIF_KEY_NONE;
+		if (s->compose_open)
+			return run_editor(s);
+		return resume_draft(s);
+
+	case CLIF_INTENT_SAVE_DRAFT:
+		if ((ctx != CLIF_CTX_MESSAGES && ctx != CLIF_CTX_VIEW &&
+		     ctx != CLIF_CTX_COMPOSE) ||
+		    s->state.focus != CLIF_PANE_MESSAGES)
+			return CLIF_KEY_NONE;
+		return save_draft(s);
 
 	case CLIF_INTENT_LINE_UP:
 	case CLIF_INTENT_LINE_DOWN:

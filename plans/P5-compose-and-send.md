@@ -1,6 +1,6 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.0 done (target versions 0.5.0–0.5.4; 0.5.1 next)
+- **Status:** 0.5.1 done (target versions 0.5.0–0.5.4; 0.5.2 next)
 - **Versions:** 0.5.0–0.5.4
 
 ## Goal
@@ -20,8 +20,9 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
 - **0.5.1:**
   - Clean `$EDITOR` handoff (suspending and restoring `tam_tty` raw
     mode), with `$EDITOR` falling back to `tam-edit`.
-  - Drafts Maildir persistence: atomic writes, resume, edit-draft,
-    and a prompt before closing an unsaved buffer.
+  - Drafts Maildir persistence: atomic writes, resume and edit-draft.
+    Quitting with an open draft is still refused (the 0.5.0 rule); a
+    real before-close prompt waits for later work.
 - **0.5.2:**
   - Attachment picker and detach (`a` / `d`), with validated paths.
   - Outbound safety: strip CR, LF, and NUL from header values, enforce

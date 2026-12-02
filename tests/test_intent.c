@@ -230,6 +230,10 @@ static void test_context_bindings(void)
 	CHECK(resolve_name(CLIF_CTX_VIEW, "V") == CLIF_INTENT_NONE);
 	CHECK(resolve_name(CLIF_CTX_COMPOSE, "V") == CLIF_INTENT_NONE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "c") == CLIF_INTENT_COMPOSE);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "e") == CLIF_INTENT_OPEN_IN_EDITOR);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "e") == CLIF_INTENT_OPEN_IN_EDITOR);
+	CHECK(resolve_name(CLIF_CTX_MESSAGES, "p") == CLIF_INTENT_SAVE_DRAFT);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "p") == CLIF_INTENT_SAVE_DRAFT);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "r") == CLIF_INTENT_REPLY);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "R") == CLIF_INTENT_REPLY_ALL);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "f") == CLIF_INTENT_FORWARD);

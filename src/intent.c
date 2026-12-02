@@ -94,11 +94,15 @@ static const struct clif_intent_spec intent_specs[] = {
 	/* [compose] */
 	{ CLIF_INTENT_FIELD_NEXT,      "field-next",      M_COMP },
 	{ CLIF_INTENT_FIELD_PREV,      "field-prev",      M_COMP },
-	{ CLIF_INTENT_OPEN_IN_EDITOR,  "open-in-editor",  M_COMP },
+	{ CLIF_INTENT_OPEN_IN_EDITOR,  "open-in-editor",  M_MSG | M_VIEW | M_COMP },
 	{ CLIF_INTENT_ATTACH_FILE,     "attach-file",     M_COMP },
 	{ CLIF_INTENT_DETACH_FILE,     "detach-file",     M_COMP },
 	{ CLIF_INTENT_SEND_MESSAGE,    "send-message",    M_COMP },
-	{ CLIF_INTENT_SAVE_DRAFT,      "save-draft",      M_COMP },
+	/* save-draft stays modeless in 0.5.1 (like open-in-editor): the
+	 * buffer is ephemeral, not a mode, so e and p work from the list
+	 * and the pager while a draft is open. The modal [compose] map
+	 * above stays for the later header editor. */
+	{ CLIF_INTENT_SAVE_DRAFT,      "save-draft",      M_MSG | M_VIEW | M_COMP },
 
 	/* [prompt] */
 	{ CLIF_INTENT_CHAR_LEFT,         "char-left",         M_PRMT | M_COMP },
@@ -199,6 +203,8 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'r',               0, CLIF_INTENT_REPLY),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'R',               0, CLIF_INTENT_REPLY_ALL),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'f',               0, CLIF_INTENT_FORWARD),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'e',               0, CLIF_INTENT_OPEN_IN_EDITOR),
+	BIND_CHAR(CLIF_CTX_MESSAGES, 'p',               0, CLIF_INTENT_SAVE_DRAFT),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'v',               0, CLIF_INTENT_TOGGLE_MARK),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'u',               0, CLIF_INTENT_TOGGLE_READ),
 	BIND_CHAR(CLIF_CTX_MESSAGES, '*',               0, CLIF_INTENT_TOGGLE_FLAG),
@@ -233,6 +239,8 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_CHAR(CLIF_CTX_VIEW, 'k',               TAM_MOD_ALT, CLIF_INTENT_PREV_PART),
 	BIND_CHAR(CLIF_CTX_VIEW, '[',               0,           CLIF_INTENT_PREV_PART),
 	BIND_CHAR(CLIF_CTX_VIEW, 'H',               0,           CLIF_INTENT_TOGGLE_HEADERS),
+	BIND_CHAR(CLIF_CTX_VIEW, 'e',               0,           CLIF_INTENT_OPEN_IN_EDITOR),
+	BIND_CHAR(CLIF_CTX_VIEW, 'p',               0,           CLIF_INTENT_SAVE_DRAFT),
 	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_ENTER,     0,           CLIF_INTENT_OPEN_PART),
 	BIND_CHAR(CLIF_CTX_VIEW, 'S',               0,           CLIF_INTENT_SAVE_PART),
 	BIND_CHAR(CLIF_CTX_VIEW, 'r',               0,           CLIF_INTENT_REPLY),

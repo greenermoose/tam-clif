@@ -306,5 +306,32 @@ strict rules, but the INI layer trims surrounding whitespace, so a
 trailing space in `quote_prefix` does not survive (`"> "` stays the
 default). `Ctrl+D` discards the open draft (before the viewer, which
 opened first); quitting with an open draft is refused until it is
-discarded. The `$EDITOR` handoff, Drafts, and sending arrive in
-0.5.1–0.5.3; `edit-draft` moved to 0.5.1 with Drafts.
+discarded.
+
+## $EDITOR handoff and Drafts (0.5.1)
+
+`src/draft.{h,c}` persists the buffer from 0.5.0 without touching
+the terminal or the network. A draft file is one plain RFC 5322
+message in the account's Drafts Maildir++ folder (`.Drafts`,
+created with `cur/`, `new/`, and `tmp/` on first save): the
+generated headers, an `X-Tam-Clif-Kind` marker (`new`,
+`reply`, `reply-all`, or `forward`), a blank line, then the body
+verbatim. Saves go through `tmp/` plus rename into `new/` under a
+fresh unique name, so a crash never leaves a half-written draft;
+the saved buffer stays open but turns clean (`dirty` clears).
+`e` with no open draft resumes a Drafts message (cursor row, or
+the open pager message) by parsing the file back into a buffer;
+anything that is not our format refuses with a status note.
+`e` with an open draft runs `$EDITOR`, else `[compose] editor`,
+else `tam-edit` on a temp copy of the body: the command splits
+like a `[filters]` command (quotes and backslash, no shell), a
+bare `%1` token names the temp file and the path is appended
+otherwise, and the child inherits the terminal while `tam_tty`
+stays suspended around it. A changed body marks the buffer dirty;
+a failing editor or a NUL/over-cap result keeps the old body.
+`p` (`save-draft`) saves from the list and the pager while a
+draft is open (`Ctrl+S` in the pager still saves the MIME part).
+After a save
+the active mailbox and Drafts rescan by stable key; a brand-new
+Drafts folder lists on the next start, like any new folder.
+Attachments stay refusal-only and sending waits for 0.5.2–0.5.3.

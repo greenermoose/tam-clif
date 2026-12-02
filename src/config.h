@@ -40,9 +40,9 @@ struct clif_view_cfg {
 	int wrap;
 };
 
-/* Compose buffers and templates (0.5.0). editor, signature_file and
- * templates_dir stay unset until 0.5.1 uses them; quote_prefix applies
- * to quoted bodies now. */
+/* Compose buffers and templates (0.5.0). editor names the $EDITOR
+ * fallback for the 0.5.1 handoff; signature_file and templates_dir
+ * stay unused until later; quote_prefix applies to quoted bodies. */
 struct clif_compose_cfg {
 	char *editor;
 	char *quote_prefix;

@@ -101,6 +101,8 @@ Tamlinux standard verbatim:
 | `c` | `c` | `compose` | Compose a new message (alias for `Ctrl+N`) |
 | `r` / `R` | `r` / `R` | `reply` / `reply-all` | Reply to sender / reply to all recipients |
 | `f` | `f` | `forward` | Forward selected message |
+| `e` | `e` | `open-in-editor` / resume | Edit the open draft in `$EDITOR`, or resume the Drafts message under the cursor |
+| `p` | `p` | `save-draft` | Save the open draft to Drafts |
 | `v` | `v` | `toggle-mark` | Toggle selection mark on current message for bulk actions |
 | `u` | `u` | `toggle-read` | Toggle Seen (`S`) flag on selected/marked messages |
 | `*` | `*` | `toggle-flag` | Toggle Flagged (`F`) flag on selected/marked messages |
@@ -130,16 +132,23 @@ actions (`u`, `*`, `a`, `d`) stay inside the current view.
 | `Enter` | `Enter` | `open-part` | Open or pipe the focused MIME attachment |
 | `S` | `S` | `save-part` | Save the focused MIME part or attachment (alias for `Ctrl+S`) |
 | `r` / `R` / `f` | same | `reply` / `reply-all` / `forward` | Reply / reply-all / forward current message |
+| `e` | `e` | `open-in-editor` / resume | Edit the open draft in `$EDITOR`, or resume this Drafts message |
+| `p` | `p` | `save-draft` | Save the open draft to Drafts |
 | `q` | `q` | `close` | Close `[view]` and return to `[messages]` (alias for `Ctrl+D`) |
 
 ### `[compose]` (header editor, attachments, and `$EDITOR` handoff)
 
-In 0.5.0 only the draft buffer exists behind these keys: `c` / `r` /
-`R` / `f` open a generated draft (reply-all keeps every recipient
-except self, forwards carry no threading headers), `Ctrl+D` discards
-it, and quitting with an open draft is refused. Field editing,
-`$EDITOR`, attachments, sending, and saving drafts arrive in
-0.5.1–0.5.3.
+In 0.5.1 the buffer is still modeless: `c` / `r` / `R` / `f` open a
+generated draft (reply-all keeps every recipient except self,
+forwards carry no threading headers), `e` edits the body in
+`$EDITOR` (else `[compose] editor`, else `tam-edit`) and `p` saves
+the draft to Drafts, both from the list and the pager while a draft
+is open. `e` with no open draft resumes a Drafts message instead
+(`open Drafts`, cursor on the draft, `e`). `Ctrl+D` discards the
+buffer, and quitting with an open draft is still refused. Field
+editing, attachments, and sending arrive in 0.5.2–0.5.3; the modal
+`[compose]` map above (header fields, `Tab` cycling) stays for the
+later header editor.
 
 | Key | `TERM=linux` fallback | Widget | Behavior |
 | --- | --- | --- | --- |
