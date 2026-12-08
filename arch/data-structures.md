@@ -334,4 +334,33 @@ draft is open (`Ctrl+S` in the pager still saves the MIME part).
 After a save
 the active mailbox and Drafts rescan by stable key; a brand-new
 Drafts folder lists on the next start, like any new folder.
-Attachments stay refusal-only and sending waits for 0.5.2–0.5.3.
+Sending waits for 0.5.3.
+
+## Attachments and outbound safety (0.5.2)
+
+`struct clif_compose` carries at most `CLIF_ATTACH_MAX` (16)
+canonical absolute attachment paths; `src/compose.c` only appends and
+peels them and never touches the filesystem. `src/attach.c` owns the
+outbound rule: a path must be absolute, at most `CLIF_ATTACH_PATH_MAX`
+(900) bytes, name an existing regular file of at most
+`CLIF_ATTACH_FILE_MAX` (4 MiB), and have a basename of at most
+`CLIF_ATTACH_NAME_MAX` (128) bytes with no CR, LF, NUL, other control
+byte, or `/`. A basename may hold shell metacharacters because the
+file is opened, not shelled. `clif_attach_total()` sums existing files
+against `CLIF_ATTACH_TOTAL_MAX` (5 MiB).
+
+With a draft open, `a` prompts on the shared prompt editor (attach
+mode, input sized to the path cap) and appends the resolved path; `d`
+removes the most recently attached file and names it, so repeated `d`
+peels the list. Both work from `[messages]` and `[view]`; with no
+draft, `a`/`d` keep their archive/delete meanings. The pager gains the
+same guarded `a`/`d` bindings, and the prompt help shows attach
+guidance while the status carries the ` attach:` marker.
+
+Drafts persist the list as one `X-Tam-Clif-Attachment:` header per
+path in attach order, read back through `clif_raw_field_at()`; a
+missing file is accepted on parse and rechecked at submission.
+Rendering removes CR, LF, and NUL from every header value and folds
+long lines at spaces or tabs, refusing with `E2BIG` only when an
+unbreakable token exceeds one 998-byte field.
+

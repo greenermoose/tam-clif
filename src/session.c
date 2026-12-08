@@ -1408,6 +1408,7 @@ static void start_typing(struct clif_session *s, bool command, bool backward,
 	se->command = command;
 	se->backward = backward;
 	se->sidebar = sidebar && !command;
+	se->attach = false;
 	se->input_len = 0;
 	se->input[0] = '\0';
 	se->input_cursor = 0;
@@ -1420,11 +1421,78 @@ static void start_typing(struct clif_session *s, bool command, bool backward,
 	}
 }
 
+static void start_attach(struct clif_session *s)
+{
+	struct clif_search *se = &s->search;
+
+	se->typing = true;
+	se->command = false;
+	se->backward = false;
+	se->sidebar = false;
+	se->attach = true;
+	se->input_len = 0;
+	se->input[0] = '\0';
+	se->input_cursor = 0;
+	se->note[0] = '\0';
+	s->state.focus = CLIF_PANE_PROMPT;
+	s->need_draw = true;
+}
+
 static void stop_typing(struct clif_session *s)
 {
 	s->search.typing = false;
+	s->search.attach = false;
 	s->state.focus = CLIF_PANE_MESSAGES;
 	s->need_draw = true;
+}
+
+/* Resolve and append the path typed in attach mode, checking the total
+ * bound here so compose stays filesystem-free. */
+static void apply_attach_prompt(struct clif_session *s)
+{
+	struct clif_search *se = &s->search;
+	char path[CLIF_ATTACH_PATH_MAX + 1];
+	char reason[96];
+	char note[128];
+	size_t size = 0;
+	size_t total;
+	const char *base;
+
+	if (se->input_len == 0) {
+		search_note(s, "attach cancelled");
+		goto done;
+	}
+	if (s->compose.attach_count >= CLIF_ATTACH_MAX) {
+		snprintf(note, sizeof note,
+		         "attach: too many files (max %u)", CLIF_ATTACH_MAX);
+		search_note(s, note);
+		goto done;
+	}
+	if (clif_attach_resolve(se->input, path, sizeof path, &size,
+	                        reason, sizeof reason) < 0) {
+		snprintf(note, sizeof note, "attach: %.100s", reason);
+		search_note(s, note);
+		goto done;
+	}
+	total = clif_attach_total(
+		(const char *const *)s->compose.attachments,
+		s->compose.attach_count);
+	if (total > CLIF_ATTACH_TOTAL_MAX ||
+	    size > CLIF_ATTACH_TOTAL_MAX - total) {
+		search_note(s, "attach: total over 5 MiB");
+		goto done;
+	}
+	if (clif_compose_attach(&s->compose, path) < 0) {
+		search_note(s, "attach: cannot add that file");
+		goto done;
+	}
+	base = strrchr(path, '/');
+	base = base ? base + 1 : path;
+	snprintf(note, sizeof note, "attached %.100s (%zu)",
+	         base, s->compose.attach_count);
+	search_note(s, note);
+done:
+	stop_typing(s);
 }
 
 /* Apply the prompt line: folder search-by-name, :filter commands,
@@ -1435,6 +1503,10 @@ static void apply_prompt(struct clif_session *s)
 	const struct clif_account *account;
 	const char *pred;
 
+	if (se->attach) {
+		apply_attach_prompt(s);
+		return;
+	}
 	if (se->sidebar) {
 		se->sidebar = false;
 		if (se->input_len == 0) {
@@ -1445,8 +1517,8 @@ static void apply_prompt(struct clif_session *s)
 			search_note(s, "query too long");
 		} else {
 			snprintf(s->sidebar.query, sizeof s->sidebar.query,
-			         "%s", se->input);
-			s->sidebar.query_len = se->input_len;
+			         "%.*s", (int)CLIF_SEARCH_QUERY_MAX, se->input);
+			s->sidebar.query_len = strlen(s->sidebar.query);
 			s->sidebar.filter_active = true;
 			account = clif_state_account(&s->state, s->snapshot);
 			clif_sidebar_recompute_folders(&s->sidebar, account);
@@ -1477,7 +1549,7 @@ static void apply_prompt(struct clif_session *s)
 				search_note(s, "usage: :filter <text>");
 			} else {
 				snprintf(se->predicate, sizeof se->predicate,
-				         "%s", pred);
+				         "%.*s", (int)CLIF_SEARCH_QUERY_MAX, pred);
 				se->predicate_len = strlen(se->predicate);
 				se->filter_active = true;
 				recompute_filter_rows(s);
@@ -1504,8 +1576,9 @@ static void apply_prompt(struct clif_session *s)
 		stop_typing(s);
 		return;
 	}
-	snprintf(se->query, sizeof se->query, "%s", se->input);
-	se->query_len = se->input_len;
+	snprintf(se->query, sizeof se->query, "%.*s",
+	         (int)CLIF_SEARCH_QUERY_MAX, se->input);
+	se->query_len = strlen(se->query);
 	se->active = true;
 	se->active_backward = se->backward;
 	recompute_list_search(s);
@@ -1603,8 +1676,9 @@ static bool prompt_insert(struct clif_session *s, uint32_t cp)
 	n = tam_utf8_encode(cp, encoded);
 	if (n == 0 || n > sizeof encoded)
 		return false;
-	if (se->input_len + n > CLIF_SEARCH_QUERY_MAX) {
-		search_note(s, "query too long");
+	if (se->input_len + n >
+	    (se->attach ? CLIF_ATTACH_PATH_MAX : CLIF_SEARCH_QUERY_MAX)) {
+		search_note(s, se->attach ? "path too long" : "query too long");
 		return true;
 	}
 	if (se->input_cursor > se->input_len)
@@ -1717,7 +1791,7 @@ static void prompt_refreshed(struct clif_session *s)
 {
 	struct clif_search *se = &s->search;
 
-	if (se->command || se->sidebar)
+	if (se->command || se->sidebar || se->attach)
 		return;
 	recompute_list_search(s);
 	recompute_view_search(s);
@@ -1730,11 +1804,19 @@ static enum clif_key_action prompt_key(struct clif_session *s,
 	struct clif_search *se = &s->search;
 
 	switch (intent) {
-	case CLIF_INTENT_ACCEPT_LINE:
+	case CLIF_INTENT_ACCEPT_LINE: {
+		bool attach = se->attach;
+
 		apply_prompt(s);
-		return CLIF_KEY_SEARCH;
+		return attach ? CLIF_KEY_TEXT : CLIF_KEY_SEARCH;
+	}
 	case CLIF_INTENT_CANCEL_MODE:
 	case CLIF_INTENT_BREAK:
+		if (se->attach) {
+			search_note(s, "attach cancelled");
+			stop_typing(s);
+			return CLIF_KEY_TEXT;
+		}
 		if (se->sidebar) {
 			se->sidebar = false;
 			stop_typing(s);
@@ -2064,6 +2146,22 @@ static enum clif_key_action save_draft(struct clif_session *s)
 	return CLIF_KEY_SAVE;
 }
 
+static enum clif_key_action detach_attachment(struct clif_session *s)
+{
+	char name[CLIF_ATTACH_NAME_MAX + 1];
+	char note[128];
+
+	if (clif_compose_detach(&s->compose, name, sizeof name) > 0) {
+		snprintf(note, sizeof note, "detached %.100s (%zu left)",
+		         name, s->compose.attach_count);
+		search_note(s, note);
+	} else {
+		search_note(s, "no attachments to detach");
+	}
+	s->need_draw = true;
+	return CLIF_KEY_COMPOSE;
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -2082,6 +2180,16 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	/* Active prompt input mode eats every key first. */
 	if (s->search.typing)
 		return prompt_key(s, ev, intent);
+
+	/* With a draft open, plain a/d in the list mean attach/detach. An
+	 * empty-draft check keeps archive/delete unchanged otherwise. */
+	if (s->compose_open && ctx == CLIF_CTX_MESSAGES &&
+	    s->state.focus == CLIF_PANE_MESSAGES) {
+		if (intent == CLIF_INTENT_ARCHIVE_MESSAGE)
+			intent = CLIF_INTENT_ATTACH_FILE;
+		else if (intent == CLIF_INTENT_DELETE_MESSAGE)
+			intent = CLIF_INTENT_DETACH_FILE;
+	}
 
 	switch (intent) {
 	case CLIF_INTENT_FIND:
@@ -2253,6 +2361,23 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		    s->state.focus != CLIF_PANE_MESSAGES)
 			return CLIF_KEY_NONE;
 		return save_draft(s);
+
+	case CLIF_INTENT_ATTACH_FILE:
+		if (!s->compose_open ||
+		    (ctx != CLIF_CTX_MESSAGES && ctx != CLIF_CTX_VIEW &&
+		     ctx != CLIF_CTX_COMPOSE) ||
+		    s->state.focus != CLIF_PANE_MESSAGES)
+			return CLIF_KEY_NONE;
+		start_attach(s);
+		return CLIF_KEY_TEXT;
+
+	case CLIF_INTENT_DETACH_FILE:
+		if (!s->compose_open ||
+		    (ctx != CLIF_CTX_MESSAGES && ctx != CLIF_CTX_VIEW &&
+		     ctx != CLIF_CTX_COMPOSE) ||
+		    s->state.focus != CLIF_PANE_MESSAGES)
+			return CLIF_KEY_NONE;
+		return detach_attachment(s);
 
 	case CLIF_INTENT_LINE_UP:
 	case CLIF_INTENT_LINE_DOWN:
@@ -2532,13 +2657,19 @@ static void append_search_status(const struct clif_session *s, char *status,
 	if (used >= size)
 		return;
 	if (se->typing) {
+		if (se->attach) {
+			snprintf(status + used, size - used, " attach:%.*s",
+			         (int)CLIF_SEARCH_QUERY_MAX, se->input);
+			return;
+		}
 		if (se->sidebar) {
-			snprintf(status + used, size - used, " folders:/%s",
-			         se->input);
+			snprintf(status + used, size - used, " folders:/%.*s",
+			         (int)CLIF_SEARCH_QUERY_MAX, se->input);
 			return;
 		}
 		dir = se->command ? ':' : (se->backward ? '\\' : '/');
-		snprintf(status + used, size - used, " %c%s", dir, se->input);
+		snprintf(status + used, size - used, " %c%.*s", dir,
+		         (int)CLIF_SEARCH_QUERY_MAX, se->input);
 		return;
 	}
 	if (s->sidebar.filter_active) {

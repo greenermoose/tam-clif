@@ -3,36 +3,40 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-02, with W27
+Updated: 2026-12-07, with W28
 
 
 STATE
 
-  0.5.1 implemented on dev, uncommitted (W27). P1, P2, P3 and P4
-  done; P5 in progress. src/draft.{h,c} renders and parses
-  draft files and runs $EDITOR (else [compose] editor, else
-  tam-edit) with tam_tty suspended; p saves to the account
-  Drafts Maildir through an atomic tmp/ rename, e resumes a
-  Drafts row or the open pager message. The [compose] keys stay
-  modeless (e/p in the list and pager); Ctrl+S is unchanged.
-  Quitting with an open draft is still refused.
-  libtam 0.20.7 minimum.
+  0.5.2 implemented on dev, uncommitted (W28). P1, P2, P3 and P4
+  done; P5 in progress. 0.5.1 added src/draft.{h,c} (edit in
+  $EDITOR else [compose] editor else tam-edit, atomic Drafts
+  save/resume). 0.5.2 adds compose attachments stored as
+  canonical paths: with a draft open, a prompts for a file and d
+  peels the newest attachment, from the list or the pager;
+  repeated X-Tam-Clif-Attachment draft headers round-trip, and
+  header values strip CR/LF/NUL and fold long lines. Sending is
+  still absent. libtam 0.20.7 minimum.
 
 
 NEXT
 
-  1. 0.5.2 in plans/P5-compose-and-send.md: attachment picker
-     and detach (a/d) plus outbound safety (CR/LF/NUL stripped
-     from header values, bounds, filename validation before
-     submission).
+  1. 0.5.3 in plans/P5-compose-and-send.md: submission through
+     tam_exec (msmtp/sendmail), tam-ring access <account> with
+     secrets off argv, bounded stderr, one-line failure status,
+     copy_to_sent, and mock end-to-end send tests. Revalidate
+     attachment existence and the 5 MiB total at send time.
+  2. 0.5.4 after that: sendmail-compatible noninteractive path on
+     the same sanitizer and credential core.
 
 
 WAITING FOR FRED
 
-  Try 0.5.1: sh playpen/try.sh, c for a blank draft, e with
-  $EDITOR set (or tam-edit), p to save, restart and open the
-  new Drafts folder, e on a Drafts row to resume. Covers the
-  0.5.0 ground too (r/R/f quoting, Ctrl+D discard, quit
+  Try 0.5.2: sh playpen/try.sh, c for a blank draft, a /etc/hostname
+  to attach, d to peel it with its name in the status line, p to
+  save, restart and resume the Drafts row. The pager carries the
+  same a/d while the draft is open. Covers 0.5.1 too (e with
+  $EDITOR or tam-edit, p save/resume, Ctrl+D discard, quit
   refusal while a draft is open).
 
 
@@ -76,18 +80,28 @@ WATCH OUT
     overrides (thread_toggles) live on clif_state, and the cursor
     always resolves by key.
   - INI values arrive trimmed: a trailing space in quote_prefix
-    does not survive (default "> " unaffected). Attachments and
-    sending wait for 0.5.2-0.5.3; From is the account id until
-    submission validates it.
+    does not survive (default "> " unaffected). Sending waits for
+    0.5.3; From is the account id until submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).
   - \ searches backward and ? stays unbound (Fred's 0.4.2 call).
   - Filter commands refuse shell metacharacters at config time; %1 is
     one argv element, never interpolated into a shell string.
-  - Attachment names refuse the same metacharacters plus slash and
-    leading dots; ASCII space stays allowed. Existing files are
-    never overwritten: a numeric suffix picks a free name.
+  - Inbound attachment names refuse shell metacharacters plus
+    slash and leading dots; ASCII space stays allowed. Existing
+    files are never overwritten: a numeric suffix picks a free
+    name. Outbound names (0.5.2) allow shell metacharacters
+    because the file is opened, not shelled, but refuse
+    CR/LF/NUL/control and slash; paths must be absolute,
+    <= 900 bytes, and name an existing regular file <= 4 MiB,
+    with at most 16 files and 5 MiB total.
+  - A missing attachment file is accepted when a draft is
+    parsed; existence and total size are rechecked at send time
+    in 0.5.3.
+  - Draft header values strip CR/LF/NUL at render; long lines
+    fold at whitespace and refuse E2BIG only when an unbreakable
+    token exceeds one 998-byte field.
   - Sanitizer test binaries abort inside the sandbox (ptrace); run
     make test outside the sandbox for the ASan/UBSan leg.
   - Drafts lists as a folder only after a restart: folders are
@@ -95,9 +109,11 @@ WATCH OUT
     next start (folder rediscovery waits for P6).
   - Saving keeps the buffer open and clears dirty; quitting with
     any open draft is still refused (a real prompt waits).
-  - e/p work modelessly in [messages]/[view] while a draft is
-    open; Ctrl+S keeps its 0.5.0 meaning (part save, no-op in
-    the list); y stays unbound in the list.
+  - e/p/a/d work modelessly in [messages]/[view] while a draft
+    is open; while it is open plain a/d mean attach/detach (so
+    archive/delete wait until it closes; Delete still trashes);
+    Ctrl+S keeps its 0.5.0 meaning (part save, no-op in the
+    list); y stays unbound in the list.
   - Only our own draft files resume: foreign files in Drafts
     refuse with a status note.
   - Session tests that save must load snapshots with

@@ -67,13 +67,113 @@ static int kind_parse(const char *s, enum clif_compose_kind *out)
 	return -1;
 }
 
+/* Bytes kept from a header value after CR and LF are dropped. */
+static size_t clean_len(const char *s)
+{
+	size_t n = 0;
+
+	for (const unsigned char *p = (const unsigned char *)s; *p; p++)
+		if (*p != '\r' && *p != '\n')
+			n++;
+	return n;
+}
+
+/* Account for the largest possible folded form of one header. */
+static int header_bound(size_t *total, const char *label, const char *value)
+{
+	size_t clen = clean_len(value);
+	size_t cost;
+
+	if (clen > CLIF_DRAFT_MAX / 2) {
+		errno = E2BIG;
+		return -1;
+	}
+	cost = strlen(label) + clen * 2 + 2;
+	if (cost > CLIF_DRAFT_MAX || *total > CLIF_DRAFT_MAX - cost) {
+		errno = E2BIG;
+		return -1;
+	}
+	*total += cost;
+	return 0;
+}
+
+/* Append one header, stripping CR/LF and folding words at spaces and tabs
+ * so each line stays within CLIF_FIELD_MAX. A token too long for a
+ * continuation line is refused. */
+static int emit_header(char *buf, size_t cap, size_t *pos,
+                       const char *label, const char *value)
+{
+	size_t label_len = strlen(label);
+	size_t line = label_len;
+	const char *p = value;
+	bool first = true;
+
+	if (*pos + label_len > cap) {
+		errno = E2BIG;
+		return -1;
+	}
+	memcpy(buf + *pos, label, label_len);
+	*pos += label_len;
+	while (*p) {
+		const char *ws, *word;
+		size_t wslen, wlen, sep;
+
+		if (*p == '\r' || *p == '\n') {
+			p++;
+			continue;
+		}
+		ws = p;
+		while (*p == ' ' || *p == '\t')
+			p++;
+		wslen = (size_t)(p - ws);
+		if (*p == '\0')
+			break;
+		word = p;
+		while (*p && *p != ' ' && *p != '\t' &&
+		       *p != '\r' && *p != '\n')
+			p++;
+		wlen = (size_t)(p - word);
+		sep = (!first && wslen) ? wslen : 0;
+		if (line + sep + wlen > CLIF_FIELD_MAX) {
+			if (wlen > CLIF_FIELD_MAX - 1 ||
+			    *pos + 2 + wlen > cap) {
+				errno = E2BIG;
+				return -1;
+			}
+			buf[(*pos)++] = '\n';
+			buf[(*pos)++] = ' ';
+			line = 1;
+			sep = 0;
+		}
+		if (*pos + sep + wlen > cap) {
+			errno = E2BIG;
+			return -1;
+		}
+		if (sep) {
+			memcpy(buf + *pos, ws, sep);
+			*pos += sep;
+			line += sep;
+		}
+		memcpy(buf + *pos, word, wlen);
+		*pos += wlen;
+		line += wlen;
+		first = false;
+	}
+	if (*pos + 1 > cap) {
+		errno = E2BIG;
+		return -1;
+	}
+	buf[(*pos)++] = '\n';
+	return 0;
+}
+
 int clif_draft_render(const struct clif_compose *c, char **out,
                       size_t *outlen)
 {
 	const char *kind;
 	const char *from, *to, *cc, *subject, *date, *in_reply_to;
 	const char *references, *body;
-	size_t total, pos;
+	size_t total = 0, body_len, pos = 0;
 	char *buf;
 
 	if (!c || !out) {
@@ -88,42 +188,42 @@ int clif_draft_render(const struct clif_compose *c, char **out,
 	in_reply_to = c->in_reply_to ? c->in_reply_to : "";
 	references = c->references ? c->references : "";
 	body = c->body ? c->body : "";
+	body_len = strlen(body);
 	kind = kind_name(c->kind);
-	if (!kind || !clif_compose_header_ok(from) ||
-	    !clif_compose_header_ok(to) || !clif_compose_header_ok(cc) ||
-	    !clif_compose_header_ok(subject) || !clif_compose_header_ok(date) ||
-	    !clif_compose_header_ok(in_reply_to) ||
-	    !clif_compose_header_ok(references)) {
+	if (!kind) {
 		errno = EINVAL;
 		return -1;
 	}
-	total = strlen("From: \n") + strlen(from) +
-		strlen("To: \n") + strlen(to) +
-		strlen("Cc: \n") + strlen(cc) +
-		strlen("Subject: \n") + strlen(subject) +
-		strlen("Date: \n") + strlen(date) +
-		strlen("In-Reply-To: \n") + strlen(in_reply_to) +
-		strlen("References: \n") + strlen(references) +
-		strlen(CLIF_DRAFT_KIND_HEADER ": \n") + strlen(kind) +
-		1u + strlen(body);
-	if (total > CLIF_DRAFT_MAX) {
+	if (body_len >= CLIF_DRAFT_MAX ||
+	    header_bound(&total, "From: ", from) < 0 ||
+	    header_bound(&total, "To: ", to) < 0 ||
+	    header_bound(&total, "Cc: ", cc) < 0 ||
+	    header_bound(&total, "Subject: ", subject) < 0 ||
+	    header_bound(&total, "Date: ", date) < 0 ||
+	    header_bound(&total, "In-Reply-To: ", in_reply_to) < 0 ||
+	    header_bound(&total, "References: ", references) < 0 ||
+	    header_bound(&total, CLIF_DRAFT_KIND_HEADER ": ", kind) < 0)
+		return -1;
+	for (size_t i = 0; i < c->attach_count; i++)
+		if (header_bound(&total, CLIF_DRAFT_ATTACH_HEADER ": ",
+		                 c->attachments[i] ?
+		                 c->attachments[i] : "") < 0)
+			return -1;
+	if (total > CLIF_DRAFT_MAX - body_len - 1) {
 		errno = E2BIG;
 		return -1;
 	}
+	total += body_len + 1;
 	buf = malloc(total + 1);
 	if (!buf) {
 		errno = ENOMEM;
 		return -1;
 	}
-	pos = 0;
 #define EMIT(label, value) do { \
-		size_t nl = strlen(label); \
-		size_t vl = strlen(value); \
-		memcpy(buf + pos, label, nl); \
-		pos += nl; \
-		memcpy(buf + pos, value, vl); \
-		pos += vl; \
-		buf[pos++] = '\n'; \
+		if (emit_header(buf, total, &pos, label, value) < 0) { \
+			free(buf); \
+			return -1; \
+		} \
 	} while (0)
 	EMIT("From: ", from);
 	EMIT("To: ", to);
@@ -133,14 +233,17 @@ int clif_draft_render(const struct clif_compose *c, char **out,
 	EMIT("In-Reply-To: ", in_reply_to);
 	EMIT("References: ", references);
 	EMIT(CLIF_DRAFT_KIND_HEADER ": ", kind);
+	for (size_t i = 0; i < c->attach_count; i++)
+		EMIT(CLIF_DRAFT_ATTACH_HEADER ": ",
+		     c->attachments[i] ? c->attachments[i] : "");
 #undef EMIT
 	buf[pos++] = '\n';
-	memcpy(buf + pos, body, strlen(body));
-	pos += strlen(body);
+	memcpy(buf + pos, body, body_len);
+	pos += body_len;
 	buf[pos] = '\0';
 	*out = buf;
 	if (outlen)
-		*outlen = total;
+		*outlen = pos;
 	return 0;
 }
 
@@ -212,6 +315,27 @@ int clif_draft_parse(const char *bytes, size_t len, struct clif_compose *out)
 		clif_compose_free(&tmp);
 		errno = saved ? saved : EINVAL;
 		return -1;
+	}
+	for (size_t nth = 0;; nth++) {
+		char path[CLIF_ATTACH_PATH_MAX + 1];
+
+		if (clif_raw_field_at(&raw, CLIF_DRAFT_ATTACH_HEADER, nth,
+		                      path, sizeof path) < 0) {
+			int saved = errno;
+
+			if (saved == ENOENT)
+				break;
+			clif_compose_free(&tmp);
+			errno = saved == ERANGE ? E2BIG : saved;
+			return -1;
+		}
+		if (clif_compose_attach(&tmp, path) < 0) {
+			int saved = errno;
+
+			clif_compose_free(&tmp);
+			errno = saved ? saved : EINVAL;
+			return -1;
+		}
 	}
 	body_len = len - raw.body_offset;
 	body = malloc(body_len + 1);

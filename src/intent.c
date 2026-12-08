@@ -95,8 +95,10 @@ static const struct clif_intent_spec intent_specs[] = {
 	{ CLIF_INTENT_FIELD_NEXT,      "field-next",      M_COMP },
 	{ CLIF_INTENT_FIELD_PREV,      "field-prev",      M_COMP },
 	{ CLIF_INTENT_OPEN_IN_EDITOR,  "open-in-editor",  M_MSG | M_VIEW | M_COMP },
-	{ CLIF_INTENT_ATTACH_FILE,     "attach-file",     M_COMP },
-	{ CLIF_INTENT_DETACH_FILE,     "detach-file",     M_COMP },
+	/* attach/detach also serve the list and pager while a draft is open;
+	 * plain a/d in [messages] are rewritten from archive/delete in 0.5.2. */
+	{ CLIF_INTENT_ATTACH_FILE,     "attach-file",     M_MSG | M_VIEW | M_COMP },
+	{ CLIF_INTENT_DETACH_FILE,     "detach-file",     M_MSG | M_VIEW | M_COMP },
 	{ CLIF_INTENT_SEND_MESSAGE,    "send-message",    M_COMP },
 	/* save-draft stays modeless in 0.5.1 (like open-in-editor): the
 	 * buffer is ephemeral, not a mode, so e and p work from the list
@@ -246,6 +248,8 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_CHAR(CLIF_CTX_VIEW, 'r',               0,           CLIF_INTENT_REPLY),
 	BIND_CHAR(CLIF_CTX_VIEW, 'R',               0,           CLIF_INTENT_REPLY_ALL),
 	BIND_CHAR(CLIF_CTX_VIEW, 'f',               0,           CLIF_INTENT_FORWARD),
+	BIND_CHAR(CLIF_CTX_VIEW, 'a',               0,           CLIF_INTENT_ATTACH_FILE),
+	BIND_CHAR(CLIF_CTX_VIEW, 'd',               0,           CLIF_INTENT_DETACH_FILE),
 	BIND_CHAR(CLIF_CTX_VIEW, 'q',               0,           CLIF_INTENT_CLOSE),
 
 	/* [compose] */

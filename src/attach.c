@@ -2,6 +2,7 @@
 #include "attach.h"
 
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,6 +86,131 @@ int clif_attach_sanitize(const char *name, char *out, size_t outlen,
 	memcpy(out, name, keep);
 	out[keep] = '\0';
 	return 0;
+}
+
+int clif_attach_outbound_name(const char *name, char *reason,
+                              size_t reasonlen)
+{
+	size_t len;
+
+	set_reason(reason, reasonlen, "");
+	if (!name || name[0] == '\0') {
+		set_reason(reason, reasonlen, "empty filename");
+		return -1;
+	}
+	len = strlen(name);
+	if (len > CLIF_ATTACH_NAME_MAX) {
+		set_reason(reason, reasonlen, "filename too long");
+		return -1;
+	}
+	if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0) {
+		set_reason(reason, reasonlen, "invalid filename");
+		return -1;
+	}
+	for (size_t i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)name[i];
+
+		if (c < 0x20 || c == 0x7f || c == '/') {
+			set_reason(reason, reasonlen,
+			           "unsafe character in name");
+			return -1;
+		}
+	}
+	return 0;
+}
+
+int clif_attach_path_ok(const char *path, char *reason, size_t reasonlen)
+{
+	const char *base;
+	size_t len;
+
+	set_reason(reason, reasonlen, "");
+	if (!path || path[0] == '\0') {
+		set_reason(reason, reasonlen, "empty path");
+		return -1;
+	}
+	len = strlen(path);
+	if (len > CLIF_ATTACH_PATH_MAX) {
+		set_reason(reason, reasonlen, "path too long");
+		return -1;
+	}
+	if (path[0] != '/') {
+		set_reason(reason, reasonlen, "path is not absolute");
+		return -1;
+	}
+	base = strrchr(path, '/') + 1;
+	return clif_attach_outbound_name(base, reason, reasonlen);
+}
+
+int clif_attach_resolve(const char *input, char *out, size_t outlen,
+                        size_t *size_out, char *reason, size_t reasonlen)
+{
+	char *canon;
+	struct stat st;
+
+	set_reason(reason, reasonlen, "");
+	if (size_out)
+		*size_out = 0;
+	if (!out || outlen == 0) {
+		set_reason(reason, reasonlen, "no room for path");
+		return -1;
+	}
+	out[0] = '\0';
+	if (!input || input[0] == '\0') {
+		set_reason(reason, reasonlen, "empty path");
+		return -1;
+	}
+	canon = realpath(input, NULL);
+	if (!canon) {
+		set_reason(reason, reasonlen, "no such file");
+		return -1;
+	}
+	if (strlen(canon) > CLIF_ATTACH_PATH_MAX ||
+	    strlen(canon) + 1 > outlen) {
+		free(canon);
+		set_reason(reason, reasonlen, "path too long");
+		return -1;
+	}
+	if (stat(canon, &st) < 0 || !S_ISREG(st.st_mode)) {
+		free(canon);
+		set_reason(reason, reasonlen, "not a regular file");
+		return -1;
+	}
+	if (st.st_size < 0 ||
+	    (unsigned long long)st.st_size > CLIF_ATTACH_FILE_MAX) {
+		free(canon);
+		set_reason(reason, reasonlen, "file too large");
+		return -1;
+	}
+	if (clif_attach_path_ok(canon, reason, reasonlen) < 0) {
+		free(canon);
+		return -1;
+	}
+	memcpy(out, canon, strlen(canon) + 1);
+	if (size_out)
+		*size_out = (size_t)st.st_size;
+	free(canon);
+	return 0;
+}
+
+size_t clif_attach_total(const char *const *paths, size_t count)
+{
+	size_t total = 0;
+
+	if (!paths)
+		return 0;
+	for (size_t i = 0; i < count; i++) {
+		struct stat st;
+
+		if (!paths[i] || stat(paths[i], &st) < 0 ||
+		    !S_ISREG(st.st_mode) || st.st_size <= 0)
+			continue;
+		if ((unsigned long long)st.st_size >
+		    (unsigned long long)(SIZE_MAX - total))
+			return SIZE_MAX;
+		total += (size_t)st.st_size;
+	}
+	return total;
 }
 
 /* Decoded bytes are authoritative; without them there is nothing safe to

@@ -19,6 +19,7 @@
 #include <stddef.h>
 #include <time.h>
 
+#include "attach.h"
 #include "raw.h"
 
 enum clif_compose_kind {
@@ -34,7 +35,9 @@ enum clif_compose_kind {
 /* Template-expansion output cap. */
 #define CLIF_COMPOSE_EXPAND_MAX (256u * 1024u)
 
-/* Every generated header value refuses CR, LF, and NUL. */
+/* Every generated header value refuses CR, LF, and NUL; draft rendering
+ * strips them as a safety net. Attachments are canonical absolute paths
+ * in attach order; the list is persisted as repeated draft headers. */
 struct clif_compose {
 	enum clif_compose_kind kind;
 	char *from;
@@ -45,11 +48,24 @@ struct clif_compose {
 	char *references;	/* "" when there is nothing to thread on */
 	char *date;		/* RFC 5322, +0000 */
 	char *body;		/* quoted source body, "" for a new message */
+	char *attachments[CLIF_ATTACH_MAX];
+	size_t attach_count;
 	bool dirty;		/* set on open: unsent content would be lost */
 };
 
 void clif_compose_init(struct clif_compose *c);
 void clif_compose_free(struct clif_compose *c);
+
+/* Append one attachment path, copying it. The path must be an absolute,
+ * bounded path whose basename passes clif_attach_outbound_name; no
+ * filesystem access happens here. 0, or -1 with errno (EINVAL for a bad
+ * path, E2BIG past CLIF_ATTACH_MAX, ENOMEM). */
+int clif_compose_attach(struct clif_compose *c, const char *path);
+
+/* Remove the most recently attached path. Returns 1 and copies its
+ * basename into out (truncated, NUL-terminated) when out is not NULL;
+ * 0 when the list is empty. */
+int clif_compose_detach(struct clif_compose *c, char *out, size_t outlen);
 
 /* A blank buffer addressed from `from` (NULL selects ""). now == 0
  * selects the current time. 0, or -1 with errno. */

@@ -8,13 +8,15 @@ keyboard-driven, multi-account email reading and composition to Tamlinux
 with sub-megabyte memory overhead and first-class Linux virtual console
 (TERM=linux) support.
 
-Status: early development (0.3.x). It reads accounts.ini, discovers
+Status: early development (0.5.x). It reads accounts.ini, discovers
 Maildir++ folders, switches folders with Enter, and describes visible
 message rows with date, sender and subject; `u` and `*` toggle Seen
 and Flagged by atomic Maildir rename. Enter opens an embedded MIME
 pager (scroll, part cycle, raw headers, next/prev message). `[filters]`
 maps MIME types to deadline-bounded external commands. The pager lists
 attachments and `S` saves the current part next to where tam-clif runs.
+`c`/`r`/`R`/`f` compose or answer a message, `e` hands the body to
+`$EDITOR`, `p` saves to Drafts, and `a`/`d` attach or peel files.
 It cannot yet send. See ROADMAP.md for the phases and
 milestones.
 

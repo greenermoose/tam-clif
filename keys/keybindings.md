@@ -103,11 +103,11 @@ Tamlinux standard verbatim:
 | `f` | `f` | `forward` | Forward selected message |
 | `e` | `e` | `open-in-editor` / resume | Edit the open draft in `$EDITOR`, or resume the Drafts message under the cursor |
 | `p` | `p` | `save-draft` | Save the open draft to Drafts |
+| `a` | `a` | `attach-file` / `archive-message` | Attach a file while a draft is open; otherwise archive selected/marked messages |
+| `d` | `d` | `detach-file` / `delete-message` | Detach the newest attachment while a draft is open; otherwise trash selected/marked messages (`Delete` is trash only) |
 | `v` | `v` | `toggle-mark` | Toggle selection mark on current message for bulk actions |
 | `u` | `u` | `toggle-read` | Toggle Seen (`S`) flag on selected/marked messages |
 | `*` | `*` | `toggle-flag` | Toggle Flagged (`F`) flag on selected/marked messages |
-| `d` / `Delete` | `d` / `Delete` | `delete-message` | Move selected/marked messages to Trash (undoable via `Ctrl+Z`) |
-| `a` | `a` | `archive-message` | Move selected/marked messages to Archive (undoable via `Ctrl+Z`) |
 | `t` | `t` | `toggle-thread` | Collapse or expand the focused message thread |
 | `V` | `V` | `cycle-view` | Cycle the virtual mailbox view: all, unread, flagged |
 | `q` | `q` | `quit` | Quit `tam-clif` (alias for `Ctrl+Q`) |
@@ -116,7 +116,10 @@ In the Folders pane, `/` (`Ctrl+F`) types a folder search-by-name
 query instead of a message search (`Enter` applies, `Escape` cancels
 typing or clears the filter). Virtual views compose with the 0.4.2
 `:filter` view and the 0.4.3 multi-select: `Ctrl+A` marks and bulk
-actions (`u`, `*`, `a`, `d`) stay inside the current view.
+actions (`u`, `*`, `a`, `d`) stay inside the current view. While a
+draft is open, plain `a`/`d` are rewritten to attach/detach before
+dispatch, so archive/delete wait until the draft closes; `Delete`
+still trashes.
 
 ### `[view]` (MIME message pager)
 
@@ -134,21 +137,23 @@ actions (`u`, `*`, `a`, `d`) stay inside the current view.
 | `r` / `R` / `f` | same | `reply` / `reply-all` / `forward` | Reply / reply-all / forward current message |
 | `e` | `e` | `open-in-editor` / resume | Edit the open draft in `$EDITOR`, or resume this Drafts message |
 | `p` | `p` | `save-draft` | Save the open draft to Drafts |
+| `a` | `a` | `attach-file` | Attach a file to the open draft (no-op without a draft) |
+| `d` | `d` | `detach-file` | Detach the newest attachment from the open draft (no-op without a draft) |
 | `q` | `q` | `close` | Close `[view]` and return to `[messages]` (alias for `Ctrl+D`) |
 
 ### `[compose]` (header editor, attachments, and `$EDITOR` handoff)
 
-In 0.5.1 the buffer is still modeless: `c` / `r` / `R` / `f` open a
+In 0.5.2 the buffer is still modeless: `c` / `r` / `R` / `f` open a
 generated draft (reply-all keeps every recipient except self,
 forwards carry no threading headers), `e` edits the body in
-`$EDITOR` (else `[compose] editor`, else `tam-edit`) and `p` saves
-the draft to Drafts, both from the list and the pager while a draft
-is open. `e` with no open draft resumes a Drafts message instead
-(`open Drafts`, cursor on the draft, `e`). `Ctrl+D` discards the
-buffer, and quitting with an open draft is still refused. Field
-editing, attachments, and sending arrive in 0.5.2–0.5.3; the modal
-`[compose]` map above (header fields, `Tab` cycling) stays for the
-later header editor.
+`$EDITOR` (else `[compose] editor`, else `tam-edit`), `p` saves the
+draft to Drafts, and `a`/`d` attach a file or peel the newest one,
+all from the list and the pager while a draft is open. `e` with no
+open draft resumes a Drafts message instead (`open Drafts`, cursor on
+the draft, `e`). `Ctrl+D` discards the buffer, and quitting with an
+open draft is still refused. Header-field editing and sending arrive
+in 0.5.3; the modal `[compose]` map above (header fields, `Tab`
+cycling) stays for the later header editor.
 
 | Key | `TERM=linux` fallback | Widget | Behavior |
 | --- | --- | --- | --- |
@@ -159,6 +164,24 @@ later header editor.
 | `y` | `y` | `send-message` | Submit message via configured `msmtp`/`sendmail` command |
 | `p` | `p` | `save-draft` | Postpone message to Drafts (alias for `Ctrl+S`) |
 | `q` | `q` | `close` | Discard/close composer with confirmation (alias for `Ctrl+D`) |
+
+## Attachments and outbound safety (0.5.2)
+
+While a draft is open, `a` opens the shared prompt in attach mode:
+type an absolute path or a relative path under the current directory,
+`Enter` resolves it (must be an existing regular file) and appends it,
+`Escape` cancels. `d` peels the most recently attached file and names
+it in the status line, so repeated `d` removes the list newest first.
+Both keys work from `[messages]` and `[view]`; with no draft they
+keep archive/delete in the list and do nothing in the pager. The
+prompt accepts at most 900 bytes of path, and the buffer holds at most
+16 attachments of 4 MiB each and 5 MiB total. Outbound basenames may
+contain shell metacharacters because the file is opened, not shelled;
+CR, LF, NUL, other control bytes and `/` are refused, as are `.` and
+`..`. Drafts store the list as repeated
+`X-Tam-Clif-Attachment:` headers, and rendering strips CR/LF/NUL from
+every header value and folds long lines at whitespace. Reserved `Alt`
+bindings stay free; `binds.ini` remains unprobed until P6.
 
 ### Prompt and `:` ex-command bar (all text-input fields)
 

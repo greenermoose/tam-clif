@@ -37,7 +37,51 @@ void clif_compose_free(struct clif_compose *c)
 	free(c->references);
 	free(c->date);
 	free(c->body);
+	for (size_t i = 0; i < c->attach_count; i++)
+		free(c->attachments[i]);
 	memset(c, 0, sizeof *c);
+}
+
+int clif_compose_attach(struct clif_compose *c, const char *path)
+{
+	char reason[64];
+	char *copy;
+
+	if (!c || clif_attach_path_ok(path, reason, sizeof reason) < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (c->attach_count >= CLIF_ATTACH_MAX) {
+		errno = E2BIG;
+		return -1;
+	}
+	copy = strdup(path);
+	if (!copy) {
+		errno = ENOMEM;
+		return -1;
+	}
+	c->attachments[c->attach_count++] = copy;
+	c->dirty = true;
+	return 0;
+}
+
+int clif_compose_detach(struct clif_compose *c, char *out, size_t outlen)
+{
+	char *path;
+	const char *base;
+
+	if (!c || c->attach_count == 0)
+		return 0;
+	path = c->attachments[--c->attach_count];
+	if (out && outlen) {
+		base = strrchr(path, '/');
+		base = base ? base + 1 : path;
+		snprintf(out, outlen, "%s", base);
+	}
+	free(path);
+	c->attachments[c->attach_count] = NULL;
+	c->dirty = true;
+	return 1;
 }
 
 bool clif_compose_header_ok(const char *s)

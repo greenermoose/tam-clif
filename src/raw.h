@@ -62,6 +62,12 @@ int clif_raw_load_full(int dirfd, const char *name, size_t cap,
 int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
                    size_t outlen);
 
+/* Copy the nth (0-based) `field` occurrence into out, with the same rules,
+ * refusals and bounds as clif_raw_field. ENOENT when fewer than nth + 1
+ * occurrences exist. Repeated headers (X-Tam-Clif-Attachment) use this. */
+int clif_raw_field_at(const struct clif_raw *raw, const char *field,
+                      size_t nth, char *out, size_t outlen);
+
 void clif_raw_free(struct clif_raw *raw);
 
 #endif

@@ -236,12 +236,13 @@ static long unfold(const char *b, size_t p, size_t end, char *out, size_t cap)
 	return (long)kept;
 }
 
-int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
-                   size_t outlen)
+int clif_raw_field_at(const struct clif_raw *raw, const char *field,
+                      size_t nth, char *out, size_t outlen)
 {
 	const char *b = raw->bytes;
 	size_t end = raw->len;
 	size_t flen = strlen(field);
+	size_t seen = 0;
 
 	if (outlen == 0) {
 		errno = ERANGE;
@@ -263,6 +264,10 @@ int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
 			i = eol + 1;
 			continue;
 		}
+		if (seen++ < nth) {
+			i = eol + 1;
+			continue;
+		}
 		/* Measure first, so out is untouched on error. */
 		long n = unfold(b, i + value, end, NULL, cap);
 		if (n < 0)
@@ -273,6 +278,12 @@ int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
 	}
 	errno = ENOENT;
 	return -1;
+}
+
+int clif_raw_field(const struct clif_raw *raw, const char *field, char *out,
+                   size_t outlen)
+{
+	return clif_raw_field_at(raw, field, 0, out, outlen);
 }
 
 void clif_raw_free(struct clif_raw *raw)

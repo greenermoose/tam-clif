@@ -469,7 +469,9 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 		sgr(p, "0");
 	if (r->rows >= 2) {
 		cursor(p, r->row + 1, r->col);
-		const char *help = focused ? ": "
+		const char *help = focused
+			? (strstr(status, " attach:") ? "  path to attach  "
+			                               "Enter attach  Esc cancel" : ": ")
 			: viewing && p->focus == CLIF_PANE_MESSAGES
 			? "  j/k scroll  J/K next  [/] part  H headers  "
 			  "q close  Ctrl+Q quit"

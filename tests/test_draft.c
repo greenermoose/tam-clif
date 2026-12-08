@@ -125,9 +125,15 @@ static void test_render_parse(void)
 	size_t len = 0;
 
 	make_reply(&c);
+	CHECK(clif_compose_attach(&c, "/tmp/one file.pdf") == 0);
+	CHECK(clif_compose_attach(&c, "/tmp/missing.txt") == 0);
 	CHECK(clif_draft_render(&c, &rendered, &len) == 0);
 	CHECK(rendered && len == strlen(rendered));
 	CHECK(strstr(rendered, "X-Tam-Clif-Kind: reply\n") != NULL);
+	CHECK(strstr(rendered,
+	             "X-Tam-Clif-Attachment: /tmp/one file.pdf\n") != NULL);
+	CHECK(strstr(rendered,
+	             "X-Tam-Clif-Attachment: /tmp/missing.txt\n") != NULL);
 	CHECK(strstr(rendered, "\n\n> Hi there.\n") != NULL);
 	clif_compose_init(&back);
 	CHECK(clif_draft_parse(rendered, len, &back) == 0);
@@ -139,6 +145,9 @@ static void test_render_parse(void)
 	CHECK(strcmp(back.in_reply_to, "m0@example.org") == 0);
 	CHECK(strcmp(back.references, "root@example.org m0@example.org") == 0);
 	CHECK(strcmp(back.date, "Fri, 01 Jan 2027 00:00:00 +0000") == 0);
+	CHECK(back.attach_count == 2);
+	CHECK(strcmp(back.attachments[0], "/tmp/one file.pdf") == 0);
+	CHECK(strcmp(back.attachments[1], "/tmp/missing.txt") == 0);
 	CHECK(strcmp(back.body, "> Hi there.\n") == 0);
 	CHECK(!back.dirty);
 	clif_compose_free(&back);
@@ -158,17 +167,63 @@ static void test_render_parse(void)
 	clif_compose_free(&c);
 }
 
-static void test_render_refuses(void)
+static void test_render_sanitizes(void)
 {
-	struct clif_compose c;
+	struct clif_compose c, back;
 	char *rendered = NULL;
+	char *folded = NULL;
+	char long_subject[1204];
 
 	make_reply(&c);
 	free(c.subject);
-	c.subject = strdup("Hi\nBcc: evil@example.org");
+	c.subject = strdup("Hi\r\nBcc: evil@example.org");
 	CHECK(c.subject != NULL);
-	CHECK(clif_draft_render(&c, &rendered, NULL) < 0);
-	CHECK(errno == EINVAL && rendered == NULL);
+	CHECK(clif_draft_render(&c, &rendered, NULL) == 0);
+	CHECK(strstr(rendered, "Subject: HiBcc: evil@example.org\n") != NULL);
+	CHECK(strstr(rendered, "\nBcc:") == NULL);
+	clif_compose_init(&back);
+	CHECK(clif_draft_parse(rendered, strlen(rendered), &back) == 0);
+	CHECK(strcmp(back.subject, "HiBcc: evil@example.org") == 0);
+	clif_compose_free(&back);
+	free(rendered);
+	clif_compose_free(&c);
+
+	/* A long value folds at spaces and parses back unchanged. */
+	make_reply(&c);
+	for (size_t i = 0; i < sizeof long_subject - 1; i++)
+		long_subject[i] = i % 12 == 11 ? ' ' : 'a';
+	long_subject[sizeof long_subject - 1] = '\0';
+	free(c.subject);
+	c.subject = strdup(long_subject);
+	CHECK(c.subject != NULL);
+	CHECK(clif_draft_render(&c, &folded, NULL) == 0);
+	{
+		size_t line = 0;
+
+		for (const char *p = folded; *p; p++) {
+			line = *p == '\n' ? 0 : line + 1;
+			CHECK(line <= 998);
+		}
+	}
+	clif_compose_init(&back);
+	CHECK(clif_draft_parse(folded, strlen(folded), &back) == 0);
+	CHECK(strcmp(back.subject, long_subject) == 0);
+	clif_compose_free(&back);
+	free(folded);
+	clif_compose_free(&c);
+
+	/* An unbreakable token past one field is refused. */
+	make_reply(&c);
+	free(c.subject);
+	c.subject = malloc(2001);
+	CHECK(c.subject != NULL);
+	if (c.subject) {
+		memset(c.subject, 'x', 2000);
+		c.subject[2000] = '\0';
+		rendered = NULL;
+		CHECK(clif_draft_render(&c, &rendered, NULL) < 0);
+		CHECK(errno == E2BIG && rendered == NULL);
+	}
 	clif_compose_free(&c);
 }
 
@@ -662,7 +717,7 @@ int main(void)
 {
 	test_editor_resolve();
 	test_render_parse();
-	test_render_refuses();
+	test_render_sanitizes();
 	test_parse_refuses();
 	test_save_load();
 	test_edit();

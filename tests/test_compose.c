@@ -109,6 +109,40 @@ static void test_new(void)
 	CHECK(clif_compose_new(NULL, "me@example.org", WHEN) < 0);
 }
 
+static void test_attachments(void)
+{
+	struct clif_compose c;
+	char name[CLIF_ATTACH_NAME_MAX + 1];
+	char path[64];
+
+	clif_compose_init(&c);
+	CHECK(clif_compose_attach(&c, "/tmp/one.txt") == 0);
+	CHECK(clif_compose_attach(&c, "/tmp/two.pdf") == 0);
+	CHECK(c.attach_count == 2);
+	CHECK(strcmp(c.attachments[0], "/tmp/one.txt") == 0);
+	CHECK(strcmp(c.attachments[1], "/tmp/two.pdf") == 0);
+	CHECK(c.dirty);
+	CHECK(clif_compose_detach(&c, name, sizeof name) == 1);
+	CHECK(strcmp(name, "two.pdf") == 0);
+	CHECK(c.attach_count == 1 && c.attachments[1] == NULL);
+	CHECK(clif_compose_detach(&c, name, sizeof name) == 1);
+	CHECK(strcmp(name, "one.txt") == 0);
+	CHECK(c.attach_count == 0);
+	CHECK(clif_compose_detach(&c, name, sizeof name) == 0);
+	CHECK(clif_compose_attach(&c, "relative.txt") < 0);
+	CHECK(errno == EINVAL);
+	for (unsigned i = 0; i < CLIF_ATTACH_MAX; i++) {
+		snprintf(path, sizeof path, "/tmp/file-%u.txt", i);
+		CHECK(clif_compose_attach(&c, path) == 0);
+	}
+	CHECK(c.attach_count == CLIF_ATTACH_MAX);
+	CHECK(clif_compose_attach(&c, "/tmp/one-too-many.txt") < 0);
+	CHECK(errno == E2BIG);
+	clif_compose_free(&c);
+	CHECK(c.attach_count == 0 && c.attachments[0] == NULL);
+	CHECK(clif_compose_attach(NULL, "/tmp/one.txt") < 0);
+}
+
 /* Write len bytes of a message fixture and load it back full. */
 static void load_fixture(const char *dir, int dirfd, const char *name,
                          const char *data, size_t len, struct clif_raw *raw)
@@ -784,6 +818,78 @@ static void test_session_view_reply(void)
 	clif_config_free(&cfg);
 }
 
+static void test_session_attachments(void)
+{
+	char dir[64] = "/tmp/tam-clif-compose-attach-XXXXXX";
+	char file[512];
+	char canonical[CLIF_ATTACH_PATH_MAX + 1];
+	char *real = NULL;
+	struct clif_message messages[2];
+	struct clif_mailbox boxes[1];
+	struct clif_account accounts[1];
+	struct clif_snapshot snap = { 0 };
+	struct clif_config cfg;
+	struct clif_session s;
+	tam_key_parser_t p;
+	int fd;
+
+	maildir_session(dir, messages, boxes, accounts, &snap, &cfg,
+	                &s);
+	snprintf(file, sizeof file, "%s/notes.txt", dir);
+	fd = open(file, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	CHECK(fd >= 0);
+	if (fd >= 0) {
+		CHECK(write(fd, "hello", 5) == 5);
+		close(fd);
+	}
+	real = realpath(file, NULL);
+	CHECK(real != NULL);
+	if (real)
+		snprintf(canonical, sizeof canonical, "%s", real);
+	tam_key_init(&p);
+
+	/* With no draft, a and d keep their archive/delete meanings. */
+	CHECK(press(&s, &p, "a") == CLIF_KEY_NONE);
+	CHECK(!s.search.typing);
+	CHECK(press(&s, &p, "d") == CLIF_KEY_NONE);
+	CHECK(!s.search.typing);
+
+	/* With a draft open, a prompts for a path; Enter attaches it. */
+	CHECK(press(&s, &p, "c") == CLIF_KEY_COMPOSE);
+	CHECK(press(&s, &p, "a") == CLIF_KEY_TEXT);
+	CHECK(s.search.typing && s.search.attach);
+	CHECK(press(&s, &p, file) == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, "\r") == CLIF_KEY_TEXT);
+	CHECK(!s.search.typing && !s.search.attach);
+	CHECK(s.compose.attach_count == 1);
+	CHECK(real && strcmp(s.compose.attachments[0], canonical) == 0);
+	free(real);
+
+	/* d removes the newest attachment and names it. */
+	CHECK(press(&s, &p, "d") == CLIF_KEY_COMPOSE);
+	CHECK(s.compose.attach_count == 0);
+	CHECK(strstr(s.search.note, "detached notes.txt") != NULL);
+
+	/* The pager exposes the same bindings while the draft is open. */
+	CHECK(press(&s, &p, "a") == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, file) == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, "\r") == CLIF_KEY_TEXT);
+	CHECK(s.compose.attach_count == 1);
+	CHECK(press(&s, &p, "\r") == CLIF_KEY_OPEN);
+	CHECK(s.view.open);
+	CHECK(press(&s, &p, "a") == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, file) == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, "\r") == CLIF_KEY_TEXT);
+	CHECK(s.compose.attach_count == 2);
+	CHECK(press(&s, &p, "d") == CLIF_KEY_COMPOSE);
+	CHECK(s.compose.attach_count == 1);
+
+	CHECK(press_name(&s, "Ctrl+D") == CLIF_KEY_CLOSE);
+	CHECK(!s.compose_open);
+	clif_session_free(&s);
+	clif_config_free(&cfg);
+}
+
 static void test_session_no_source(void)
 {
 	struct clif_message messages[1] = {
@@ -824,6 +930,7 @@ int main(void)
 	test_date();
 	test_header_ok();
 	test_new();
+	test_attachments();
 	test_reply();
 	test_reply_all_self();
 	test_reply_to_header();
@@ -839,6 +946,7 @@ int main(void)
 	test_config_errors();
 	test_session_compose();
 	test_session_view_reply();
+	test_session_attachments();
 	test_session_no_source();
 	if (failures)
 		fprintf(stderr, "test_compose: %d failures\n", failures);

@@ -4,9 +4,9 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.5.0` (branch `dev`)
+- **Current version:** `0.5.2` (branch `dev`)
 - **Progress:** P1, P2, P3 and P4 done. P5 in progress
-  (0.5.1 done; next: 0.5.2 attachments and outbound safety)
+  (0.5.2 done; next: 0.5.3 msmtp/tam-ring submission)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -25,7 +25,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **P2** | 0.2.0–0.2.5 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P2-maildir-mvp.md](plans/P2-maildir-mvp.md) | Done |
 | **P3** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P3-mime-and-filters.md](plans/P3-mime-and-filters.md) | Done |
 | **P4** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P4-threading-and-search.md](plans/P4-threading-and-search.md) | Done |
-| **P5** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | Planned |
+| **P5** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P5-compose-and-send.md](plans/P5-compose-and-send.md) | In progress |
 | **P6** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P6-async-and-commands.md](plans/P6-async-and-commands.md) | Planned |
 | **P7** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P7-hardening.md](plans/P7-hardening.md) | Planned |
 
@@ -124,7 +124,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | --- | --- | --- |
 | **0.5.0** | Compose buffers and templates: new, reply, reply-all, forward paths, `{{From}}`, `{{Date}}`, `{{Subject}}` and quoted-body substitution, `[compose]` keys | Done |
 | **0.5.1** | `$EDITOR` handoff and Drafts persistence: suspend/restore `tam_tty`, `$EDITOR`/`tam-edit`, atomic draft writes, resume; quit-refusal kept while a draft is open | Done |
-| **0.5.2** | Attachments and outbound safety: picker and detach, sanitized attachment paths, CR/LF/NUL stripped from header values and validation before submission | Planned |
+| **0.5.2** | Attachments and outbound safety: picker and detach, sanitized attachment paths, CR/LF/NUL stripped from header values and validation before submission | Done |
 | **0.5.3** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
 | **0.5.4** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
 

@@ -26,6 +26,9 @@
 /* Marker header naming the buffer kind inside a draft file. */
 #define CLIF_DRAFT_KIND_HEADER "X-Tam-Clif-Kind"
 
+/* Repeated header carrying one canonical absolute attachment path. */
+#define CLIF_DRAFT_ATTACH_HEADER "X-Tam-Clif-Attachment"
+
 /* Cap on a rendered draft file and on an editor round trip. Quoted
  * bodies stay far below this; it only bounds hand-edited text. */
 #define CLIF_DRAFT_MAX (1u * 1024u * 1024u)
@@ -35,18 +38,23 @@
 const char *clif_draft_editor(const char *cfg_editor);
 
 /* Render c as one RFC 5322 message: the generated headers, the kind
- * marker, a blank line, then the body verbatim. Header values refuse
- * CR and LF. *out is malloc'd; *outlen (without NUL) goes with it
- * when outlen is not NULL. 0, or -1 with errno (EINVAL on a bad
- * header value, E2BIG past CLIF_DRAFT_MAX, ENOMEM). */
+ * marker, one attachment header per path, a blank line, then the body
+ * verbatim. CR, LF, and NUL are stripped from header values; long
+ * header values fold at spaces and tabs. *out is malloc'd; *outlen
+ * (without NUL) goes with it when outlen is not NULL. 0, or -1 with
+ * errno (EINVAL for a bad kind, E2BIG past CLIF_DRAFT_MAX or an
+ * unbreakable header token, ENOMEM). */
 int clif_draft_render(const struct clif_compose *c, char **out,
                       size_t *outlen);
 
 /* Parse bytes (len bytes of one RFC 5322 message, as clif_draft_render
  * writes) back into out, replacing any buffer there. A NUL anywhere,
- * a missing blank line, an unknown kind marker, or a header value the
- * raw lookup refuses, or a body past CLIF_DRAFT_MAX, fails with
- * errno (EINVAL, E2BIG or ENOMEM) and leaves out empty. 0 on success. */
+ * a missing blank line, an unknown kind marker, a header value the raw
+ * lookup refuses, an invalid attachment path or more than
+ * CLIF_ATTACH_MAX of them, or a body past CLIF_DRAFT_MAX, fails with
+ * errno (EINVAL, E2BIG or ENOMEM) and leaves out empty. Attachment
+ * files need not exist here; send-time checks wait for 0.5.3. 0 on
+ * success. */
 int clif_draft_parse(const char *bytes, size_t len, struct clif_compose *out);
 
 /* Write c into the account's Drafts folder, creating ".Drafts" with

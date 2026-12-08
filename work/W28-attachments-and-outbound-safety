@@ -1,0 +1,72 @@
+W28 ATTACHMENTS AND OUTBOUND SAFETY
+
+Date: 2026-12-07
+AI harness: opencode 2.4.3
+AI model: big-pickle
+Continues: W27
+
+GUIDANCE
+
+  Fred: approved the 0.5.2 plan ("Approved. Proceed.") and chose
+  that d removes the most recently attached file, naming it, with
+  repeated d peeling the list.
+
+DONE
+
+  - src/raw.{h,c}: clif_raw_field_at() reads the nth repeated
+    header; clif_raw_field() delegates at 0 so callers are
+    unchanged. tests/test_raw.c covers repeated case-insensitive
+    fields, past-the-end and unsafe values.
+  - src/attach.{h,c}: outbound bounds and helpers. Paths are
+    canonical absolute, <= 900 bytes; basenames <= 128 bytes with
+    no CR/LF/NUL/control or '/', but shell metacharacters are
+    allowed because files are opened, not shelled.
+    clif_attach_resolve() requires an existing regular file
+    <= 4 MiB; clif_attach_total() sums existing files for the
+    5 MiB cap.
+  - src/compose.{h,c}: struct clif_compose now holds up to 16
+    canonical paths and attach_count; clif_compose_attach() and
+    clif_compose_detach() are pure (no terminal, fs or network)
+    and paths are freed with the buffer.
+  - src/draft.{h,c}: repeated X-Tam-Clif-Attachment headers in
+    attach order, parsed with clif_raw_field_at(); rendering
+    strips CR/LF/NUL from every header value and folds long lines
+    at spaces/tabs, refusing E2BIG only for an unbreakable token
+    past 998 bytes. Missing attachment files are accepted on
+    parse and rechecked at submission in 0.5.3.
+  - src/session.c, src/search.h, src/layout.c: the shared prompt
+    gains an attach mode (buffer CLIF_ATTACH_PATH_MAX + 1);
+    Enter resolves and appends, Escape cancels, status carries
+    an attach: marker and the prompt help explains it. While a
+    draft is open, plain a/d in [messages] are rewritten to
+    attach/detach; detach names the peeled basename. [view]
+    gains guarded a/d bindings. Archive/delete are unchanged
+    without a draft.
+  - src/intent.c + tests/test_intent.c: attach/detach allowed in
+    [messages], [view] and [compose]; a/d rows in [view].
+  - Tests: test_attach outbound name/path/resolve/total on
+    synthetic files; test_compose attach/detach, caps and a
+    session attach/detach flow through the list and pager;
+    test_draft round trips repeated headers, sanitization and
+    folding/refusals.
+  - Docs: new plans/PLAN-tam-clif-0.5.2.md; ROADMAP, P5 status,
+    README, keys/keybindings.md, arch/data-structures.md,
+    playpen/try.sh hints; VERSION 0.5.2.
+
+FAILED
+
+  - First test_compose run called mkdir on the mkdtemp template
+    before maildir_session did the mkdtemp; moved file creation
+    after the fixture setup. A first draft test helper also
+    needed the existing puts_file signature.
+  - Const-free and format-truncation warnings broke the first
+    build; fixed before the tests ran.
+
+HANDOFF
+
+  - 0.5.2 attachments and outbound safety done on dev,
+    uncommitted. P5 in progress; next is 0.5.3 submission via
+    msmtp/tam-ring with connection reuse and copy_to_sent.
+  - Fred tries the build: c, a /etc/hostname, d to peel, p to
+    save, restart and resume the draft with the attachment
+    intact.

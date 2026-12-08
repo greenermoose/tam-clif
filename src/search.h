@@ -15,8 +15,13 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "attach.h"
+
 /* Longest query or :filter predicate, in bytes without the terminator. */
 #define CLIF_SEARCH_QUERY_MAX 256u
+
+/* Prompt buffer: a query, or an attachment path when attach is set. */
+#define CLIF_SEARCH_INPUT_MAX CLIF_ATTACH_PATH_MAX
 
 /* Most bytes of one message file scanned while matching (headers and
  * body together). */
@@ -35,7 +40,8 @@ struct clif_search {
 	bool command;
 	bool backward;
 	bool sidebar;
-	char input[CLIF_SEARCH_QUERY_MAX + 1];
+	bool attach;		/* typing an outbound attachment path */
+	char input[CLIF_SEARCH_INPUT_MAX + 1];
 	size_t input_len;
 	size_t input_cursor;
 	/* Applied list search: matches hold mailbox message indices in

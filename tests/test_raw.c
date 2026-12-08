@@ -262,6 +262,48 @@ static void test_full_load(void)
 	clif_raw_free(&raw);
 }
 
+static void test_repeated_fields(void)
+{
+	static const char msg[] =
+		"From: a@example.org\n"
+		"X-Tam-Clif-Attachment: /tmp/one.bin\n"
+		"Subject: repeated\n"
+		"X-Tam-Clif-Attachment: /tmp/two.bin\n"
+		"X-Tam-Clif-Attachment: /tmp/three.bin\n"
+		"\n"
+		"body\n";
+	struct clif_raw raw = { 0 };
+	char val[128];
+
+	puts_file("repeat", msg);
+	CHECK(clif_raw_load(dir, "repeat", 0, &raw) == 0);
+	CHECK(clif_raw_field_at(&raw, "X-Tam-Clif-Attachment", 0, val,
+	                        sizeof val) == 0);
+	CHECK(strcmp(val, "/tmp/one.bin") == 0);
+	CHECK(clif_raw_field_at(&raw, "x-tam-clif-attachment", 1, val,
+	                        sizeof val) == 0);
+	CHECK(strcmp(val, "/tmp/two.bin") == 0);
+	CHECK(clif_raw_field_at(&raw, "X-Tam-Clif-Attachment", 2, val,
+	                        sizeof val) == 0);
+	CHECK(strcmp(val, "/tmp/three.bin") == 0);
+	errno = 0;
+	CHECK(clif_raw_field_at(&raw, "X-Tam-Clif-Attachment", 3, val,
+	                        sizeof val) == -1 && errno == ENOENT);
+	/* clif_raw_field still returns the first occurrence. */
+	CHECK(clif_raw_field(&raw, "X-Tam-Clif-Attachment", val,
+	                     sizeof val) == 0);
+	CHECK(strcmp(val, "/tmp/one.bin") == 0);
+	/* A unique field is the same at nth 0 and absent at nth 1. */
+	CHECK(clif_raw_field_at(&raw, "Subject", 0, val, sizeof val) == 0);
+	CHECK(strcmp(val, "repeated") == 0);
+	errno = 0;
+	CHECK(clif_raw_field_at(&raw, "Subject", 1, val, sizeof val) == -1 &&
+	      errno == ENOENT);
+	/* The out buffer is untouched on a missing nth. */
+	CHECK(strcmp(val, "repeated") == 0);
+	clif_raw_free(&raw);
+}
+
 static void test_refused(void)
 {
 	struct clif_raw raw = { 0 };
@@ -297,6 +339,7 @@ int main(void)
 		test_unsafe_values();
 		test_bounds();
 		test_full_load();
+		test_repeated_fields();
 		test_refused();
 		close(dir);
 	}

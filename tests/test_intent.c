@@ -216,10 +216,11 @@ static void test_context_bindings(void)
 
 	/* [messages] vs other contexts */
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "a") == CLIF_INTENT_ARCHIVE_MESSAGE);
-	CHECK(resolve_name(CLIF_CTX_VIEW, "a") == CLIF_INTENT_NONE);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "a") == CLIF_INTENT_ATTACH_FILE);
 	CHECK(resolve_name(CLIF_CTX_COMPOSE, "a") == CLIF_INTENT_ATTACH_FILE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "d") == CLIF_INTENT_DELETE_MESSAGE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "Delete") == CLIF_INTENT_DELETE_MESSAGE);
+	CHECK(resolve_name(CLIF_CTX_VIEW, "d") == CLIF_INTENT_DETACH_FILE);
 	CHECK(resolve_name(CLIF_CTX_COMPOSE, "d") == CLIF_INTENT_DETACH_FILE);
 	CHECK(resolve_name(CLIF_CTX_MESSAGES, "u") == CLIF_INTENT_TOGGLE_READ);
 	CHECK(resolve_name(CLIF_CTX_VIEW, "u") == CLIF_INTENT_NONE);

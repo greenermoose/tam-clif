@@ -142,6 +142,78 @@ static int read_file(const char *path, char *buf, size_t cap)
 	return (int)n;
 }
 
+static void test_outbound_helpers(void)
+{
+	char reason[96];
+	char out[CLIF_ATTACH_PATH_MAX + 1];
+	char path[512];
+	char second[512];
+	char big[512];
+	char longname[CLIF_ATTACH_NAME_MAX + 2];
+	size_t size = 0;
+	int fd;
+
+	CHECK(clif_attach_outbound_name("report final.pdf", reason,
+	                                sizeof reason) == 0);
+	CHECK(clif_attach_outbound_name("pay;load$(x).txt", reason,
+	                                sizeof reason) == 0);
+	CHECK(clif_attach_outbound_name("", reason, sizeof reason) < 0);
+	CHECK(clif_attach_outbound_name(".", reason, sizeof reason) < 0);
+	CHECK(clif_attach_outbound_name("..", reason, sizeof reason) < 0);
+	CHECK(clif_attach_outbound_name("a/b", reason, sizeof reason) < 0);
+	CHECK(clif_attach_outbound_name("a\nb", reason, sizeof reason) < 0);
+	memset(longname, 'a', sizeof longname - 1);
+	longname[sizeof longname - 1] = '\0';
+	CHECK(clif_attach_outbound_name(longname, reason, sizeof reason) < 0);
+
+	CHECK(clif_attach_path_ok("/tmp/report final.pdf", reason,
+	                          sizeof reason) == 0);
+	CHECK(clif_attach_path_ok("report.pdf", reason, sizeof reason) < 0);
+	CHECK(clif_attach_path_ok("/tmp/", reason, sizeof reason) < 0);
+	CHECK(clif_attach_path_ok("/tmp/a\nb", reason, sizeof reason) < 0);
+
+	setup_dir();
+	snprintf(path, sizeof path, "%s/report;final.txt", workdir);
+	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	CHECK(fd >= 0);
+	if (fd >= 0) {
+		CHECK(write(fd, "hello", 5) == 5);
+		close(fd);
+	}
+	snprintf(second, sizeof second, "%s/second.txt", workdir);
+	fd = open(second, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	CHECK(fd >= 0);
+	if (fd >= 0) {
+		CHECK(write(fd, "second", 6) == 6);
+		close(fd);
+	}
+	CHECK(clif_attach_resolve(path, out, sizeof out, &size, reason,
+	                          sizeof reason) == 0);
+	CHECK(size == 5);
+	CHECK(strstr(out, "report;final.txt") != NULL);
+	CHECK(clif_attach_resolve(workdir, out, sizeof out, &size, reason,
+	                          sizeof reason) < 0);
+	CHECK(clif_attach_resolve("/tmp/tam-clif-no-such-file", out,
+	                          sizeof out, &size, reason,
+	                          sizeof reason) < 0);
+	snprintf(big, sizeof big, "%s/big.bin", workdir);
+	fd = open(big, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+	CHECK(fd >= 0);
+	if (fd >= 0) {
+		CHECK(ftruncate(fd, CLIF_ATTACH_FILE_MAX + 1) == 0);
+		close(fd);
+	}
+	CHECK(clif_attach_resolve(big, out, sizeof out, &size, reason,
+	                          sizeof reason) < 0);
+	{
+		const char *const paths[] = { path, second, "/tmp/missing",
+		                              workdir };
+
+		CHECK(clif_attach_total(paths, 4) == 11);
+	}
+	teardown_dir();
+}
+
 static void test_save_roundtrip(void)
 {
 	struct clif_mime_part p;
@@ -376,6 +448,7 @@ int main(void)
 	test_sanitize_refuse();
 	test_sanitize_truncate();
 	test_is_listable();
+	test_outbound_helpers();
 	test_save_roundtrip();
 	test_save_collision();
 	test_save_symlink();

@@ -1,6 +1,6 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.1 done (target versions 0.5.0–0.5.4; 0.5.2 next)
+- **Status:** 0.5.2 done (target versions 0.5.0–0.5.4; 0.5.3 next)
 - **Versions:** 0.5.0–0.5.4
 
 ## Goal
