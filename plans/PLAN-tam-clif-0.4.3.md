@@ -1,3 +1,5 @@
+**Status:** Done. 0.4.3 landed on `dev`.
+
 ## Goal
 
 Land `tam-clif` 0.4.3, the next P4 milestone in

@@ -1,3 +1,5 @@
+**Status:** Done. 0.3.3 landed on `dev`.
+
 ## Goal
 
 Land `tam-clif` 0.3.3, the last P3 milestone in

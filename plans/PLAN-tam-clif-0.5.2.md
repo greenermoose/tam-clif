@@ -1,3 +1,5 @@
+**Status:** Done. 0.5.2 landed on `dev`.
+
 ## Goal
 
 Land `tam-clif` 0.5.2, the next P5 milestone in
