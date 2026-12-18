@@ -1,19 +1,15 @@
 PLANS
 
-This folder holds one plan per work phase of this repository's project.
-A phase covers a range of versions; ROADMAP.md lists the milestones and
-their version numbers, and each plan says how to reach them.
+This folder holds phase plans and supporting plans. ROADMAP.md lists
+ordered phases, their milestones, and the plan for each phase.
 
 
 NAMING
 
-  P<n>-<name>.md, numbered in the order the phases run, for example
-  P1-foundation.md for 0.1.0. IN THIS REPOSITORY, below, lists the
-  plans with their version ranges.
-
-  Numbers are never reused. A new phase gets the next number, even when
-  it runs between two existing ones; its version range says where it
-  fits.
+  Roadmap phases use PH01, PH02, and so on in milestone order. Plan
+  files use P01-<name>.md, P02-<name>.md, and so on. Use at least two
+  digits in both identifiers. A plan keeps its number when the roadmap
+  order changes. Assign new plans the next unused number.
 
 
 WHAT A PLAN HOLDS
@@ -24,14 +20,9 @@ WHAT A PLAN HOLDS
   Versions      each version in the phase with its work items
   Acceptance    the checks that say a version is done
   Dependencies  what the phase adds or removes (keep
-                arch/dependencies.md in step when it exists; it is
-                added with the first code in P1)
+                arch/dependencies.md in step)
   Risks         what could go wrong, and what we do about it
   Open points   questions for Fred, which stay open until he decides
-  Ideas applied optional: adopted ideas from ideas/ with their
-                idea-file references. `consider` verdicts belong in
-                Open points; `reject` verdicts belong in ROADMAP.md's
-                Out of scope section, not in a plan.
 
 
 KEEPING PLANS CURRENT
@@ -43,16 +34,21 @@ KEEPING PLANS CURRENT
     date. Until then, a remark from Fred is context, not a decision.
   - Bugs found while working on a phase go in bugs/, linked from the
     plan.
-  - When an idea moves from `consider` to `adopt`, update the idea file's
-    verdict and this plan in the same change.
 
 
 IN THIS REPOSITORY
 
-  P1-foundation.md            0.1.0–0.1.5: build, config, compositor
-  P2-maildir-mvp.md           0.2.0–0.2.5: Maildir engine and list MVP
-  P3-mime-and-filters.md      0.3.0–0.3.3: MIME viewer and filters
-  P4-threading-and-search.md  0.4.0–0.4.4: threading, search, actions
-  P5-compose-and-send.md      0.5.0–0.5.4: templates, editor, sending
-  P6-async-and-commands.md    0.6.0–0.6.6: workers, commands, binds
-  P7-hardening.md             0.7.0–1.0.0: PGP, patches, hardening
+  PH01 / P01-foundation.md            0.1.0–0.1.5: build, config, compositor
+  PH02 / P02-maildir-mvp.md           0.2.0–0.2.5: Maildir engine and list MVP
+  PH03 / P03-mime-and-filters.md      0.3.0–0.3.3: MIME viewer and filters
+  PH04 / P04-threading-and-search.md  0.4.0–0.4.4: threading, search, actions
+  PH05 / P05-compose-and-send.md      0.5.0–0.5.4: templates, editor, sending
+  PH06 / P06-async-and-commands.md    0.6.0–0.6.6: workers, commands, binds
+  PH07 / P07-hardening.md             0.7.0–1.0.0: PGP, patches, hardening
+  P08-tam-clif-0.3.3.md               0.3.3 milestone plan (attachments)
+  P09-tam-clif-0.4.2.md               0.4.2 milestone plan (search/filter)
+  P10-tam-clif-0.4.3.md               0.4.3 milestone plan (multi-select/actions)
+  P11-tam-clif-0.4.4.md               0.4.4 milestone plan (sidebar/views)
+  P12-tam-clif-0.5.0.md               0.5.0 milestone plan (compose buffers)
+  P13-tam-clif-0.5.1.md               0.5.1 milestone plan (editor/drafts)
+  P14-tam-clif-0.5.2.md               0.5.2 milestone plan (attachments/safety)

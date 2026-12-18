@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.4.4, the last P4 milestone in
-`tam-clif/plans/P4-threading-and-search.md`: a folder sidebar with
+`tam-clif/plans/P04-threading-and-search.md`: a folder sidebar with
 search-by-name plus built-in virtual views computed from Maildir
 state alone, with no notmuch/Xapian/SQLite dependency, closing P4.
 

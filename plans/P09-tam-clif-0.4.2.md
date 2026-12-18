@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.4.2, the next P4 milestone in
-[plans/P4-threading-and-search.md](plans/P4-threading-and-search.md):
+[plans/P04-threading-and-search.md](plans/P04-threading-and-search.md):
 incremental search (`/`, `\`, `n`, `N`) plus a bounded `:filter` predicate
 over headers and body, shown as a virtual filtered view. Full `:` ex-command
 bar stays in 0.6.2.
@@ -24,7 +24,7 @@ bar stays in 0.6.2.
   filename / `Message-ID`), so a rescan does not shift selection — the P4
   acceptance for 0.4.2.
 - `VERSION` bumps to `0.4.2` with `ROADMAP.md`,
-  `plans/P4-threading-and-search.md` status, `work/WHATNOW`, and a
+  `plans/P04-threading-and-search.md` status, `work/WHATNOW`, and a
   `work/W23-*` record updated in the same change, per roadmap convention.
 - Fred tries the build (`sh playpen/try.sh`) before 0.4.2 is marked done.
 

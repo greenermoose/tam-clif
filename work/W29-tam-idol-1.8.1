@@ -1,0 +1,40 @@
+W29 ADOPT TAM-IDOL 1.8.1 STANDARD
+
+Date: 2026-12-18
+AI harness: Antigravity 1.6.0
+AI model: Gemini 4 Neon
+Commits: the commit that adds this record
+Continues: W28
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Bring tam-clif up to the tam-idol 1.8.1 standard on dev without
+  bumping VERSION: migrate roadmap phase identifiers to PH01-PH07,
+  rename plan files to P01-P14, sync plans/README-plans, adopt the
+  1.8.0 Make script timing standard, and update README and work records.
+
+
+DONE
+
+  - Migrated ROADMAP.md phases P1-P7 to PH01-PH07 and updated plan links.
+  - Renamed plans/P1-foundation.md..P7-hardening.md to
+    plans/P01-foundation.md..P07-hardening.md and
+    plans/PLAN-tam-clif-0.3.3.md..0.5.2.md to
+    plans/P08-tam-clif-0.3.3.md..P14-tam-clif-0.5.2.md, updating
+    cross-references in P08-P14 and work/WHATNOW.
+  - Synced plans/README-plans preamble above IN THIS REPOSITORY to
+    tam-idol's standard text and updated the repository index.
+  - Added tools/make-timer.lua from tam-idol and wired Makefile
+    (all, check, test, sanitize, install, uninstall, clean) with
+    TIMING ?= 1, export TIMING, RUN_SESSION, and RUN_STAGE.
+  - Updated README to "Follows the tam-idol 1.8.1 standard." and
+    updated work/WHATNOW.
+
+
+VERIFIED
+
+  - idol-check: tam-clif: follows the tam-idol 1.8.1 standard.
+  - make, make TIMING=0 check, and make test (plain + ASan/UBSan unit
+    and CLI tests): all pass with expected timing output.

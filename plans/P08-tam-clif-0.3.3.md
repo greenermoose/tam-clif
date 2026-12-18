@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.3.3, the last P3 milestone in
-[plans/P3-mime-and-filters.md](plans/P3-mime-and-filters.md): list MIME
+[plans/P03-mime-and-filters.md](plans/P03-mime-and-filters.md): list MIME
 attachments (type/filename/size) in the pager and extract them safely via
 atomic, confined writes. This closes P3 so P4 threading can start.
 
@@ -19,7 +19,7 @@ atomic, confined writes. This closes P3 so P4 threading can start.
 - Derived render/filter output is never cached as authoritative; raw
   bytes stay the authority per the P3 plan.
 - `VERSION` bumps to `0.3.3` with `ROADMAP.md`,
-  `plans/P3-mime-and-filters.md` status, and `work/WHATNOW` updated in
+  `plans/P03-mime-and-filters.md` status, and `work/WHATNOW` updated in
   the same change, per roadmap convention.
 - Fred tries the build (`sh playpen/try.sh`) before P3 is marked done.
 

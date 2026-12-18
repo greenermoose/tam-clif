@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.5.1, the next P5 milestone in
-`tam-clif/plans/P5-compose-and-send.md`: clean `$EDITOR` handoff plus
+`tam-clif/plans/P05-compose-and-send.md`: clean `$EDITOR` handoff plus
 Drafts Maildir persistence, including the `edit-draft` path deferred
 from 0.5.0. This is item 1 in `work/WHATNOW`'s NEXT; 0.5.0 (compose
 buffers, W26) is done and committed on `dev` (`d08603d` filed plans;

@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.5.2, the next P5 milestone in
-`tam-clif/plans/P5-compose-and-send.md`: an attachment picker and
+`tam-clif/plans/P05-compose-and-send.md`: an attachment picker and
 detach for the open compose buffer, plus outbound safety for header
 values and attachment paths. This is item 1 in `work/WHATNOW`'s NEXT;
 0.5.1 (editor handoff, Drafts, W27) is done and committed on `dev`

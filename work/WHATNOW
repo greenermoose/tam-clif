@@ -3,12 +3,19 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-07, with W28
+Updated: 2026-12-18, with W29
 
 
 STATE
 
-  0.5.2 implemented on dev, uncommitted (W28). P1, P2, P3 and P4
+  W29 brought tam-clif up to the tam-idol 1.8.1 standard on dev:
+  migrated ROADMAP.md phases to PH01-PH07, renamed plans to P01-P14,
+  synced plans/README-plans, added tools/make-timer.lua and wired
+  Makefile to the Make script timing standard (TIMING ?= 1), and
+  updated README. idol-check reports tam-idol 1.8.1 compliance; make,
+  make TIMING=0 check, and make test (plain + ASan/UBSan) pass.
+
+  0.5.2 implemented on dev (W28). PH01, PH02, PH03 and PH04
   done; P5 in progress. 0.5.1 added src/draft.{h,c} (edit in
   $EDITOR else [compose] editor else tam-edit, atomic Drafts
   save/resume). 0.5.2 adds compose attachments stored as
@@ -21,7 +28,7 @@ STATE
 
 NEXT
 
-  1. 0.5.3 in plans/P5-compose-and-send.md: submission through
+  1. 0.5.3 in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,
      copy_to_sent, and mock end-to-end send tests. Revalidate

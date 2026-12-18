@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.5.0, the first P5 milestone in
-`tam-clif/plans/P5-compose-and-send.md`: in-memory compose buffers
+`tam-clif/plans/P05-compose-and-send.md`: in-memory compose buffers
 plus template substitution for new, reply, reply-all, forward, and
 edit-draft paths, with `[compose]` config keys accepted. No
 `$EDITOR` handoff, no Drafts persistence, no sending — those stay in

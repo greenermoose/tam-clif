@@ -3,7 +3,7 @@
 ## Goal
 
 Land `tam-clif` 0.4.3, the next P4 milestone in
-`tam-clif/plans/P4-threading-and-search.md`: multi-select (`v`,
+`tam-clif/plans/P04-threading-and-search.md`: multi-select (`v`,
 `Ctrl+A`) plus undoable Maildir actions (read/unread, flag, archive,
 move, trash) through atomic renames with an undo stack, keeping
 cursor, marks, and collapse state keyed by stable identity across
