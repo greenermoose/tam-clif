@@ -1,132 +1,350 @@
 # Synthesis of CLI email client ideas
 
 Gathers the best ideas from the per-project files in this folder and
-judges them against tam-clif's constraints (pure C17, `libtam` only,
-zero external runtime dependencies, `TERM=linux` parity). This is the
-place to start when looking for things to borrow.
+judges them against tam-clif's settled constraints (pure C17, `libtam`
+only, local-first Maildir, no in-process network, `TERM=linux` parity).
+This is the place to start when looking for things to borrow.
 
-## Scope and method
+## Scope and method (updated 2026-12-19)
 
-- Surveyed the 19 clients in the [terminalemail.com](https://terminalemail.com/best)
-  catalogue as a map, then read each shortlisted project's own site,
-  README and manpages.
-- **Starter notes only.** Nothing here comes from reading source. Every
-  `adopt` is checked against the source (and recorded in `UPSTREAM.md`
-  if code is taken) before it lands.
-- Versions and facts are as of 2026-11-29. The catalogue site is
-  vendor-maintained by Forward Email; verify any claim against the
-  project's own docs before acting.
-- Existing notes in `aerc.md` (the seed) and `omamail.md` (desktop/AI
-  client, out of scope here) are not duplicated.
+- Covers **all 134 programs** in
+  `linux-email-programs-2026-12-19.csv`, reported in detail in
+  `linux-email-programs-research-2026-12-19.md`: 25 terminal MUAs,
+  12 editor-embedded, 15 historical, 18 search/index/tag,
+  25 sync/fetch/filter/send, 23 maildir-tools/addressbook,
+  8 crypto/privacy, and 8 GUI-boundary rows. Each has its own
+  `ideas/<name>.md` file; the index at the end links them all.
+- `omamail.md` is not in the 134 (desktop/AI client, not a terminal
+  MUA) and stays for its security and parsing ideas.
+- **Evidence depth, honestly stated.** The 2026-12-19 artwork is
+  primary-docs depth (project site, README, manpages, repo metadata),
+  upgraded from the 2026-11-29 starter notes — not a source read of
+  134 codebases and not run-testing; nothing was installed. 98 rows
+  carry a partial-verification flag naming a weak field, and 17 have
+  no public repo. Per-file Notes repeat the flag. An `adopt` still
+  requires a source check (and `UPSTREAM.md` recording if code is
+  taken) before it becomes code, per README-ideas.
+- The earlier synthesis spoke of P2–P7 as future work. The roadmap
+  has moved: **PH02–PH04 are done, PH05 is in progress** (0.5.4
+  msmtp/tam-ring submission is next), and only **PH06 and PH07**
+  remain planned. This synthesis therefore separates what already
+  landed from what is still open, instead of re-proposing it.
 
-## Top ideas to act on, by phase
+## Already landed — do not re-propose
 
-### P2 (Maildir MVP)
+These ideas from the survey are in tam-clif already (PH02–PH04,
+PH05 in part); per-project files keep them for provenance.
 
-- **Local-first, no in-process network.** Every serious C client here
-  (mblaze, nmh, S-nail) reads local Maildir/mbox and delegates sync/send
-  to external tools. tam-clif already decides this; nothing contradicts it.
-  (mblaze, nmh, S-nail)
-- **One file per message.** Treating each Maildir file as a plain record
-  lets ordinary tools (`grep`, `find`, `git`) work on mail and keeps
-  parsers simple. (nmh, mblaze)
-- **Stable identity, not row index.** Cursor, marks and collapse state
-  must key off stable Maildir filenames or `Message-ID`, so a background
-  `mbsync` rescan does not shift selections. (omamail adopt #4; reinforced
-  by notmuch/alot's tag model)
+- **Local-first, delegate the network.** Read local Maildir/Maildir++
+  directly; `mbsync` syncs, `msmtp` sends, `tam-ring access` supplies
+  credentials (decided 2026-11-29). (mblaze, nmh, s-nail, isync/mbsync,
+  msmtp)
+- **One file per message; mail files are truth.** Plain files make
+  `grep`/`find`/`git` work on mail; any index is a rebuildable cache.
+  (nmh, mblaze, notmuch, mu)
+- **Stable identity, not row index.** Cursor/marks/collapse key off
+  Maildir filenames and `Message-ID`, so a background rescan cannot
+  shift selections. (omamail; reinforced by notmuch/alot)
+- **Bounded MIME parsing and the `[filters]` pipeline.** Depth/size
+  caps, raw source retained, MIME parts piped through external
+  commands with `%1`-style escaped arguments, deadlines and output
+  caps, no shell interpolation. (aerc, omamail, nmail, mblaze `mshow`)
+- **JWZ threading, incremental search, undoable flag mutations,
+  virtual views** over folders, multi-select. (aerc, mblaze
+  `mthread`/`mflag`, notmuch/alot/Sup as the tag/search model)
+- **`$EDITOR` handoff and template substitution.** Suspend/restore
+  instead of an embedded terminal or composer. (aerc avoided,
+  mblaze/meli/nmail/Mutt all delegate editing)
+- **Intent-based actions with context guards** and the universal
+  key map landed in PH04; `binds.ini` itself is PH06 work.
 
-### P3 (MIME and filters)
+## Best remaining ideas, by phase
 
-- **External `[filters]` pipeline with bounded timeouts.** Pipe MIME parts
-  through `w3m`/`lynx`/colorizers with explicit deadlines and size bounds.
-  (aerc, omamail #1/#2)
-- **Quoted `%1`-style external command arguments.** nmail's convention of
-  substituting an escaped file path into an external command is the kind
-  of small, safe interface worth copying. (nmail)
-- **Raw-source caching.** Cache the raw sender bytes, not sanitized
-  output, so parser fixes apply retroactively. (omamail #2)
+### PH05 remaining (0.5.4–0.5.5: submission)
 
-### P4 (Threading, search, mutations)
+- **Submit through `msmtp`/sendmail with secrets off `argv` —
+  `adopt` (already decided).** `tam-ring access <account>` hands
+  tokens over indirectly; stderr bounded; `copy_to_sent` atomic.
+  (msmtp, s-nail, nmail, himalaya, omamail)
+- **Outbound header safety.** Strip CR/LF/NUL, validate before
+  submission, sanitise attachment names (landed in 0.5.2 for the
+  compose side; finish it on the submission path). (omamail)
+- **Visible identity, switched as a whole set.** The current From,
+  signature, FCC/outbox, and crypto key should be visible in list
+  and compose views and impossible to send from by accident.
+  (Alpine roles, NeoMutt account hooks)
+- **Provider setup help stays a helper, not core.** nmail's
+  address-driven wizard and Himalaya's autodiscovery are the model
+  for optional setup assets (full assets are PH06.6). (nmail,
+  himalaya)
 
-- **Client-side JWZ threading** over `References`/`In-Reply-To`/`Subject`.
-  (aerc; mblaze `mthread`)
-- **Tag-and-search as the mental model.** notmuch/alot/Sup treat folders as
-  saved searches. Even a folder-based client benefits from fast search over
-  headers and bodies. (notmuch, alot, Sup)
-- **Undoable Maildir flag mutations.** Atomic `rename()` updates with
-  undo. (aerc; mblaze `mflag`)
+### PH06 (async, ex-commands, keybinds, parity — planned)
 
-### P5 (Compose and send)
+- **Never block the UI.** Non-blocking event loop pairing input
+  with child pipes; `Ctrl+U` sync, async filters/sends, cancel,
+  bounded pipes. (aerc's defining principle)
+- **Context-aware keybindings files.** `[default]`, `[messages]`,
+  `[view]`, `[compose]` tables routed through the one PH04 intent
+  dispatch. (aerc, omamail)
+- **The `:` ex-command bar** with history and completion, verbs
+  guarded by context. alot's command-prompt buffer model and
+  Lumail2's Lua-function keybindings are the wider precedents.
+  (aerc, alot, lumail2)
+- **On-screen help and discoverability first.** Alpine's
+  always-visible command list, Elm/MM context help and completion,
+  tuimail's `--demo` fake-mail mode and setup diagnostics.
+  (alpine, elm, mm, tuimail) — the single best beginner affordance
+  in this survey, now PH06.3.
+- **Per-account tabs with isolated state** (folder, cursor, search,
+  draft, sync status). (aerc, meli; nmail shows the simpler
+  single-account trade-off)
+- **Terminal parity as a matrix, not a hope.** `NO_COLOR`,
+  ASCII-only fallback, synchronized output, conditional OSC-8/52.
+  (meli documents all of it)
+- **Config with built-in defaults** so first mail needs no file.
+  (NeoMutt is the cautionary tale: config before mail)
 
-- **`$EDITOR` handoff, not an embedded terminal.** Suspend raw mode, run
-  the editor, restore. Simpler and works on `TERM=linux`. (aerc avoid;
-  mblaze, meli, nmail all use external editors)
-- **Template substitution** (`{{From}}`, `{{Date}}`, `{{Subject}}`).
-  (aerc)
-- **Secrets never on `argv`.** Pass them via stdin, a password command, or
-  `tam-ring`. (omamail #1; nmail, Himalaya, S-nail)
-- **Setup wizard for common providers.** nmail's wizard that detects the
-  provider from the address and prompts for the rest is a good model for a
-  future optional helper. (nmail)
+### PH07 (PGP, patches, hardening — planned)
 
-### P6 (Async, ex-commands, keybinds)
+- **PGP via external `gpg`, both directions.** Verify/decrypt on
+  read, sign/encrypt on send, status in the viewer, no passphrase
+  on `argv`. (aerc, s-nail; PH07.0/PH07.1)
+- **Autocrypt state as a plain file plus a traffic-light display —
+  `consider`, open question below.** Parse/emit the Autocrypt
+  header, keep peer state visible; defer GnuPG-vs-Sequoia by
+  shelling out. (autocrypt, pep, sequoia-pgp, gnupg-gpgme)
+- **Patch workflow is mail workflow.** `:pipe git am` /
+  `git apply --check`, patch-series threading and trailers,
+  Message-ID as the durable handle for fetch-by-ID. (aerc, meli,
+  b4, lei, public-inbox, patatt, patchwork, git-send-email)
+- **Adversarial fixtures and benchmarks.** CRLF/charset/attachment
+  edge cases, fuzz corpus, cold-start and large-Maildir numbers
+  actually measured. (omamail; PH07.4)
+- **Read-only mbox viewer last**, actions hidden there. (PH07.3)
 
-- **Context-aware keybindings.** Separate binding tables per mode
-  (`[default]`, `[messages]`, `[view]`, `[compose]`) plus one dispatch
-  table. (aerc, omamail #3)
-- **Intent-based actions.** Name actions (`archive`, `reply`, `compose`),
-  not raw key presses. (omamail #3)
-- **`:` ex-command bar** with history and tab-completion. (aerc)
-- **Per-account tabs.** (aerc, meli, NeoMutt sidebar)
-- **On-screen help bar.** Alpine's always-visible command list is the
-  single best beginner affordance in this survey. (Alpine)
-- **`NO_COLOR` / `TERM=linux` / ascii-only fallback.** meli documents
-  ascii-only rendering, `NO_COLOR`, and synchronized output (DEC 2026).
-  Worth mirroring for parity. (meli)
+## Cross-cutting lessons (no phase owns them yet)
 
-### P7 (PGP, patches, hardening)
-
-- **Patch workflow as first-class.** `:pipe git am` / `git apply --check`
-  and clean diff viewing. (aerc; meli)
-- **PGP via external `gpg`.** Never embed a crypto stack. (aerc, S-nail's
-  documented gpg pipe workaround)
-- **Adversarial fixtures and benchmarks.** Corpus-driven mail benchmarks
-  and CRLF/charset/attachment edge cases. (omamail #5)
-- **Bounded parsing.** `MAX_TREE_DEPTH`, size limits, strict header
-  validation. (omamail #2)
+- **Search-first with visible tags vs folders is still Fred's call.**
+  notmuch/mu/Sup/alot/Astroid converge on one pool, overlapping
+  tag/query views, folders as saved searches — but PH04 landed
+  folders plus virtual views. The reports add evidence (tag sync
+  is the hard part folders hid: lieer, mujmap, muchsync, nmbug;
+  mairix's symlink match-folder bridges folders and search), they
+  do not reopen the decision.
+- **Every UI action should have a command form** — mblaze
+  sequences, notmuch CLI+library, Himalaya's JSON/schema CLI.
+  Agent/MCP seams (himalaya, tuimail, indicium-mail-tui) need
+  explicit grants: read, tag, and send are different permissions,
+  and sending needs confirmation.
+- **HTML mail is hostile input.** Prefer text/plain; render HTML
+  as a no-JavaScript text dump via `[filters]` (w3m pattern);
+  decode MIME before extracting URLs; argv-style handlers from one
+  auditable mailcap-style registry. (metamail, mime-support/mailcap,
+  w3m, urlscan, extract_url, omamail)
+- **Address book: harvest first, federate later.** Complete from
+  mail history ranked by frequency/recency (lbdb pattern,
+  maildir-rank-addr, notmuch-addrlookup), then vdir contacts
+  (khard, pycarddav) synced by vdirsyncer/pimsync. Calendar
+  invites hand off instead of growing a calendar. (Open question.)
+- **Notifications without a daemon empire.** Polling now; IDLE
+  notifiers (goimapnotify, python-imapnotify) only behind measured
+  need. KMail/Akonadi is the warning against buying indexing with
+  an always-on daemon on old hardware. (kmail, goimapnotify)
+- **Separate owners, separate failures.** Sync, fetch, filter,
+  send, notify, and auth fail differently; keep them distinct
+  processes with distinct reports. Fetch (fetchmail, getmail6,
+  mpop, fdm) is one-way and destructive-by-default — not sync.
+  (isync-mbsync, offlineimap, fdm, imapfilter, procmail, maildrop,
+  bogofilter)
+- **Old-hardware budgets must be measured, not claimed.** Every
+  footprint/speed claim in the catalogue (Sup, meli, Indicium,
+  mpop pipelining) is an upstream claim. A small mailx-style rescue
+  mode (s-nail, bsd-mailx, heirloom-mailx) belongs in the rootstock
+  thinking. (Open question: the numbers.)
+- **A Lua seam, Fred's way — open question.** Lumail2 (Lua-owned
+  UI), NeoMutt Lua hooks, imapfilter (Lua config + extension),
+  syncmaildir's C-mechanism/Lua-policy split. Any seam is written
+  for Lua 5.5 in 5.4-compatible style; LuaJIT/5.1-only designs
+  conflict with the house rule. Depth (config only vs hooks vs
+  Lua-owned views) is Fred's call.
 
 ## Ideas to reject outright
 
-- Embedding TLS/IMAP/SMTP/JMAP inside the TUI binary. (aerc, Himalaya,
-  nmail, Matcha, Alpine)
+- Embedding TLS/IMAP/SMTP/JMAP/NNTP inside the TUI binary.
+  (aerc, himalaya, nmail, matcha, alpine, meli)
 - Embedded terminal emulator (PTY) inside tabs. (aerc, meli)
-- `ncurses`/`tcell`/`terminfo` dependency. (NeoMutt, Alpine, nmail,
-  Matcha)
-- Heavy multi-language runtime (Rust + tokio, Python, Ruby, Go). (Himalaya,
-  alot, Sup, meli, Matcha)
-- Xapian/notmuch index as a hard dependency of the core binary. (notmuch,
-  alot, Sup)
-- GUI/bar-widget/AI coupling. (omamail; out of scope)
+- `ncurses`/`tcell`/`terminfo` dependency, or a heavy runtime
+  (Rust+tokio, Go, Python, Ruby) as a core dependency.
+  (neomutt/alpine/nmail/matcha; himalaya, alot, sup, meli, matcha)
+- Xapian/notmuch/SQLite index as a hard dependency of the core
+  binary. External or optional only. (notmuch, alot, sup, mu)
+- GUI, bar-widget, calendar, or AI coupling in the core client.
+  (omamail as a whole; the 8 GUI-boundary clients as models)
+- Our own sync engine, OAuth2 client, or crypto stack. Delegate:
+  mbsync, msmtp, tam-ring, gpg. (offlineimap as a second owner,
+  davmail/proton-bridge as core assumptions)
+- HTML compose, JavaScript rendering, auto-opening attachments
+  or URLs. (omamail pipeline; mailpile's default-on crypto in an
+  unmaintained client is the cautionary form)
 
 ## Cross-cutting cautions
 
-- **Vendor bias.** terminalemail.com is published by Forward Email and
-  features its own client. Cross-check claims against primary sources.
-- **Arch packaging.** Only a subset is in the official repos; the rest are
-  AUR. tam-clif depends on ecosystem packages only where it must, and
-  prefers delegation to tools already in the base install (mbsync, msmtp,
-  gpg, w3m).
-- **OAuth2 friction.** Most of these clients leave Google and Microsoft
-  sign-in to app passwords or an external token helper. tam-clif does the
-  same on purpose: `tam-ring authorize` does the browser sign-in once,
-  and `tam-ring access` hands tokens to `mbsync` and `msmtp`. See
+- **Vendor bias.** The earlier catalogue was Forward Email's;
+  the 2026-12-19 research checked primary sources where flagged.
+  Unflagged does not mean certain.
+- **Arch packaging.** Much of the long tail is AUR or unpackaged;
+  tam-clif delegates only to tools it can name in the base install
+  or a decided optional set (mbsync, msmtp, gpg, w3m).
+- **OAuth2 friction.** Leave provider sign-in to `tam-ring
+  authorize` once + `tam-ring access` per use. See
   `arch/accounts-and-sync.md`.
 
-## Per-project files
+## Open questions for Fred (carried, not decided here)
 
-- `aerc.md` — seed; do not duplicate.
-- `omamail.md` — desktop/AI client; out of scope for CLI, but its
-  security/parsing/state ideas apply.
-- `mblaze.md`, `neomutt.md`, `mutt.md`, `meli.md`, `alpine.md`,
-  `himalaya.md`, `nmail.md`, `notmuch.md`, `alot.md`, `sup.md`,
-  `nmh.md`, `s-nail.md`, `matcha.md` — this survey.
+From `linux-email-programs-research-2026-12-19.md`, unchanged by
+writing these reports: search-first vs folder-first UI; whether
+the mail component owns any network job and whether a queued
+outbox is required; native IMAP/JMAP behind a feature gate vs
+Maildir-only; tag sync in v1 scope or local-only; Autocrypt in v1
+or deferred; Lua seam depth; agent/script grants and confirmation;
+old-hardware budget numbers and the rescue-mailer question;
+harvest-only address book vs vdir from the start; patch workflow
+first-class vs threading-plus-pipes.
+
+## Per-program index (134 catalogue programs + omamail)
+
+- [abook](abook.md) — `maildir-tools-addressbook`
+- [aerc](aerc.md) — `terminal-mua`
+- [afew](afew.md) — `search-index-tag`
+- [alot](alot.md) — `terminal-mua`
+- [Alpine](alpine.md) — `terminal-mua`
+- [alterMIME](altermime.md) — `maildir-tools-addressbook`
+- [Andrew Messages / AMS](ams.md) — `historical`
+- [archivemail](archivemail.md) — `maildir-tools-addressbook`
+- [Astroid](astroid.md) — `terminal-mua`
+- [Autocrypt](autocrypt.md) — `crypto-privacy`
+- [b4](b4.md) — `search-index-tag`
+- [Babyl](babyl.md) — `historical`
+- [bogofilter](bogofilter.md) — `sync-fetch-filter-send`
+- [bower](bower.md) — `terminal-mua`
+- [BSD mail/mailx](bsd-mailx.md) — `historical`
+- [Claws Mail](claws-mail.md) — `gui-boundary`
+- [Cone](cone.md) — `terminal-mua`
+- [DavMail](davmail.md) — `sync-fetch-filter-send`
+- [Delta Chat (Desktop)](delta-chat.md) — `gui-boundary`
+- [dma (DragonFly Mail Agent)](dma.md) — `sync-fetch-filter-send`
+- [Elm](elm.md) — `historical`
+- [Enigmail](enigmail.md) — `crypto-privacy`
+- [esmtp](esmtp.md) — `sync-fetch-filter-send`
+- [exmh](exmh.md) — `historical`
+- [extract_url](extract-url.md) — `maildir-tools-addressbook`
+- [fdm](fdm.md) — `sync-fetch-filter-send`
+- [fetchmail](fetchmail.md) — `sync-fetch-filter-send`
+- [FLIM](flim.md) — `editor-embedded`
+- [Geary](geary.md) — `gui-boundary`
+- [getmail6](getmail6.md) — `sync-fetch-filter-send`
+- [git send-email](git-send-email.md) — `search-index-tag`
+- [GNOME Evolution](gnome-evolution.md) — `gui-boundary`
+- [GnuPG / GPGME](gnupg-gpgme.md) — `crypto-privacy`
+- [Gnus](gnus.md) — `editor-embedded`
+- [goimapnotify](goimapnotify.md) — `sync-fetch-filter-send`
+- [goobook](goobook.md) — `maildir-tools-addressbook`
+- [grepmail](grepmail.md) — `maildir-tools-addressbook`
+- [Hagrid (keys.openpgp.org)](hagrid.md) — `crypto-privacy`
+- [Heirloom mailx](heirloom-mailx.md) — `historical`
+- [Heliotrope](heliotrope.md) — `terminal-mua`
+- [himalaya-tui](himalaya-tui.md) — `terminal-mua`
+- [himalaya-vim](himalaya-vim.md) — `editor-embedded`
+- [Himalaya](himalaya.md) — `terminal-mua`
+- [Hypermail](hypermail.md) — `maildir-tools-addressbook`
+- [imap-backup](imap-backup.md) — `sync-fetch-filter-send`
+- [imapfilter](imapfilter.md) — `sync-fetch-filter-send`
+- [imapsync](imapsync.md) — `sync-fetch-filter-send`
+- [Indicium Mail TUI](indicium-mail-tui.md) — `terminal-mua`
+- [isync / mbsync](isync-mbsync.md) — `sync-fetch-filter-send`
+- [khal](khal.md) — `maildir-tools-addressbook`
+- [khard](khard.md) — `maildir-tools-addressbook`
+- [KMail](kmail.md) — `gui-boundary`
+- [lbdb](lbdb.md) — `maildir-tools-addressbook`
+- [lei](lei.md) — `search-index-tag`
+- [lieer (formerly gmailieer)](lieer.md) — `search-index-tag`
+- [Lumail2](lumail2.md) — `terminal-mua`
+- [mime-support / mailcap (run-mailcap)](mailcap.md) — `maildir-tools-addressbook`
+- [maildir-rank-addr](maildir-rank-addr.md) — `search-index-tag`
+- [maildir-tools (formerly maildir-utils; requested as mdir-utils/md)](maildir-tools.md) — `maildir-tools-addressbook`
+- [maildrop](maildrop.md) — `sync-fetch-filter-send`
+- [Mailpile](mailpile.md) — `historical`
+- [Mailvelope](mailvelope.md) — `crypto-privacy`
+- [mairix](mairix.md) — `search-index-tag`
+- [Matcha](matcha.md) — `terminal-mua`
+- [mblaze](mblaze.md) — `maildir-tools-addressbook`
+- [mboxgrep](mboxgrep.md) — `maildir-tools-addressbook`
+- [meli](meli.md) — `terminal-mua`
+- [metamail](metamail.md) — `historical`
+- [Mew](mew.md) — `editor-embedded`
+- [MH-E](mh-e.md) — `editor-embedded`
+- [MH (original)](mh.md) — `historical`
+- [MHonArc](mhonarc.md) — `maildir-tools-addressbook`
+- [MM (Columbia MM)](mm.md) — `historical`
+- [Mozilla Thunderbird](mozilla-thunderbird.md) — `gui-boundary`
+- [mpop](mpop.md) — `sync-fetch-filter-send`
+- [msmtp](msmtp.md) — `sync-fetch-filter-send`
+- [mu](mu.md) — `search-index-tag`
+- [mu4e](mu4e.md) — `editor-embedded`
+- [muchsync](muchsync.md) — `search-index-tag`
+- [mujmap](mujmap.md) — `search-index-tag`
+- [Mush (Mail User's Shell)](mush.md) — `historical`
+- [mutt-kz](mutt-kz.md) — `terminal-mua`
+- [Mutt](mutt.md) — `terminal-mua`
+- [muttprint](muttprint.md) — `maildir-tools-addressbook`
+- [NeoMutt](neomutt.md) — `terminal-mua`
+- [nmail](nmail.md) — `terminal-mua`
+- [nmbug / notmuch git](nmbug.md) — `search-index-tag`
+- [nmh](nmh.md) — `terminal-mua`
+- [notmuch-addrlookup](notmuch-addrlookup.md) — `search-index-tag`
+- [notmuch-emacs](notmuch-emacs.md) — `editor-embedded`
+- [notmuch-sync](notmuch-sync.md) — `search-index-tag`
+- [notmuch-vim](notmuch-vim.md) — `editor-embedded`
+- [notmuch](notmuch.md) — `search-index-tag`
+- [nullmailer](nullmailer.md) — `sync-fetch-filter-send`
+- [oama (successor to mailctl)](oama.md) — `sync-fetch-filter-send`
+- [OfflineIMAP / OfflineIMAP3](offlineimap.md) — `sync-fetch-filter-send`
+- [omamail](omamail.md) — `not in catalogue (desktop/AI)`
+- [OpenKeychain](openkeychain.md) — `crypto-privacy`
+- [OpenSMTPD (boundary row)](opensmtpd.md) — `sync-fetch-filter-send`
+- [patatt](patatt.md) — `search-index-tag`
+- [Patchwork](patchwork.md) — `search-index-tag`
+- [pEp (pretty Easy privacy)](pep.md) — `crypto-privacy`
+- [pimsync](pimsync.md) — `sync-fetch-filter-send`
+- [Pine](pine.md) — `historical`
+- [procmail](procmail.md) — `sync-fetch-filter-send`
+- [Proton Mail Bridge](proton-mail-bridge.md) — `gui-boundary`
+- [public-inbox](public-inbox.md) — `search-index-tag`
+- [pycarddav (pyCardDAV)](pycarddav.md) — `maildir-tools-addressbook`
+- [python-imapnotify](python-imapnotify.md) — `sync-fetch-filter-send`
+- [re-alpine](re-alpine.md) — `terminal-mua`
+- [Recoll](recoll.md) — `search-index-tag`
+- [reformime (maildrop tools)](reformime.md) — `maildir-tools-addressbook`
+- [ripMIME](ripmime.md) — `maildir-tools-addressbook`
+- [Rmail](rmail.md) — `editor-embedded`
+- [S-nail](s-nail.md) — `terminal-mua`
+- [SEMI](semi.md) — `editor-embedded`
+- [Sequoia PGP (sq)](sequoia-pgp.md) — `crypto-privacy`
+- [sSMTP](ssmtp.md) — `sync-fetch-filter-send`
+- [Sup](sup.md) — `terminal-mua`
+- [Sylpheed](sylpheed.md) — `gui-boundary`
+- [syncmaildir (smd)](syncmaildir.md) — `sync-fetch-filter-send`
+- [TideMail](tidemail.md) — `terminal-mua`
+- [tnef](tnef.md) — `maildir-tools-addressbook`
+- [tuimail](tuimail.md) — `terminal-mua`
+- [Turnsole](turnsole.md) — `terminal-mua`
+- [UCB Mail / Berkeley Mail](ucb-mail.md) — `historical`
+- [urlscan](urlscan.md) — `maildir-tools-addressbook`
+- [urlview (urlview-ng upstream)](urlview.md) — `maildir-tools-addressbook`
+- [vdirsyncer](vdirsyncer.md) — `sync-fetch-filter-send`
+- [VM (View Mail)](vm.md) — `editor-embedded`
+- [Vmail](vmail.md) — `terminal-mua`
+- [w3m](w3m.md) — `maildir-tools-addressbook`
+- [Wanderlust](wanderlust.md) — `editor-embedded`
+- [xmh](xmh.md) — `historical`
+- [Z-Mail](z-mail.md) — `historical`

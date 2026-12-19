@@ -52,3 +52,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Eduardo Chappa (current; originally University of Washington).
+- **Language(s):** C. **Licence:** Apache-2.0. **Status:** Active/maintained as of 2026-12-19 (slow cadence). **Platform:** Linux/BSD/macOS/Windows/Unix.
+- **Source:** <https://repo.or.cz/alpine.git>
+- **Interesting ideas (catalogue):** Menu-driven novice-friendly screens, built-in help/setup, Pico composer, roles and collections; Unicode rewrite of Pine.
+- **Tamlinux relevance (catalogue):** Onboarding lesson: discoverable menus and help for non-expert Tamlinux users on old laptops.
+- **Verification:** Partial: status cadence from secondary summaries; repo/licence from repo.or.cz result; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** **Alpine** (and **re-alpine**, the community fork that bridged the University of Washington era to the current one) — discoverable on-screen menus, built-in help and setup, the Pico composer, and roles (identities). This is the novice path Pine invented, kept alive; re-alpine is also a governance lesson in how a semi-free licence eventually forces a fork.

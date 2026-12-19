@@ -51,3 +51,14 @@
 ## Notes
 
 Starter notes from the README; not source-reviewed. Verify before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Kristofer Berggren.
+- **Language(s):** C++. **Licence:** MIT. **Status:** Active as of 2026-12-19. **Platform:** Linux/macOS.
+- **Source:** <https://github.com/d99kris/nmail>
+- **Interesting ideas (catalogue):** Alpine-like screen UI, single IMAP/SMTP account focus, local SQLite cache optionally encrypted, OAuth invitation flow.
+- **Tamlinux relevance (catalogue):** Approachable Alpine clone with encrypted cache; single-account simplicity vs multi-account complexity trade-off.
+- **Verification:** Verified repo/licence/language/developer from repo and secondary listings; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** Alpine-like UI, single-account focus, SQLite cache that can be encrypted. A reminder that "one account, done simply" is a legitimate product shape.

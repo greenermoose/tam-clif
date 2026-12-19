@@ -39,3 +39,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Kevin McCarthy (maintainer; originally Michael Elkins).
+- **Language(s):** C. **Licence:** GPL-2.0-or-later. **Status:** Active as of 2026-12-19. **Platform:** Unix-like.
+- **Source:** <https://gitlab.com/muttmua/mutt>
+- **Interesting ideas (catalogue):** Small powerful MIME MUA; keybindings, macros, threading, regex search, external editor/pager composition.
+- **Tamlinux relevance (catalogue):** Baseline Unix composition model: delegate editing/viewing, keep core small.
+- **Verification:** Verified from project manual/GitLab references in search results; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** the small MIME core that delegates editor and pager, with macros, threading, and regex patterns. The delegation habit (compose in `$EDITOR`, page in `$PAGER`, query addresses externally) is the idea that outlived every feature.

@@ -61,3 +61,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Richard Russon (lead; originally Michael Elkins).
+- **Language(s):** C. **Licence:** GPL-2.0-or-later. **Status:** Active as of 2026-12-19. **Platform:** Linux/BSD/macOS/Unix.
+- **Source:** <https://github.com/neomutt/neomutt>
+- **Interesting ideas (catalogue):** Patch-collection fork turned project-of-projects; sidebar, notmuch/NNTP/Lua hooks, deep muttrc configurability, visible mailbox state.
+- **Tamlinux relevance (catalogue):** Benchmark power-user MUA for Tamlinux; Lua and notmuch seams worth studying, config complexity is the caution.
+- **Verification:** Verified repo/licence/language from GitHub search result; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** the patch-collection fork that became the project: sidebar, notmuch integration, NNTP, Lua scripting, visible state everywhere. Its deep configuration is both the power and the burden; a new user faces a config file before they face their mail.

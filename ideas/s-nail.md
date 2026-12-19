@@ -43,3 +43,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Steffen Nurpmeso.
+- **Language(s):** C. **Licence:** ISC and BSD-2-Clause and BSD-3-Clause and BSD-4-Clause (mixed). **Status:** Active/maintained as of 2026-12-19. **Platform:** Linux/BSD/macOS/Unix.
+- **Source:** <https://repo.or.cz/s-mailx.git>
+- **Interesting ideas (catalogue):** POSIX mailx/Berkeley Mail descendant; ed-like command syntax, MIME, IMAP/SMTP, macros/accounts, rescue-shell style small MUA.
+- **Tamlinux relevance (catalogue):** Tiny always-available mailx for Tamlinux base/rescue; scriptable without TUI.
+- **Verification:** Partial: repo URL shortened from repo.or.cz s-mailx blame paths in results; licence mix from package metadata; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** the living POSIX mailx/Berkeley Mail descendant: ed-like commands, macros, small enough to be a base-system rescue mailer.

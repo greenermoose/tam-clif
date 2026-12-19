@@ -55,3 +55,14 @@
 
 Starter notes from the project site and README; not source-reviewed.
 Verify before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Pimalaya project (principal developer uncertain).
+- **Language(s):** Rust. **Licence:** MIT OR Apache-2.0. **Status:** Active as of 2026-12-19. **Platform:** Linux/macOS/Windows; BSD from source.
+- **Source:** <https://github.com/pimalaya/himalaya>
+- **Interesting ideas (catalogue):** Stateless CLI, not TUI: JSON output/schema, unified plus protocol-specific APIs, REPL/MCP modes, I/O-free libraries, account autodiscovery wizard.
+- **Tamlinux relevance (catalogue):** Script/agent seam for Tamlinux: mail as composable commands with JSON, shared config with TUI.
+- **Verification:** Partial: principal developer not named in sources consulted; repo/licence/language verified; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** **Himalaya** (Pimalaya) — a stateless CLI with JSON output and schemas, unified and protocol-level APIs, a REPL, MCP exposure for agents, I/O-free libraries underneath, and an autodiscovery setup wizard. **himalaya-tui** and the editor front ends (himalaya-vim, below) share its config and libraries: one core, many faces. The agent/script seam is powerful and needs explicit permission design — an agent that can read mail can also send it.

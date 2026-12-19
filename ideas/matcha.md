@@ -45,3 +45,13 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Floatpane (principal person uncertain).
+- **Language(s):** Go. **Licence:** MIT. **Status:** Active as of 2026-12-19. **Platform:** Linux/macOS/Windows; BSD from source.
+- **Source:** <https://github.com/floatpane/matcha>
+- **Interesting ideas (catalogue):** Bubble Tea rich-content TUI, IMAP/JMAP/POP3/Maildir, plugin marketplace and daemon/menu-bar helper (secondary claims).
+- **Tamlinux relevance (catalogue):** Plugin marketplace/daemon split in terminal mail; visual polish vs footprint trade-off.
+- **Verification:** Partial: principal person uncertain; plugin/daemon details secondary claims; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).

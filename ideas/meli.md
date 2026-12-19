@@ -55,3 +55,14 @@
 
 Starter notes from the project site and README; not source-reviewed.
 Verify before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Manos Pitsidianakis.
+- **Language(s):** Rust. **Licence:** GPL-3.0-or-later. **Status:** Active as of 2026-12-19. **Platform:** BSD/Linux/macOS.
+- **Source:** <https://git.meli-email.org/meli/meli>
+- **Interesting ideas (catalogue):** One TUI over Maildir/mbox/notmuch/IMAP/JMAP/NNTP; TOML config/themes, compile-time Cargo features, melib library split.
+- **Tamlinux relevance (catalogue):** Backend abstraction and feature-gating for old hardware; NNTP+mail unified view.
+- **Verification:** Partial: crate metadata also lists EUPL-1.2 OR GPL-3.0-or-later, man pages say GPL-3-or-greater; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** one Rust TUI over Maildir/mbox/notmuch/IMAP/JMAP/NNTP, TOML themes, Cargo feature-gating so backends can be compiled out, and a melib library split under the UI. Feature-gating is an old-hardware footprint idea; the size claims are claims, to be measured.

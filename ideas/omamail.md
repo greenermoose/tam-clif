@@ -128,3 +128,17 @@
   keymaps
 - `tests/fixtures/attachments/` and `benchmarks/mail/` — adversarial
   fixtures and mail benchmark harness design
+
+## Catalogue cross-check (2026-12-19)
+
+- **Not in the 134-program catalogue** (`linux-email-programs-2026-12-19.csv`):
+  omamail is a desktop/AI client, not a terminal MUA, and stays in this
+  folder for its security, bounded-parsing, and state-ownership ideas only
+  (see the `adopt` items above). It would sit in the research report's
+  GUI-boundary sense if it were catalogued; no verdict above changes.
+- **Evidence depth:** these notes come from inspecting upstream
+  `README.md`, `Cargo.toml`, and `docs/ARCHITECTURE.md`,
+  `docs/SECURITY-BOUNDARIES.md`, and `docs/MESSAGE-RENDERING.md` (see the
+  head of this file) — the deepest evidence in this folder. Still not
+  run-tested. Re-check against current upstream before acting on any
+  `adopt`, per README-ideas.

@@ -82,3 +82,24 @@
   `TERM=linux`.
 - **`tcell` / `terminfo` Dependency:** Replaced by `libtam`'s `tam_tty`,
   `tam_key`, and `tam_uni`.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Robin Jarry (maintainer fork; originally Drew DeVault).
+- **Language(s):** Go. **Licence:** MIT. **Status:** Active as of 2026-12-19. **Platform:** Linux/BSD/macOS.
+- **Source:** <https://git.sr.ht/~rjarry/aerc>
+- **Interesting ideas (catalogue):** Tabs plus embedded terminal for editor/git/patch review; IMAP/JMAP/Maildir/notmuch/mbox backends; ex-commands and filters.
+- **Tamlinux relevance (catalogue):** Closest modern hacker workflow; embedded terminal idea maps to tam-last panes, patch workflow for Tamlinux dev.
+- **Verification:** Verified developer/repo/language/licence from project/man sources; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** tabs with an embedded terminal, so editor, git, and patch application happen in situ; IMAP/JMAP/Maildir/notmuch/mbox backends; ex-commands and filters. Notably, even with native IMAP, its full-offline story is Maildir plus mbsync/OfflineIMAP, triggered via a `check-mail-cmd` hook.
+
+## Where to look
+
+- Source repository: <https://git.sr.ht/~rjarry/aerc> (mirror:
+  <https://github.com/rjarry/aerc>).
+- aerc.conf(5), binds.conf(5), and the filters documentation linked
+  from the source — the contexts, ex-commands, and `[filters]`
+  pipeline evaluated above.
+- This clone is listed in `ideas/sources`; run
+  `tools/pull-references` to refresh it before any source check.

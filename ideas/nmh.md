@@ -47,3 +47,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** nmh developers (principal uncertain; MH from RAND/UCI).
+- **Language(s):** C. **Licence:** BSD-3-Clause. **Status:** Maintained, slow cadence, as of 2026-12-19. **Platform:** Unix-like.
+- **Source:** git://git.savannah.nongnu.org/nmh.git
+- **Interesting ideas (catalogue):** No single program: inc/scan/show/comp/repl/pick single-purpose commands, file-per-message MH folders, shell as UI.
+- **Tamlinux relevance (catalogue):** Purest Unix decomposition; Tamlinux could expose mail operations as small C utilities under 5ms/3MB style goals (claim to test).
+- **Verification:** Partial: principal developer uncertain; language/licence from secondary/package sources; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** no single program: `inc`/`scan`/`show`/`comp`/`repl`/`pick` over MH file-per-message folders. Sequences and shell pipelines are the interface. Every "small tools" design since (mblaze especially) is answering nmh.

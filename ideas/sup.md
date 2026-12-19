@@ -47,3 +47,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** terminal-mua; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** William Morgan (originally); Sup developers.
+- **Language(s):** Ruby. **Licence:** GPL-2.0-or-later. **Status:** Maintained/mature as of 2026-12-19. **Platform:** Linux/macOS; BSD/WSL from source/gem.
+- **Source:** <https://github.com/sup-heliotrope/sup>
+- **Interesting ideas (catalogue):** Threads-with-tags, Gmail-like archive/tag/mute, fast full-text search (claim), multiple mbox/Maildir sources, Ruby hooks, contact tracking.
+- **Tamlinux relevance (catalogue):** Search-first thread/tag model predating notmuch clients; hooks as extension seam.
+- **Verification:** Verified repo/licence/language from GitHub README; performance wording is project claim; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** threads-with-tags, archive/tag/mute, full-text search (claim), Ruby hooks: search-first before the notmuch clients existed.

@@ -67,3 +67,14 @@
 
 Starter notes from the README and manpages; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** maildir-tools-addressbook; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Leah Neukirchen.
+- **Language(s):** C; shell. **Licence:** Public domain (CC0 waiver in README). **Status:** Active; 1.4 in pkgsrc 2026 (partial date check). **Platform:** Linux; BSD; macOS/Unix.
+- **Source:** <https://github.com/leahneukirchen/mblaze>
+- **Interesting ideas (catalogue):** MH-style one-job tools over Maildir with no cache/database; sequences as newline lists of files; current message as symlink; mshow MIME render/extract; mpick filter language; mthread; pipe composition.
+- **Tamlinux relevance (catalogue):** Closest model for a small Tamlinux mail toolset: files+sequences, no index to corrupt, scriptable primitives under a TUI.
+- **Verification:** Primary repo README opened 2026-12-19; nothing run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** the reference design: MH-inspired one-job C tools (mlist/mscan/mshow/mthread/mpick/mcom), no cache or database, sequences as newline-separated file lists, current message as a symlink, explicit arguments for scripting versus defaults interactively.

@@ -55,24 +55,29 @@ IN THIS REPOSITORY
   against the Tamlinux philosophy: pure C17, minimal dependencies,
   libtam-only linkage, and first-class Linux virtual console support.
 
-    synthesis.md   cross-project synthesis; start here
-    aerc.md       aerc, the terminal mail client tam-clif starts from
-    mblaze.md     mblaze, composable Maildir utilities in C
-    neomutt.md    NeoMutt, the maintained Mutt fork
-    mutt.md       Mutt, the original text MUA
-    meli.md       meli, a modern Rust terminal MUA
-    alpine.md     Alpine, the menu-driven Pine successor
-    himalaya.md   Himalaya, a scriptable CLI MUA
-    nmail.md      nmail, an Alpine-like single-account TUI
-    notmuch.md    notmuch, the C search/tag indexer
-    alot.md       alot, a notmuch front end in Python
-    sup.md        Sup, a Ruby thread/label MUA
-    nmh.md        nmh, the MH command family
-    s-nail.md     S-nail, a POSIX mailx implementation
-    matcha.md     Matcha, a modern Go terminal MUA
+    synthesis.md   cross-project synthesis; start here. Its
+                   per-program index lists every file below.
+    <name>.md      one file per program: 134 catalogue programs
+                   (aerc, mblaze, neomutt, mutt, meli, alpine,
+                   himalaya, nmail, notmuch, alot, sup, nmh, s-nail,
+                   matcha, and 120 more), each judged in the format
+                   above, with a 2026-12-19 catalogue cross-check.
 
-  omamail.md is a desktop/AI client, not a CLI client, and stays.
+  The catalogue is linux-email-programs-2026-12-19.csv (134 rows:
+  developer, languages, source repo, ideas, licence, status, and
+  tamlinux relevance per program), with the narrative research in
+  linux-email-programs-research-2026-12-19.md. Each per-program file
+  names its catalogue row and research section under "Where to look"
+  and repeats the row's verification notes; a field flagged partial
+  there is "check before relying on it," not settled fact.
+
+  omamail.md is a desktop/AI client, not a CLI client, is not in the
+  134, and stays for its security and parsing ideas.
 
   sources lists aerc and omamail; nothing is cloned until someone runs
-  tools/pull-references. The other entries above are starter notes from
-  public docs and manpages.
+  tools/pull-references. Most per-program files are primary-docs
+  summaries (project site, README, manpages, repo metadata), not
+  source reads and not run-tested; each file's Notes say so. The
+  original 15 files keep their earlier, deeper notes above a
+  catalogue cross-check section. A full "survey the field" happened
+  only because Fred asked for this catalogue on 2026-12-19.

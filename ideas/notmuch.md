@@ -52,3 +52,14 @@
 
 Starter notes from the project site and docs; not source-reviewed. Verify
 before acting.
+
+## Catalogue cross-check (2026-12-19)
+
+- **Catalogue category:** search-index-tag; detailed entry in `linux-email-programs-research-2026-12-19.md`.
+- **Principal developer:** Carl Worth and many others.
+- **Language(s):** C; C++; Python bindings. **Licence:** GPL-3.0-or-later. **Status:** Active/maintained as of 2026-12-19 (distro packages in 2026). **Platform:** Linux/Unix-like.
+- **Source:** <https://git.notmuchmail.org/git/notmuch>
+- **Interesting ideas (catalogue):** Thread-based index/search/tagging over maildir/MH; tags replace folders; query language; library + CLI + hooks; Xapian does search heavy lifting; no receive/send/UI by design.
+- **Tamlinux relevance (catalogue):** Core model for Tamlinux mail: small indexer library other tools compose around; visible tags; search-first not folder-first.
+- **Verification:** Partial: exact language mix not fully verified from primary source; performance claims are upstream claims, not run-tested. Upgraded 2026-12-19 by cross-checking the existing notes above against the catalogue and research report; an `adopt` here still requires a source check before code lands (see README-ideas).
+- **Research summary:** one Maildir pool, Xapian index, tags and fielded queries (`from:`/`tag:`/`date:`) instead of folders; CLI plus library plus hooks, with alot/aerc/Emacs/mu4e as replaceable front ends. The mail files are the truth; the index is a rebuildable cache. Backup means backing up mail, not the index.
