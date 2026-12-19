@@ -8,7 +8,7 @@ Updated: 2026-12-19, with W30
 
 STATE
 
-  0.5.3 in Develop (W30): builds on musl. No behaviour change.
+  0.5.3 in Tamlinux 0.8.8 (Test; W30): builds on musl. No behaviour change.
 
   W29 brought tam-clif up to the tam-idol 1.8.1 standard on dev:
   migrated ROADMAP.md phases to PH01-PH07, renamed plans to P01-P14,
