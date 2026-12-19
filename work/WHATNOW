@@ -3,10 +3,12 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-18, with W29
+Updated: 2026-12-19, with W30
 
 
 STATE
+
+  0.5.3 in Develop (W30): builds on musl. No behaviour change.
 
   W29 brought tam-clif up to the tam-idol 1.8.1 standard on dev:
   migrated ROADMAP.md phases to PH01-PH07, renamed plans to P01-P14,
@@ -28,12 +30,12 @@ STATE
 
 NEXT
 
-  1. 0.5.3 in plans/P05-compose-and-send.md: submission through
+  1. 0.5.4 in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,
      copy_to_sent, and mock end-to-end send tests. Revalidate
      attachment existence and the 5 MiB total at send time.
-  2. 0.5.4 after that: sendmail-compatible noninteractive path on
+  2. 0.5.5 after that: sendmail-compatible noninteractive path on
      the same sanitizer and credential core.
 
 
@@ -88,7 +90,7 @@ WATCH OUT
     always resolves by key.
   - INI values arrive trimmed: a trailing space in quote_prefix
     does not survive (default "> " unaffected). Sending waits for
-    0.5.3; From is the account id until submission validates it.
+    0.5.4; From is the account id until submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).
@@ -105,7 +107,7 @@ WATCH OUT
     with at most 16 files and 5 MiB total.
   - A missing attachment file is accepted when a draft is
     parsed; existence and total size are rechecked at send time
-    in 0.5.3.
+    in 0.5.4.
   - Draft header values strip CR/LF/NUL at render; long lines
     fold at whitespace and refuse E2BIG only when an unbreakable
     token exceeds one 998-byte field.

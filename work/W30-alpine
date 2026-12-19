@@ -1,0 +1,26 @@
+W30 BUILD ON MUSL
+
+Date: 2026-12-19
+AI harness: Codex 0.179.0, then Claude Code 2.1.353
+AI model: gpt-6.3-astra, then claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Approved. Proceed."
+  Fred: "codex ran out of tokens. Review its latest session, take over
+  its work claim, and continue working on Tamlinux 0.8.8."
+
+DONE
+
+  - 0.5.3: define _POSIX_C_SOURCE=200809L beside _DEFAULT_SOURCE so musl
+    declares the POSIX functions used under -std=c17.
+  - make check passes on Arch and the program builds on Alpine 3.25.1.
+  - The planned sending slices move to 0.5.4 and 0.5.5.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Continue with 0.5.4 in plans/P05-compose-and-send.md.

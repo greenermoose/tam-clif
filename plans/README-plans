@@ -42,7 +42,7 @@ IN THIS REPOSITORY
   PH02 / P02-maildir-mvp.md           0.2.0–0.2.5: Maildir engine and list MVP
   PH03 / P03-mime-and-filters.md      0.3.0–0.3.3: MIME viewer and filters
   PH04 / P04-threading-and-search.md  0.4.0–0.4.4: threading, search, actions
-  PH05 / P05-compose-and-send.md      0.5.0–0.5.4: templates, editor, sending
+  PH05 / P05-compose-and-send.md      0.5.0–0.5.5: templates, editor, sending
   PH06 / P06-async-and-commands.md    0.6.0–0.6.6: workers, commands, binds
   PH07 / P07-hardening.md             0.7.0–1.0.0: PGP, patches, hardening
   P08-tam-clif-0.3.3.md               0.3.3 milestone plan (attachments)

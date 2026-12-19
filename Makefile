@@ -38,7 +38,7 @@ endif
 
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
-	-D_DEFAULT_SOURCE -DTAM_CLIF_VERSION='"$(VERSION)"' \
+	-D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200809L -DTAM_CLIF_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
 CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/compose.c src/config.c src/draft.c src/filter.c \

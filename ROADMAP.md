@@ -4,9 +4,9 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.5.2` (branch `dev`)
+- **Current version:** `0.5.3` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
-  (0.5.2 done; next: 0.5.3 msmtp/tam-ring submission)
+  (0.5.3 done; next: 0.5.4 msmtp/tam-ring submission)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -25,7 +25,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **PH02** | 0.2.0–0.2.5 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P02-maildir-mvp.md](plans/P02-maildir-mvp.md) | Done |
 | **PH03** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P03-mime-and-filters.md](plans/P03-mime-and-filters.md) | Done |
 | **PH04** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P04-threading-and-search.md](plans/P04-threading-and-search.md) | Done |
-| **PH05** | 0.5.0–0.5.4 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
+| **PH05** | 0.5.0–0.5.5 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
 | **PH06** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | Planned |
 | **PH07** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P07-hardening.md](plans/P07-hardening.md) | Planned |
 
@@ -118,15 +118,16 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Done |
 | **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Done |
 
-### Phase PH05: Composition, templates, and sending (0.5.0–0.5.4) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
+### Phase PH05: Composition, templates, and sending (0.5.0–0.5.5) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.5.0** | Compose buffers and templates: new, reply, reply-all, forward paths, `{{From}}`, `{{Date}}`, `{{Subject}}` and quoted-body substitution, `[compose]` keys | Done |
 | **0.5.1** | `$EDITOR` handoff and Drafts persistence: suspend/restore `tam_tty`, `$EDITOR`/`tam-edit`, atomic draft writes, resume; quit-refusal kept while a draft is open | Done |
 | **0.5.2** | Attachments and outbound safety: picker and detach, sanitized attachment paths, CR/LF/NUL stripped from header values and validation before submission | Done |
-| **0.5.3** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
-| **0.5.4** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
+| **0.5.3** | Portability: request POSIX.1-2008 declarations so the build passes on musl | Done |
+| **0.5.4** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
+| **0.5.5** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
 
 ### Phase PH06: Async workers, ex-commands, and keybinds (0.6.0–0.6.6) — [P06-async-and-commands.md](plans/P06-async-and-commands.md)
 
