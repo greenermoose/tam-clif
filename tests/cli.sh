@@ -134,8 +134,13 @@ if [ "$sanitized" -eq 1 ]; then
 	exit 0
 fi
 
-deps=$(LC_ALL=C readelf -d "$bin" |
-	sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p')
+rc=0
+LC_ALL=C readelf -d "$bin" >"$work/dynamic" || rc=$?
+if [ "$rc" -ne 0 ]; then
+	echo "FAIL: readelf -d exited $rc" >&2
+	exit 1
+fi
+deps=$(sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p' "$work/dynamic")
 [ -n "$deps" ] || {
 	echo "FAIL: readelf found no dynamic dependencies" >&2
 	exit 1

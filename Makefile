@@ -82,6 +82,9 @@ _check:
 	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) --no-print-directory $(TEST_BINS)
 	@$(RUN_STAGE) "Unit tests$(STAGE_TAG)" sh -c 'for t in $(TEST_BINS); do echo "Running $$t"; "$$t" || exit 1; done'
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
+ifneq ($(SANITIZED),1)
+	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-clif" "$(VERSION)"
+endif
 
 test:
 	+@$(RUN_SESSION) "tam-clif: test" $(MAKE) --no-print-directory _test
