@@ -134,12 +134,18 @@ if [ "$sanitized" -eq 1 ]; then
 	exit 0
 fi
 
-deps=$(readelf -d "$bin" | awk '/NEEDED/ { gsub(/[][]/, "", $NF); print $NF }')
-case "$deps" in
-	libc.so.*) ;;
-	*) echo "FAIL: unexpected dynamic deps: $deps" >&2; exit 1 ;;
-esac
-[ "$(printf '%s\n' "$deps" | wc -l)" -eq 1 ] || {
-	echo "FAIL: more than libc linked: $deps" >&2
+deps=$(LC_ALL=C readelf -d "$bin" |
+	sed -n 's/.*(NEEDED)[^[]*\[\([^]]*\)\].*/\1/p')
+[ -n "$deps" ] || {
+	echo "FAIL: readelf found no dynamic dependencies" >&2
 	exit 1
 }
+[ "$(printf '%s\n' "$deps" | wc -l)" -eq 1 ] || {
+	echo "FAIL: binary links more than one library: $deps" >&2
+	exit 1
+}
+if ! printf '%s\n' "$deps" |
+	LC_ALL=C grep -Eq '^(libc\.so|libc\.so\.[0-9]+|libc\.musl-[A-Za-z0-9_-]+\.so\.[0-9]+)$'; then
+	echo "FAIL: unexpected dynamic deps: $deps" >&2
+	exit 1
+fi

@@ -1,0 +1,45 @@
+W31 MUSL LINKAGE CHECKS
+
+Date: 2026-12-20
+AI harness: agy 1.6.1
+AI model: gemini-helium-high
+
+GUIDANCE
+
+  Fred: "1 bump / 2 a brief note is fine" (bumping tam-clif to 0.5.4
+  and shifting planned sending milestones to 0.5.5 and 0.5.6, matching
+  W30).
+
+DONE
+
+  - 0.5.4: updated tests/cli.sh to run readelf -d under LC_ALL=C,
+    extract only (NEEDED) [...] entries, reject empty or multi-line
+    output, and match ^(libc\.so|libc\.so\.[0-9]+|
+    libc\.musl-[A-Za-z0-9_-]+\.so\.[0-9]+)$ under LC_ALL=C grep -Eq.
+    readelf remains required.
+  - Bumped VERSION to 0.5.4 and updated ROADMAP.md,
+    plans/P05-compose-and-send.md, plans/README-plans, and work/WHATNOW
+    (shifting sending milestones to 0.5.5 and 0.5.6).
+  - Verified make check (all 20 unit tests and tests/cli.sh) against
+    libtam 0.31.2 on Arch Linux, Void x86_64 glibc, Void x86_64-musl,
+    and Alpine 3.25.1 (musl).
+  - Verified all 16 synthetic readelf stub cases (4 accepted, 12
+    rejected, including VERNEED containing NEEDED and non-zero readelf
+    exit) on Arch GNU grep 3.12-modified, Void GNU grep 3.12, and
+    Alpine 3.25.1 BusyBox 1.38.0-r9 grep.
+  - Checked ASan/UBSan separately: passed on Arch, passed on Void
+    x86_64 glibc once libsanitizer-devel-14.2.1+20250405_4 is
+    installed, passed on Alpine 3.25.1 (gcc-15.2.0-r9 ships libasan
+    and libubsan), and failed only at link time on Void x86_64-musl
+    because libsanitizer-devel is not packaged there.
+
+FAILED
+
+  - Nothing in tests/cli.sh or runtime code.
+  - Void x86_64-musl _sanitize fails to link (-lasan/-lubsan/
+    libasan_preinit.o missing; no libsanitizer package in Void musl
+    repo).
+
+HANDOFF
+
+  - Continue with 0.5.5 in plans/P05-compose-and-send.md.

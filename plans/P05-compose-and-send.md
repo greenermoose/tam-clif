@@ -1,7 +1,7 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.2 done (target versions 0.5.0–0.5.5; 0.5.4 next)
-- **Versions:** 0.5.0–0.5.5
+- **Status:** 0.5.4 done (target versions 0.5.0–0.5.6; 0.5.5 next)
+- **Versions:** 0.5.0–0.5.6
 
 ## Goal
 
@@ -28,7 +28,7 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - Outbound safety: strip CR, LF, and NUL from header values, enforce
     line and size bounds, and validate attachment filenames before
     submission. (omamail #1)
-- **0.5.4:**
+- **0.5.5:**
   - Outgoing submission via `tam_exec` (`msmtp`/`sendmail`) paired with
     `tam-ring access <account>` for OAuth2 credentials or app passwords.
   - Secrets via password command or `tam-ring`; never on `argv`, in logs,
@@ -36,7 +36,7 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - Bounded `msmtp` stderr, one-line status per failure and
     `copy_to_sent` behavior from `accounts.ini`
     ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).
-- **0.5.5:**
+- **0.5.6:**
   - Sendmail-compatible submission so scripts and cron can use the same
     sanitizer, credential path and status reporting as the TUI.
     (s-nail #1)
@@ -50,9 +50,9 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   and failure; an interrupted draft resumes from Drafts.
 - **0.5.2:** header-injection fixtures are rejected or sanitized, and
   unsafe attachment paths never reach submission.
-- **0.5.4:** end-to-end compose/reply/draft/send tests pass against a mock
+- **0.5.5:** end-to-end compose/reply/draft/send tests pass against a mock
   submission script; secrets do not appear in `argv`, logs or config.
-- **0.5.5:** a noninteractive sendmail-style invocation uses the same mock
+- **0.5.6:** a noninteractive sendmail-style invocation uses the same mock
   path and reports success or credential failure the same way. Fred tries
   the build before the phase is done.
 
