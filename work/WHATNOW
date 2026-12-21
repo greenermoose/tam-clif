@@ -8,7 +8,7 @@ Updated: 2026-12-20, with W32
 
 STATE
 
-  0.5.5 in Develop (W32): tests/cli.sh checks readelf -d exit status
+  0.5.5 in Tamlinux 0.8.9 (Test; W32): tests/cli.sh checks readelf -d exit status
   before parsing NEEDED output (rejects valid libc lines followed by
   exit 1), with tests/readelf_regression.sh wired into Makefile _check.
   No runtime behaviour change.
@@ -18,7 +18,7 @@ STATE
   libc.so.<digits> under LC_ALL=C while requiring exactly one (NEEDED)
   libc entry. No runtime behaviour change.
 
-  0.5.3 in Tamlinux 0.8.8 (Test; W30): builds on musl. No behaviour change.
+  0.5.3 was in Tamlinux 0.8.8 (Test; W30): builds on musl. No behaviour change.
 
   W29 brought tam-clif up to the tam-idol 1.8.1 standard on dev:
   migrated ROADMAP.md phases to PH01-PH07, renamed plans to P01-P14,
