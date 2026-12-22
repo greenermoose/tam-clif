@@ -78,6 +78,15 @@ Make `tam-clif` responsive under background sync and fully scriptable.
   credential and transient failures produce the two distinct reports.
   Fred tries the build before the phase is done.
 
+## Proposed integration with Tamlinux P40
+
+Use libtam's shared validation for the planned `binds.ini` adapter. Export
+effective records by context after defaults, overrides and unbinds.
+Check that tam-keys sees the same action ID as local dispatch in all four
+contexts. Allow independent context bindings and reject collisions within
+one context. Keep the intent guards in tam-clif. No desktop process or
+second user map is required. This proposal adds no release commitment.
+
 ## Dependencies
 
 `libtam` (static); external `mbsync` invoked via non-blocking child

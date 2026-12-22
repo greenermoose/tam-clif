@@ -168,6 +168,11 @@ bare Linux virtual consoles (`TERM=linux`).
   they are listed in the relevant plan's Open points rather than committed
   work.
 
+## Proposed keyboard work · [P06](plans/P06-async-and-commands.md)
+
+Use the planned context maps as an application example for Tamlinux P40.
+Compare effective bindings with tam-keys while keeping intent guards local. No version assigned to this proposal.
+
 ## How a milestone is done
 
 A milestone is done when its acceptance checks in the phase plan pass and

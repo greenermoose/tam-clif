@@ -3,10 +3,13 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-20, with W32
+Updated: 2026-12-21, with W33
 
 
 STATE
+
+  W33. P06 keeps context guards local when sharing bindings.
+  Keyboard work remains unscheduled.
 
   0.5.5 in Tamlinux 0.8.9 (Test; W32): tests/cli.sh checks readelf -d exit status
   before parsing NEEDED output (rejects valid libc lines followed by
