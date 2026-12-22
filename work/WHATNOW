@@ -3,13 +3,14 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-21, with W33
+Updated: 2026-12-21, with W34
 
 
 STATE
 
-  W33. P06 keeps context guards local when sharing bindings.
-  Keyboard work remains unscheduled.
+  W34 (documents only). Keyboard slices are in
+  plans/P06-async-and-commands.md.
+  KB26 follows 0.6.0 and libtam KB08. Continue 0.5.6.
 
   0.5.5 in Tamlinux 0.8.9 (Test; W32): tests/cli.sh checks readelf -d exit status
   before parsing NEEDED output (rejects valid libc lines followed by

@@ -78,14 +78,32 @@ Make `tam-clif` responsive under background sync and fully scriptable.
   credential and transient failures produce the two distinct reports.
   Fred tries the build before the phase is done.
 
-## Proposed integration with Tamlinux P40
+## Shared binding format
 
-Use libtam's shared validation for the planned `binds.ini` adapter. Export
-effective records by context after defaults, overrides and unbinds.
-Check that tam-keys sees the same action ID as local dispatch in all four
-contexts. Allow independent context bindings and reject collisions within
-one context. Keep the intent guards in tam-clif. No desktop process or
-second user map is required. This proposal adds no release commitment.
+Since 2026-12-21, 0.6.1 uses the format from tam-idol P05 through libtam.
+It replaces the private `binds.ini` syntax described above; the contexts,
+guards and refusals stay. No desktop process is required.
+
+## Slices
+
+One prompt does one slice. Take the first `todo` slice whose needs are done.
+The [slice
+order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-actions.md#slice-order)
+covers the other repositories. If other work has taken a version, use the
+next free one and keep the KB number.
+
+### KB26 — Use the shared binding format (0.6.1)
+
+- **Status:** todo
+- **Who:** agent
+- **Needs:** KB08, and this repo's own 0.6.0
+- **Claim:** key dispatch sources, keys/, tests/, Makefile
+- **Do:** Use KB07's format and libtam's checker in place of a private
+  binds.ini parser. Keep the four contexts, intent guards and Meta refusal.
+  Add a records option that prints effective bindings.
+- **Check:** make check and make test.
+- **Done when:** P06's 0.6.1 acceptance passes with the shared format, and
+  KB24 can read the records.
 
 ## Dependencies
 

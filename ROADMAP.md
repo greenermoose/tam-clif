@@ -136,7 +136,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.6.0** | Non-blocking event loop: integrate `tam_tty` input with `tam_loop`/poll, timers and child watchers, `Ctrl+U` sync, async filters and sends, `Ctrl+\` cancel, bounded pipes and clean child reaping | Planned |
-| **0.6.1** | `binds.ini`: strict context sections, physical key names, `unbind`, Meta and reserved-chord rejection, tam-keys-compatible format and mapping to the PH04 intent table | Planned |
+| **0.6.1** | Shared binding format (KB26): strict context sections, physical key names, `unbind`, Meta and reserved-chord rejection, tam-keys-compatible format and mapping to the PH04 intent table | Planned |
 | **0.6.2** | `:` ex-command bar: verb/object/flag grammar, history, tab completion and the documented commands, each guarded by the active context | Planned |
 | **0.6.3** | On-screen help bar and `Ctrl+G` contextual guidance, accurate in every context and checked against the VT key collisions list | Planned |
 | **0.6.4** | Multi-account tabs and isolation: `Alt+1`–`Alt+0`, `Alt+P`/`Alt+N`, independent folder, cursor, search and draft state, per-account sync status | Planned |
@@ -168,10 +168,10 @@ bare Linux virtual consoles (`TERM=linux`).
   they are listed in the relevant plan's Open points rather than committed
   work.
 
-## Proposed keyboard work · [P06](plans/P06-async-and-commands.md)
+## Keyboard slice · [P06](plans/P06-async-and-commands.md)
 
-Use the planned context maps as an application example for Tamlinux P40.
-Compare effective bindings with tam-keys while keeping intent guards local. No version assigned to this proposal.
+0.6.1 is KB26. It follows this repository's own 0.5.x and 0.6.0 work, which
+continues in the meantime.
 
 ## How a milestone is done
 
