@@ -15,6 +15,10 @@ export TIMING
 MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
 RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
 RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+RUN_EACH     = $(if $(MAKE_TIMER),$(MAKE_TIMER) each,sh -c 'shift; for c; do sh -c "$$c" || exit 1; done' _)
+# Build stages use every CPU, or share the jobs of an outer "make -j".
+JOBS        ?= $(shell nproc)
+PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
@@ -60,7 +64,7 @@ all:
 	+@$(RUN_SESSION) "tam-clif: all" $(MAKE) --no-print-directory _all
 
 _all:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) --no-print-directory $(B)/tam-clif
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
 
 $(B)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
@@ -78,9 +82,9 @@ check:
 	+@$(RUN_SESSION) "tam-clif: check" $(MAKE) --no-print-directory _check
 
 _check:
-	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) --no-print-directory $(B)/tam-clif
-	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) --no-print-directory $(TEST_BINS)
-	@$(RUN_STAGE) "Unit tests$(STAGE_TAG)" sh -c 'for t in $(TEST_BINS); do echo "Running $$t"; "$$t" || exit 1; done'
+	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
+	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS)
+	@$(RUN_EACH) "Unit tests$(STAGE_TAG)" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
 ifneq ($(SANITIZED),1)
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-clif" "$(VERSION)"
@@ -104,7 +108,7 @@ install:
 	+@$(RUN_SESSION) "tam-clif: install" $(MAKE) --no-print-directory _install
 
 _install:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) --no-print-directory $(B)/tam-clif
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
 	@$(RUN_STAGE) "Install tam-clif" install -Dm755 $(B)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif
 
 uninstall:
