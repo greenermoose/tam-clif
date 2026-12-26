@@ -3,12 +3,16 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W35
+Updated: 2026-12-26, with W36
 
 
 STATE
 
-  0.5.7 on dev (W35): tests/mail-server, a made-up IMAP and SMTP server
+  0.5.8 on dev (W36): examples/ sets up download-only mail for Gmail and
+  Yahoo with mbsync, tested by tests/sync.sh. The test is skipped unless
+  mbsync is found (or MBSYNC=path). Not tried with a real account.
+
+  0.5.7 (W35): tests/mail-server, a made-up IMAP and SMTP server
   for tests, never installed. The program itself is unchanged. Sending,
   once planned as 0.5.7, now comes after 0.6.0 (Tamlinux 0.9 does
   download first).
@@ -49,13 +53,8 @@ STATE
 
 NEXT
 
-  1. One-way download: an mbsync setup that only pulls new mail, with
-     tam-ring supplying credentials, tested against tests/mail-server
-     (Tamlinux 0.9 slice NB12; it also waits for app passwords in
-     tam-ring, NB10). arch/accounts-and-sync.md records what the real
-     mbsync did.
-  2. A timer that works without systemd (NB13), then 0.6.0 (NB14).
-  3. Later, sending in plans/P05-compose-and-send.md: submission through
+  1. A timer that works without systemd (NB13), then 0.6.0 (NB14).
+  2. Later, sending in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,
      copy_to_sent, and mock end-to-end send tests. Revalidate

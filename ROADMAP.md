@@ -4,10 +4,10 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.5.7` (branch `dev`)
+- **Current version:** `0.5.8` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
-  (0.5.7 done; next: one-way download with `mbsync`, then 0.6.0; sending
-  comes after both)
+  (0.5.8 done: download-only `mbsync` setup; next: a timer, then 0.6.0;
+  sending comes after)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -26,7 +26,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **PH02** | 0.2.0–0.2.5 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P02-maildir-mvp.md](plans/P02-maildir-mvp.md) | Done |
 | **PH03** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P03-mime-and-filters.md](plans/P03-mime-and-filters.md) | Done |
 | **PH04** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P04-threading-and-search.md](plans/P04-threading-and-search.md) | Done |
-| **PH05** | 0.5.0–0.5.7, sending later | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
+| **PH05** | 0.5.0–0.5.8, sending later | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
 | **PH06** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | Planned |
 | **PH07** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P07-hardening.md](plans/P07-hardening.md) | Planned |
 
@@ -119,7 +119,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Done |
 | **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Done |
 
-### Phase PH05: Composition, templates, and sending (0.5.0–0.5.7, sending later) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
+### Phase PH05: Composition, templates, and sending (0.5.0–0.5.8, sending later) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -131,6 +131,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.5.5** | Linkage check: verify `readelf -d` exit status before parsing `NEEDED` output in `tests/cli.sh`, with automated regression coverage | Done |
 | **0.5.6** | Make runs without the timer when it cannot start | Done |
 | **0.5.7** | A made-up IMAP and SMTP server for tests, with faults on request and a log of every command ([README](tests/mail-server/README-mail-server)) | Done |
+| **0.5.8** | Download-only `mbsync` setup for Gmail and Yahoo, tested against the made-up server ([examples](examples/README-examples)) | Done |
 | **After 0.6.0** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
 | **Not settled** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
 

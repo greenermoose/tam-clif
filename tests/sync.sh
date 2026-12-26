@@ -1,0 +1,167 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs examples/mbsyncrc with the real mbsync against the made-up server and
+# a fake tam-ring. Only the server address is replaced. Skips without mbsync.
+# Usage: sh tests/sync.sh build/tests/mail-server [mbsync]
+set -eu
+
+server=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+mbsync=${2:-mbsync}
+if ! command -v "$mbsync" >/dev/null 2>&1; then
+	echo "sync test SKIPPED: no mbsync (set MBSYNC=/path/to/mbsync)"
+	exit 0
+fi
+example=$(cd "$(dirname "$0")/.." && pwd)/examples/mbsyncrc
+work=$(mktemp -d "${TMPDIR:-/tmp}/tam-clif-sync.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+export HOME="$work/home" PATH="$work/bin:$PATH" SECRET_FILE="$work/secret"
+mkdir -p "$HOME/Mail" "$work/bin"
+cat > "$work/bin/tam-ring" <<'FAKE'
+#!/bin/sh
+[ "$#" = 2 ] && [ "$1" = access ] || exit 2
+cat "$SECRET_FILE"
+FAKE
+chmod +x "$work/bin/tam-ring"
+
+fail() {
+	echo "sync test FAILED: $1" >&2
+	cat "$work/out" >&2 2>/dev/null || :
+	exit 1
+}
+
+message() { # store mailbox uid subject
+	mkdir -p "$1/imap/$2"
+	printf 'From: a@example.org\nSubject: %s\n\nBody %s\n' "$4" "$4" \
+		> "$1/imap/$2/$3.eml"
+}
+
+fresh() { # account
+	store="$work/store" log="$work/log" near="$HOME/Mail/$1" account=$1
+	rm -rf "$store" "$log" "$near"
+	printf 'you@%s.com made-up-password\n' "$1" > "$work/accounts"
+	echo made-up-password > "$SECRET_FILE"
+	mkdir -p "$store"
+	cp "$work/accounts" "$store/accounts"
+	message "$store" INBOX 1 one
+	message "$store" INBOX 2 two
+	message "$store" INBOX 3 three
+	message "$store" Work 1 work
+}
+
+sync_mail() { # extra mail-server options
+	awk -v tunnel="Tunnel \"'$server' --stdio imap --log '$log' $* '$store'\"" '
+		/^Host / { print tunnel; next }
+		/^Port / { next }
+		/^TLSType / { print "TLSType None"; next }
+		{ print }' "$example" > "$work/mbsyncrc"
+	"$mbsync" -c "$work/mbsyncrc" "$account" > "$work/out" 2>&1
+}
+
+unchanged() {
+	grep -q ' read ' "$log" || fail "$1: the server was not asked"
+	if grep -E '^(imap|smtp) [0-9]+ (change|unknown) ' "$log" >&2; then
+		fail "$1: the server was told to change something"
+	fi
+}
+
+count() { # Maildir folder
+	find "$1/cur" "$1/new" -type f | wc -l
+}
+
+same() { # what expected got
+	[ "$2" -eq "$3" ] || fail "$1: expected $2 messages, found $3"
+}
+
+subjects_once() {
+	for s in one two three; do
+		same "$1: subject $s" 1 \
+			"$(grep -rlx "Subject: $s" "$near/cur" "$near/new" | wc -l)"
+	done
+}
+
+for name in gmail yahoo; do
+	fresh "$name"
+	if [ "$name" = gmail ]; then
+		mkdir -p "$store/imap/[Gmail]"
+		: > "$store/imap/[Gmail]/noselect"
+		message "$store" "[Gmail]/All Mail" 1 everything
+		message "$store" "[Gmail]/Sent Mail" 1 sent
+	fi
+	sync_mail || fail "$name: first download"
+	unchanged "$name: first download"
+	same "$name: INBOX" 3 "$(count "$near")"
+	same "$name: Work" 1 "$(count "$near/.Work")"
+	subjects_once "$name"
+	if [ "$name" = gmail ]; then
+		same "gmail: Sent Mail" 1 "$(count "$near/.[Gmail].Sent Mail")"
+		if grep -rq 'Subject: everything' "$near"; then
+			fail "gmail: All Mail was downloaded"
+		fi
+	fi
+
+	# Read, trash and delete local copies; delete one on the server.
+	one=$(grep -rlx 'Subject: one' "$near/new" "$near/cur")
+	two=$(grep -rlx 'Subject: two' "$near/new" "$near/cur")
+	base=${one##*/}
+	mv "$one" "$near/cur/${base%%:*}:2,ST"
+	rm "$two"
+	rm "$store/imap/INBOX/3.eml"
+	message "$store" INBOX 4 four
+	sync_mail || fail "$name: second download"
+	unchanged "$name: after local changes"
+	same "$name: INBOX after changes" 3 "$(count "$near")"
+	grep -rqx 'Subject: three' "$near/new" "$near/cur" ||
+		fail "$name: a server deletion erased local mail"
+	three=$(grep -rlx 'Subject: three' "$near/new" "$near/cur")
+	case ${three##*:2,} in
+	*T*) fail "$name: a server deletion marked local mail deleted" ;;
+	esac
+	grep -rqx 'Subject: four' "$near/new" "$near/cur" ||
+		fail "$name: new mail did not arrive"
+	[ -f "$store/imap/INBOX/1.eml" ] && [ -f "$store/imap/INBOX/2.eml" ] ||
+		fail "$name: a local change reached the server"
+
+	# A removed server folder and lost server numbering erase nothing.
+	rm -rf "$store/imap/Work"
+	sync_mail || :
+	unchanged "$name: removed folder"
+	same "$name: Work after its removal" 1 "$(count "$near/.Work")"
+	echo 99 > "$store/imap/INBOX/uidvalidity"
+	sync_mail || :
+	unchanged "$name: new numbering"
+	for s in one three four; do
+		grep -rqx "Subject: $s" "$near/new" "$near/cur" ||
+			fail "$name: new numbering lost $s"
+	done
+
+	# A connection lost part way, then a good run.
+	fresh "$name"
+	if sync_mail --fault drop:FETCH:3; then
+		fail "$name: a dropped connection was not reported"
+	fi
+	unchanged "$name: dropped connection"
+	got=$(count "$near")
+	[ "$got" -lt 3 ] || fail "$name: the drop came too late to test"
+	sync_mail || fail "$name: run after the drop"
+	unchanged "$name: run after the drop"
+	same "$name: INBOX after the drop" 3 "$(count "$near")"
+	subjects_once "$name: after the drop"
+
+	# A refused sign-in, then a good one.
+	fresh "$name"
+	echo wrong-password > "$SECRET_FILE"
+	if sync_mail; then
+		fail "$name: a refused sign-in was not reported"
+	fi
+	if grep -E '^imap [0-9]+ (read SELECT|change) ' "$log" >&2; then
+		fail "$name: mail was opened without a sign-in"
+	fi
+	if grep -rq 'wrong-password' "$log" "$work/out"; then
+		fail "$name: the password was written out"
+	fi
+	echo made-up-password > "$SECRET_FILE"
+	sync_mail || fail "$name: run after the refusal"
+	unchanged "$name: run after the refusal"
+	same "$name: INBOX after the refusal" 3 "$(count "$near")"
+done
+echo "sync test passed"

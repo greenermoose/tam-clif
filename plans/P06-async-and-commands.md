@@ -50,6 +50,8 @@ Make `tam-clif` responsive under background sync and fully scriptable.
   - Provider template blocks for `.mbsyncrc`, `msmtprc` and
     `accounts.ini`, plus the systemd user timer and service units for
     `mbsync -a`; tam-clif ships them but does not run the timer itself.
+    The download-only Gmail and Yahoo blocks shipped in 0.5.8
+    ([examples](../examples/README-examples)).
   - Report temporary failures and credential failures differently, with
     a pointer to `tam-ring authorize <account>` for the latter
     ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).

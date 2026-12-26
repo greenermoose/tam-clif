@@ -1,0 +1,34 @@
+W36 DOWNLOAD-ONLY MAIL
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W35
+
+GUIDANCE
+
+  Fred: "Do the next open work slice of tamlinux 0.9. Coordinate with the
+  other agents." The slice was NB12. Fred approved the plan ("Start the
+  plan").
+
+DONE
+
+  0.5.8: examples/mbsyncrc and accounts.ini set up download-only mail for
+  Gmail and Yahoo. tests/sync.sh runs that mbsyncrc with mbsync 1.5.1,
+  unpacked and not installed, against the made-up server: no change
+  command, server deletions neither erase nor mark local mail, and a
+  dropped connection or refused sign-in loses and doubles nothing. make
+  check skips it without mbsync.
+
+  Checked: make test on Arch with MBSYNC set. The sync test fails with
+  "Sync All", "Sync Pull" or without the All Mail exclusion.
+  IMAP host names read on the providers' pages.
+
+FAILED
+
+  Nothing. Not run on a musl system, and no real account or certificate
+  check.
+
+HANDOFF
+
+  Next is a timer that works without systemd (NB13).

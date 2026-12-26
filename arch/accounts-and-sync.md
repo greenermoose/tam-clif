@@ -5,7 +5,8 @@ back out again. tam-clif itself never opens a network connection; this
 document names the tools that do and how they fit together.
 
 Status: 0.2.0 implements local account and folder discovery. Mail
-transfer remains at the design stage. Provider facts were noted on 2026-11-29 and
+download-only transfer is set up in [examples](../examples/README-examples)
+(0.5.8); two-way sync and sending are not built. Provider facts were noted on 2026-11-29 and
 must be checked against each provider's own help pages when an account
 is set up.
 
@@ -35,6 +36,16 @@ Rejected:
   back to the server, so the phone and webmail drift out of step.
 - **An IMAP IDLE daemon (goimapnotify and similar).** A process awake
   all day for every account costs power. A timer is enough.
+
+## Download only, first
+
+Mail goes in three steps: download only, then marks and moves, then
+sending. Step one is [examples/mbsyncrc](../examples/mbsyncrc): `Sync
+PullNew`, `Create Near`, `Remove None`, `Expunge None`. `tests/sync.sh`
+runs it against the made-up server and checks that no command changes
+mail there, that a deletion on the server neither erases nor marks the
+local copy, and that a lost connection or refused sign-in loses and
+doubles nothing. The two-way sync below is step two.
 
 ## The pipeline
 
@@ -105,7 +116,7 @@ tam-ring handles two kinds of account (decided 2026-11-29):
 - **OAuth2** (google and microsoft presets, tam-ring PH04): signed in
   once with `tam-ring authorize <account>`; `access` prints a fresh
   token.
-- **App password** (`kind = password`, tam-ring 0.4.1): most other
+- **App password** (`kind = password`, tam-ring 0.4.6): most other
   providers use an app password, a separate password made in the
   provider's security settings for one mail program. It is stored once
   with `tam-ring password <account>`, kept gpg-encrypted, and printed by
@@ -119,7 +130,7 @@ Check each row against the provider's help pages when setting it up.
 
 | Provider | Sign-in | Notes |
 | --- | --- | --- |
-| Gmail | OAuth2 (tam-ring google preset), or an app password (needs 2-Step Verification) | OAuth2 needs your own Google Cloud OAuth client. Set its publishing status to "In production" (unverified is fine for personal use). Otherwise refresh tokens expire after 7 days. Exclude `[Gmail]/All Mail` from sync (it repeats every labelled message). Gmail saves sent mail itself (`copy_to_sent = no`). |
+| Gmail | OAuth2 (tam-ring google preset, 0.4.7), or an app password (needs 2-Step Verification) | OAuth2 needs your own Google Cloud OAuth client. Set its publishing status to "In production" (unverified is fine for personal use). Otherwise refresh tokens expire after 7 days. Exclude `[Gmail]/All Mail` from sync (it repeats every labelled message). Gmail saves sent mail itself (`copy_to_sent = no`). |
 | Outlook.com, Hotmail | OAuth2 only (tam-ring microsoft preset) | Password sign-in is turned off for these accounts. Needs the SASL plugin. |
 | Yahoo | App password | Yahoo's IMAP OAuth2 is limited to approved apps, so use an app password. |
 | Zoho | App-specific password (when two-factor sign-in is on) | IMAP must be turned on in Zoho Mail settings, and some plans do not include IMAP. Host names depend on the data centre (`imap.zoho.com`, `imap.zoho.eu`, `imap.zoho.in`, and so on). |
@@ -128,9 +139,9 @@ Check each row against the provider's help pages when setting it up.
 
 ## What tam-clif ships for this
 
-- Template `.mbsyncrc`, `msmtprc` and `accounts.ini` blocks per provider,
-  with placeholders and no real addresses (P6 open point "provider
-  presets").
+- [`mbsyncrc` and `accounts.ini`](../examples/README-examples) for
+  download-only Gmail and Yahoo, with placeholders (0.5.8). `msmtprc` and
+  other providers come later (P6).
 - The systemd user timer and service units for `mbsync -a`.
 - Handling of `mbsync` and `msmtp` exit status and errors (P5, P6).
 - Possibly later, a `tam-clif setup` helper that writes those templates

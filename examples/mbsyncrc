@@ -1,0 +1,69 @@
+# Download-only mail for tam-clif. mbsync (the isync package) reads this.
+# See README-examples before the first run.
+#
+# Nothing here can change the mail server: "Sync PullNew" only copies new
+# mail to this machine, and nothing is created, removed or expunged on
+# either side except local folders for new server folders.
+#
+# Change: you@gmail.com and you@yahoo.com. Leave out an account you do not
+# have. The name after "tam-ring access" is your [account.NAME] in tam-ring.
+
+# ---- Gmail, with an app password ----
+
+IMAPAccount gmail
+Host imap.gmail.com
+Port 993
+TLSType IMAPS
+User you@gmail.com
+PassCmd "tam-ring access gmail"
+# For OAuth2 instead, write "AuthMechs XOAUTH2"; it needs the SASL
+# XOAUTH2 plugin.
+AuthMechs LOGIN
+
+IMAPStore gmail-far
+Account gmail
+
+MaildirStore gmail-near
+SubFolders Maildir++
+Inbox ~/Mail/gmail
+
+Channel gmail
+Far :gmail-far:
+Near :gmail-near:
+# "All Mail" repeats every message. Gmail accounts set to some languages
+# or countries name it differently, such as "[Google Mail]/All Mail".
+Patterns * !"[Gmail]/All Mail"
+Sync PullNew
+Create Near
+Remove None
+Expunge None
+CopyArrivalDate yes
+SyncState *
+
+# ---- Yahoo ----
+
+IMAPAccount yahoo
+Host imap.mail.yahoo.com
+Port 993
+TLSType IMAPS
+User you@yahoo.com
+PassCmd "tam-ring access yahoo"
+AuthMechs LOGIN
+
+IMAPStore yahoo-far
+Account yahoo
+
+MaildirStore yahoo-near
+SubFolders Maildir++
+Inbox ~/Mail/yahoo
+
+Channel yahoo
+Far :yahoo-far:
+Near :yahoo-near:
+Patterns *
+Sync PullNew
+Create Near
+Remove None
+Expunge None
+CopyArrivalDate yes
+SyncState *

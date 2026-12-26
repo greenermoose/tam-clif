@@ -1,0 +1,47 @@
+README-EXAMPLES
+
+Settings for download-only mail: mbsync fetches new mail from Gmail and
+Yahoo, and tam-clif reads it. Nothing changes the mail server. None of
+this has been used with a real account yet.
+
+  mbsyncrc       for mbsync, in the isync package
+  accounts.ini   for tam-clif
+
+
+SETUP
+
+  1. Install isync.
+  2. Set up each account in tam-ring 0.4.7 or later: see GMAIL AND YAHOO
+     in its README. With an app password:
+
+       [account.gmail]          [account.yahoo]
+       provider = google        provider = yahoo
+       kind = password
+
+     then "tam-ring password gmail" and "tam-ring password yahoo".
+  3. Copy mbsyncrc to ~/.mbsyncrc and put in your own addresses. Copy
+     accounts.ini to ~/.config/tamlinux/tam-clif/accounts.ini.
+  4. Download with "mbsync gmail", "mbsync yahoo" or "mbsync -a", and
+     start tam-clif.
+
+
+WHAT IT DOES AND DOES NOT DO
+
+  "Sync PullNew" copies mail that is new on the server. Reading,
+  flagging or deleting it here stays here, and deleting it on the server
+  or in webmail leaves your copy. Read and flag marks changed elsewhere
+  after the download do not arrive.
+
+  A folder with a dot in its name cannot be stored this way. mbsync
+  reports it, downloads the others and ends with an error. Leave it out
+  by adding !"name" to Patterns.
+
+  If a server folder is removed or renumbered, mbsync reports an error
+  and leaves your copy alone.
+
+
+CHECKING
+
+  tests/sync.sh runs this mbsyncrc against the made-up server in
+  tests/mail-server, replacing only the server address. make check runs
+  it when mbsync is installed, or with MBSYNC=/path/to/mbsync.

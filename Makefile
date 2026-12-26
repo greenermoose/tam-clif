@@ -12,6 +12,9 @@ LUA ?= lua
 TIMING ?= 1
 export TIMING
 
+# For tests/sync.sh, which is skipped when this is not found.
+MBSYNC ?= mbsync
+
 # The timer needs Lua 5.5 with the bit and ffi modules that tam-moon installs.
 # Without them, or with "make MAKE_TIMER=", the same stages run without
 # progress lines, times, stall checks or the block on sudo and pkexec in tests.
@@ -110,6 +113,7 @@ _check:
 	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS) $(MAIL_SERVER)
 	@$(RUN_EACH) "Unit tests$(STAGE_TAG)" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
+	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)"
 ifneq ($(SANITIZED),1)
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-clif" "$(VERSION)"
 endif
