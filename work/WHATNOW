@@ -10,7 +10,7 @@ STATE
 
   W34 (documents only). Keyboard slices are in
   plans/P06-async-and-commands.md.
-  KB26 follows 0.6.0 and libtam KB08. Continue 0.5.6.
+  KB26 follows 0.6.0 and libtam KB08. Continue 0.5.7.
 
   0.5.5 in Tamlinux 0.8.9 (Test; W32): tests/cli.sh checks readelf -d exit status
   before parsing NEEDED output (rejects valid libc lines followed by
@@ -44,12 +44,12 @@ STATE
 
 NEXT
 
-  1. 0.5.6 in plans/P05-compose-and-send.md: submission through
+  1. 0.5.7 in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,
      copy_to_sent, and mock end-to-end send tests. Revalidate
      attachment existence and the 5 MiB total at send time.
-  2. 0.5.7 after that: sendmail-compatible noninteractive path on
+  2. 0.5.8 after that: sendmail-compatible noninteractive path on
      the same sanitizer and credential core.
 
 
@@ -104,7 +104,7 @@ WATCH OUT
     always resolves by key.
   - INI values arrive trimmed: a trailing space in quote_prefix
     does not survive (default "> " unaffected). Sending waits for
-    0.5.6; From is the account id until submission validates it.
+    0.5.7; From is the account id until submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
     refused (completion arrives in 0.6.2).
@@ -121,7 +121,7 @@ WATCH OUT
     with at most 16 files and 5 MiB total.
   - A missing attachment file is accepted when a draft is
     parsed; existence and total size are rechecked at send time
-    in 0.5.6.
+    in 0.5.7.
   - Draft header values strip CR/LF/NUL at render; long lines
     fold at whitespace and refuse E2BIG only when an unbreakable
     token exceeds one 998-byte field.
