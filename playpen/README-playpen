@@ -30,3 +30,8 @@ IN THIS REPOSITORY
             Maildir++ folders in a temporary directory, and opens
             tam-clif on them. Everything is removed when tam-clif
             quits. No real mail is touched.
+
+  mail-server.sh    sh playpen/mail-server.sh
+            Builds and starts the made-up IMAP and SMTP server that the
+            tests use, prints curl commands to try, and shows its log until
+            Ctrl+C. See tests/mail-server/README-mail-server.

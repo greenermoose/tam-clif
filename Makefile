@@ -63,9 +63,14 @@ CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/compose.c src/config.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_actions test_attach test_compose test_config test_draft test_filter test_header test_intent \
-	test_layout test_maildir test_mime test_raw test_search test_session \
+	test_layout test_mail_server test_maildir test_mime test_raw test_search test_session \
 	test_sidebar test_state test_text test_thread test_version test_view
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
+
+# A made-up IMAP and SMTP server for tests. Never installed.
+MAIL_SERVER = $(B)/tests/mail-server
+MAIL_SERVER_OBJS = $(patsubst tests/mail-server/%.c,$(B)/mail-server/%.o,\
+	$(wildcard tests/mail-server/*.c))
 
 .PHONY: all _all check _check test _test sanitize _sanitize install _install uninstall _uninstall clean _clean
 
@@ -88,13 +93,21 @@ $(B)/tests/%: tests/%.c $(CORE_OBJS) Makefile VERSION
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
 
+$(B)/mail-server/%.o: tests/mail-server/%.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(MAIL_SERVER): $(MAIL_SERVER_OBJS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIL_SERVER_OBJS) $(LIBTAM_LIBS)
+
 # Run every test against the build in $(B).
 check:
 	+@$(RUN_SESSION) "tam-clif: check" $(MAKE) --no-print-directory _check
 
 _check:
 	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
-	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS)
+	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS) $(MAIL_SERVER)
 	@$(RUN_EACH) "Unit tests$(STAGE_TAG)" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
 ifneq ($(SANITIZED),1)
@@ -134,4 +147,4 @@ clean:
 _clean:
 	@$(RUN_STAGE) "Remove build output" rm -rf $(B)
 
--include $(MAIN_OBJ:.o=.d) $(CORE_OBJS:.o=.d) $(addsuffix .d,$(TEST_BINS))
+-include $(MAIN_OBJ:.o=.d) $(CORE_OBJS:.o=.d) $(MAIL_SERVER_OBJS:.o=.d) $(addsuffix .d,$(TEST_BINS))

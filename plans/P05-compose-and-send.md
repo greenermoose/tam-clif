@@ -1,7 +1,7 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.5 done (target versions 0.5.0–0.5.8; 0.5.7 next)
-- **Versions:** 0.5.0–0.5.8
+- **Status:** 0.5.7 done; sending waits until after 0.6.0
+- **Versions:** 0.5.0–0.5.7; sending takes the next free number after 0.6.0
 
 ## Goal
 
@@ -29,6 +29,10 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
     line and size bounds, and validate attachment filenames before
     submission. (omamail #1)
 - **0.5.7:**
+  - A made-up IMAP and SMTP server for tests, so download, marks and
+    sending can be tested without a real account
+    ([README](../tests/mail-server/README-mail-server)).
+- **Sending, after 0.6.0** (was 0.5.7; Tamlinux 0.9 puts download first):
   - Outgoing submission via `tam_exec` (`msmtp`/`sendmail`) paired with
     `tam-ring access <account>` for OAuth2 credentials or app passwords.
   - Secrets via password command or `tam-ring`; never on `argv`, in logs,
@@ -36,7 +40,8 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - Bounded `msmtp` stderr, one-line status per failure and
     `copy_to_sent` behavior from `accounts.ini`
     ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).
-- **0.5.8:**
+- **Not settled** (was 0.5.8; the Tamlinux 0.9 goals say no script can
+  send mail, so the work on sending must correct this):
   - Sendmail-compatible submission so scripts and cron can use the same
     sanitizer, credential path and status reporting as the TUI.
     (s-nail #1)
@@ -50,9 +55,11 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   and failure; an interrupted draft resumes from Drafts.
 - **0.5.2:** header-injection fixtures are rejected or sanitized, and
   unsafe attachment paths never reach submission.
-- **0.5.7:** end-to-end compose/reply/draft/send tests pass against a mock
+- **0.5.7:** the server's own tests pass, and the real `mbsync` syncs with it
+  both ways and one way.
+- **Sending:** end-to-end compose/reply/draft/send tests pass against a mock
   submission script; secrets do not appear in `argv`, logs or config.
-- **0.5.8:** a noninteractive sendmail-style invocation uses the same mock
+- **Not settled:** a noninteractive sendmail-style invocation uses the same mock
   path and reports success or credential failure the same way. Fred tries
   the build before the phase is done.
 

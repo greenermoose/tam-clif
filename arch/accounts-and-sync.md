@@ -136,5 +136,21 @@ Check each row against the provider's help pages when setting it up.
 - Possibly later, a `tam-clif setup` helper that writes those templates
   for a known provider (P5 open point "first-run setup wizard").
 
+## Testing against a made-up server
+
+`tests/mail-server` is a small IMAP and SMTP server over a folder of
+made-up mail ([README](../tests/mail-server/README-mail-server)). `mbsync`
+starts it through `Tunnel`, so no port or certificate is needed. Its log
+shows whether a client changed anything. Tried with `mbsync` 1.5.1 on
+2026-12-26:
+
+- `Sync PullNew`, `Create Near` and `Expunge None` sent no command that
+  changes mail, although a local message was marked read and trashed. A
+  message deleted on the server stayed in the local Maildir.
+- `SubFolders Maildir++` cannot be used together with `Path`; set only
+  `Inbox`.
+- After a dropped connection or a lost `APPEND` reply, the next two-way run
+  finished with no message lost or doubled.
+
 Tests use made-up Maildir stores and fake `mbsync`, `msmtp` and
 `tam-ring` scripts. No test or agent ever touches a real account.

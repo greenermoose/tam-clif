@@ -1,0 +1,106 @@
+MAIL-SERVER
+
+A made-up IMAP and SMTP server for tests. It holds made-up mail in a folder,
+goes wrong when asked, and logs every command. It is built by make check and
+make test as build/tests/mail-server and is never installed.
+
+It listens only on 127.0.0.1 and never opens a connection, so nothing sent
+to it can reach a real server. It has no encryption: use it only with
+made-up accounts.
+
+
+RUNNING IT
+
+  mail-server --stdio imap STORE
+      One connection on standard input and output. mbsync can start it:
+        Tunnel "/path/to/mail-server --stdio imap --log LOG STORE"
+
+  mail-server STORE
+      Listens on two free ports and prints them:
+        imap 127.0.0.1 40123
+        smtp 127.0.0.1 40124
+      It ends with SIGTERM or with the program that started it.
+
+  --log FILE          append every command to FILE
+  --hide CAPABILITY   leave out an IMAP capability, such as MOVE or
+                      AUTH=PLAIN; may be repeated
+
+
+THE STORE
+
+  accounts                    "user secret" lines; without this file the one
+                              account is you@example.org, made-up-password.
+                              The secret is also the XOAUTH2 token.
+  imap/INBOX/1.eml            one message; the number is its UID, the file's
+                              time its date; LF or CRLF line ends
+  imap/INBOX/1.flags          its flags, such as \Seen \Flagged
+  imap/INBOX/uidnext          the next UID; UIDs are never used twice
+  imap/INBOX/uidvalidity      1 without this file; write another number to
+                              act as a server that lost its UIDs
+  imap/Work/noselect          makes Work only a parent of other mailboxes
+  sent/1.eml, 1.envelope      a message taken by SMTP and its addresses
+  release                     see "hold" below
+
+A test may add, change or delete these files at any time. A connected client
+hears of it at its next NOOP. Write a new message under another name and
+rename it to N.eml.
+
+
+THE LOG
+
+  imap 4242 change UID STORE 5 +FLAGS (\Seen)
+  imap 4242 reply OK
+
+Protocol, process number of the connection, kind, and text. The kinds:
+
+  open, close    the connection
+  auth           a sign-in; secrets are written as ***
+  read           a command that leaves mail as it is
+  change         a command that may change mail or mailboxes, including a
+                 fetch of BODY[...] without PEEK, which marks mail read. In
+                 SMTP, a whole message sent. CLOSE is a change only when it
+                 removes mail.
+  unknown        anything not understood, by size only: it may be a secret
+  fault          a fault set by the test
+  reply          the answer to the last command
+
+"No change lines" means the client changed nothing.
+
+
+FAULTS
+
+  --fault KIND:VERB[:N]   may be repeated; N: only the Nth VERB of each
+                          connection
+
+  refuse       answer NO (SMTP: 535, 550 or 554) and do nothing
+  drop         close the connection before doing it
+  drop-after   do it, then close without answering: the client cannot know
+  hold         wait before doing it. Write one byte to the pipe
+               STORE/release to let one held command go on.
+
+  VERB is an IMAP or SMTP command, or CONNECT, or MESSAGE for the end of an
+  SMTP message. LOGIN covers every way to sign in; UID forms count as their
+  plain command.
+
+  --drop-in BYTES         close after reading that many bytes, for example
+                          in the middle of an upload
+  --drop-out BYTES        close after sending that many bytes
+
+
+LIMITS
+
+  One flag set: \Seen \Answered \Flagged \Deleted \Draft; others are ignored.
+  No RENAME, SUBSCRIBE, IDLE, ENVELOPE, BODYSTRUCTURE or STARTTLS. LSUB
+  lists every mailbox. SMTP keeps mail and does not deliver it to a mailbox.
+
+
+FILES
+
+  main.c           options and listening
+  conn.c           a connection: input, output, log and faults
+  auth.c           PLAIN, LOGIN and XOAUTH2
+  imap.c           reads, logs and starts IMAP commands
+  imap_*.c         the commands, and parsing
+  smtp.c           SMTP
+  store.c          mail as files
+  text.c           small text helpers

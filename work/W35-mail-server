@@ -1,0 +1,37 @@
+W35 A MADE-UP MAIL SERVER FOR TESTS
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "do the next open work slice of tamlinux 0.9. Coordinate with the
+  other agents." The slice was NB09. Fred approved the plan ("Start the
+  plan") and, for the check with the real mbsync, "You may download
+  isync."
+
+DONE
+
+  0.5.7: tests/mail-server, IMAP and SMTP over a folder of made-up mail,
+  with faults on request and a log that marks every command that changes
+  mail and hides secrets. tests/test_mail_server.c covers it, including
+  hostile input. playpen/mail-server.sh starts it by hand. Sending is
+  renumbered to come after 0.6.0.
+
+  Checked: make test (plain and ASan/UBSan) on Arch; make check on Alpine
+  musl; the server test 33 more times under the sanitizers. mbsync 1.5.1,
+  unpacked and not installed, synced both ways and one way, and recovered
+  after a dropped connection, a lost APPEND reply and a refused sign-in.
+  curl read and sent mail over TCP. msmtp was not tried.
+
+FAILED
+
+  A literal size near 2^64 passed the first length check. Fixed before
+  the commit, with a test.
+
+HANDOFF
+
+  Next is one-way download (NB12), which also needs NB10 in tam-ring.
+  The server has no encryption, so checks of server certificates need
+  something in front of it.

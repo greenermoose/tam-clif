@@ -25,6 +25,8 @@ Every library and program tam-clif uses, why, and from which version.
 
 ## Building and testing
 
+    tests/mail-server    our own made-up IMAP and SMTP server, built by
+              make test, never installed; needs only libc and libtam
     a C17 compiler (gcc or clang), GNU Make and pkg-config
     readelf   binutils; make test checks that libc is the only
               dynamically linked library
