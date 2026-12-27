@@ -3,10 +3,14 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W36
+Updated: 2026-12-26, with W37
 
 
 STATE
+
+  0.5.9 on dev (W37): tam-clif-fetch, a second program, runs "mbsync -a"
+  every few minutes once turned on. Not installed, not tried with a
+  real account or in a desktop session.
 
   0.5.8 on dev (W36): examples/ sets up download-only mail for Gmail and
   Yahoo with mbsync, tested by tests/sync.sh. The test is skipped unless
@@ -53,7 +57,7 @@ STATE
 
 NEXT
 
-  1. A timer that works without systemd (NB13), then 0.6.0 (NB14).
+  1. 0.6.0 (NB14): Ctrl+U takes the same lock as tam-clif-fetch.
   2. Later, sending in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,

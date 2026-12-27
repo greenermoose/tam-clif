@@ -9,6 +9,11 @@ Make `tam-clif` responsive under background sync and fully scriptable.
 
 ## Versions
 
+- **0.5.9 (done 2026-12-26):** `tam-clif-fetch`, a timer of our own that
+  runs `mbsync -a`, so systemd, OpenRC and runit behave alike. Off until
+  `tam-clif-fetch on`; 15 minutes unless told otherwise. 0.6.0's `Ctrl+U`
+  should take the same lock, for example by running `tam-clif-fetch once`
+  (it downloads all accounts, so a one-account form may be wanted).
 - **0.6.0:**
   - Non-blocking event loop: integrate `tam_tty` input with `tam_loop`
     (poll fd watches, timers and child watchers) rather than a second,
@@ -48,9 +53,8 @@ Make `tam-clif` responsive under background sync and fully scriptable.
   - Verify the same help bar and guidance overlay on `TERM=linux`.
 - **0.6.6:**
   - Provider template blocks for `.mbsyncrc`, `msmtprc` and
-    `accounts.ini`, plus the systemd user timer and service units for
-    `mbsync -a`; tam-clif ships them but does not run the timer itself.
-    The download-only Gmail and Yahoo blocks shipped in 0.5.8
+    `accounts.ini`. Scheduled downloads are `tam-clif-fetch` (0.5.9), so
+    no systemd units are shipped. The download-only Gmail and Yahoo blocks shipped in 0.5.8
     ([examples](../examples/README-examples)).
   - Report temporary failures and credential failures differently, with
     a pointer to `tam-ring authorize <account>` for the latter
@@ -111,7 +115,7 @@ next free one and keep the KB number.
 
 `libtam` (static); external `mbsync` invoked via non-blocking child
 process. `Ctrl+U` runs `mbsync <account>` with a deadline; scheduled
-sync is a systemd user timer that tam-clif ships but does not run itself
+sync is `tam-clif-fetch`
 ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)). tam-clif
 reports temporary failures and credential failures differently.
 

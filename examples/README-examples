@@ -25,6 +25,30 @@ SETUP
      start tam-clif.
 
 
+DOWNLOADING NOW AND THEN
+
+  tam-clif-fetch runs "mbsync -a" for you. It is off until you turn it
+  on, and it needs no systemd, cron or other service.
+
+    tam-clif-fetch on        every 15 minutes ("on 30" for 30)
+    tam-clif-fetch run       be the timer; stays running
+    tam-clif-fetch once      download now
+    tam-clif-fetch status    on or off, running, and the last result
+    tam-clif-fetch off       stop, including a download in progress
+
+  On the tam-pane desktop, add this line to ~/.config/tam-pane/init.lua
+  to start the timer at login. It does nothing while the timer is off.
+
+    tp.on("startup", function() tp.spawn{"tam-clif-fetch", "run"} end)
+
+  Without a desktop, start it with "tam-clif-fetch run &".
+
+  A download is stopped after 30 minutes and tried again next time. The
+  timer does not count time asleep, so after a suspend the next download
+  can be up to one interval away. An mbsync you run by hand does not
+  take the timer's lock; mbsync has its own.
+
+
 WHAT IT DOES AND DOES NOT DO
 
   "Sync PullNew" copies mail that is new on the server. Reading,

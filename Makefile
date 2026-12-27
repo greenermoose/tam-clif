@@ -70,6 +70,10 @@ TEST_NAMES = test_actions test_attach test_compose test_config test_draft test_f
 	test_sidebar test_state test_text test_thread test_version test_view
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
+# The mail timer, and a copy with a 200 ms "minute" for tests/fetch.sh.
+FETCH = $(B)/tam-clif-fetch
+FETCH_FAST = $(B)/tests/fetch-fast
+
 # A made-up IMAP and SMTP server for tests. Never installed.
 MAIL_SERVER = $(B)/tests/mail-server
 MAIL_SERVER_OBJS = $(patsubst tests/mail-server/%.c,$(B)/mail-server/%.o,\
@@ -83,7 +87,7 @@ all:
 	+@$(RUN_SESSION) "tam-clif: all" $(MAKE) --no-print-directory _all
 
 _all:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
 
 $(B)/%.o: src/%.c VERSION Makefile
 	@mkdir -p $(@D)
@@ -91,6 +95,13 @@ $(B)/%.o: src/%.c VERSION Makefile
 
 $(B)/tam-clif: $(MAIN_OBJ) $(CORE_OBJS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_LIBS)
+
+$(FETCH): $(B)/fetch.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
+
+$(FETCH_FAST): src/fetch.c Makefile VERSION
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DFETCH_MINUTE_MS=200 $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
 
 $(B)/tests/%: tests/%.c $(CORE_OBJS) Makefile VERSION
 	@mkdir -p $(@D)
@@ -109,11 +120,12 @@ check:
 	+@$(RUN_SESSION) "tam-clif: check" $(MAKE) --no-print-directory _check
 
 _check:
-	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
-	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS) $(MAIL_SERVER)
+	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
+	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS) $(MAIL_SERVER) $(FETCH_FAST)
 	@$(RUN_EACH) "Unit tests$(STAGE_TAG)" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
-	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)"
+	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)" $(FETCH)
+	@$(RUN_STAGE) "Mail timer$(STAGE_TAG)" sh tests/fetch.sh $(FETCH) $(FETCH_FAST)
 ifneq ($(SANITIZED),1)
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-clif" "$(VERSION)"
 endif
@@ -136,14 +148,15 @@ install:
 	+@$(RUN_SESSION) "tam-clif: install" $(MAKE) --no-print-directory _install
 
 _install:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
 	@$(RUN_STAGE) "Install tam-clif" install -Dm755 $(B)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif
+	@$(RUN_STAGE) "Install tam-clif-fetch" install -Dm755 $(FETCH) $(DESTDIR)$(BINDIR)/tam-clif-fetch
 
 uninstall:
 	+@$(RUN_SESSION) "tam-clif: uninstall" $(MAKE) --no-print-directory _uninstall
 
 _uninstall:
-	@$(RUN_STAGE) "Uninstall tam-clif" rm -f $(DESTDIR)$(BINDIR)/tam-clif
+	@$(RUN_STAGE) "Uninstall tam-clif" rm -f $(DESTDIR)$(BINDIR)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif-fetch
 
 clean:
 	+@$(RUN_SESSION) "tam-clif: clean" $(MAKE) --no-print-directory _clean
@@ -151,4 +164,4 @@ clean:
 _clean:
 	@$(RUN_STAGE) "Remove build output" rm -rf $(B)
 
--include $(MAIN_OBJ:.o=.d) $(CORE_OBJS:.o=.d) $(MAIL_SERVER_OBJS:.o=.d) $(addsuffix .d,$(TEST_BINS))
+-include $(MAIN_OBJ:.o=.d) $(B)/fetch.d $(CORE_OBJS:.o=.d) $(MAIL_SERVER_OBJS:.o=.d) $(addsuffix .d,$(TEST_BINS))

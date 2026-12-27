@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Runs examples/mbsyncrc with the real mbsync against the made-up server and
 # a fake tam-ring. Only the server address is replaced. Skips without mbsync.
-# Usage: sh tests/sync.sh build/tests/mail-server [mbsync]
+# Usage: sh tests/sync.sh build/tests/mail-server [mbsync [tam-clif-fetch]]
 set -eu
 
 server=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 mbsync=${2:-mbsync}
+fetch=
+[ -z "${3:-}" ] || fetch=$(cd "$(dirname "$3")" && pwd)/$(basename "$3")
 if ! command -v "$mbsync" >/dev/null 2>&1; then
 	echo "sync test SKIPPED: no mbsync (set MBSYNC=/path/to/mbsync)"
 	exit 0
@@ -164,4 +166,21 @@ for name in gmail yahoo; do
 	unchanged "$name: run after the refusal"
 	same "$name: INBOX after the refusal" 3 "$(count "$near")"
 done
+
+# The timer's own download, which runs "mbsync -a" on ~/.mbsyncrc.
+if [ -n "$fetch" ]; then
+	unset XDG_CONFIG_HOME XDG_STATE_HOME
+	fresh gmail
+	sync_mail || fail "timer setup"
+	rm -rf "$HOME/Mail" "$log"
+	mkdir -p "$HOME/Mail"
+	# Keep only the Gmail account: the made-up server has one sign-in.
+	awk '/^# ---- Yahoo/ { exit } { print }' "$work/mbsyncrc" > "$HOME/.mbsyncrc"
+	ln -s "$(command -v "$mbsync")" "$work/bin/mbsync"
+	"$fetch" once > "$work/out" 2>&1 || fail "timer download"
+	unchanged "timer download"
+	same "timer download: INBOX" 3 "$(count "$HOME/Mail/gmail")"
+	"$fetch" status | grep -q '^last download: .* ok$' ||
+		fail "timer download was not recorded"
+fi
 echo "sync test passed"

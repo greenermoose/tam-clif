@@ -4,9 +4,9 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.5.8` (branch `dev`)
+- **Current version:** `0.5.9` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
-  (0.5.8 done: download-only `mbsync` setup; next: a timer, then 0.6.0;
+  (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer; next: 0.6.0;
   sending comes after)
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
@@ -132,6 +132,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.5.6** | Make runs without the timer when it cannot start | Done |
 | **0.5.7** | A made-up IMAP and SMTP server for tests, with faults on request and a log of every command ([README](tests/mail-server/README-mail-server)) | Done |
 | **0.5.8** | Download-only `mbsync` setup for Gmail and Yahoo, tested against the made-up server ([examples](examples/README-examples)) | Done |
+| **0.5.9** | `tam-clif-fetch`, a download timer that needs no systemd; off until turned on | Done |
 | **After 0.6.0** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
 | **Not settled** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
 

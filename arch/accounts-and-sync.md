@@ -59,8 +59,8 @@ mbsync PassCmd and msmtp passwordeval  -->  tam-ring access <account>
   `~/Mail/<account>/`. `accounts.ini` names the tree; tam-clif reads it
   and never writes outside it except through atomic flag renames and
   moves.
-- **When sync runs.** A systemd user timer runs `mbsync -a` every 10 to
-  15 minutes. `Ctrl+U` in tam-clif runs `mbsync <account>` for the
+- **When sync runs.** `tam-clif-fetch` (0.5.9) runs `mbsync -a` every
+  15 minutes once turned on, under any init system. `Ctrl+U` in tam-clif runs `mbsync <account>` for the
   current account at once, as a background child (P6), with a deadline.
   tam-clif rescans after a sync and keeps cursor and marks through stable
   identity (P2).
@@ -142,7 +142,7 @@ Check each row against the provider's help pages when setting it up.
 - [`mbsyncrc` and `accounts.ini`](../examples/README-examples) for
   download-only Gmail and Yahoo, with placeholders (0.5.8). `msmtprc` and
   other providers come later (P6).
-- The systemd user timer and service units for `mbsync -a`.
+- `tam-clif-fetch`, the timer for `mbsync -a` (0.5.9).
 - Handling of `mbsync` and `msmtp` exit status and errors (P5, P6).
 - Possibly later, a `tam-clif setup` helper that writes those templates
   for a known provider (P5 open point "first-run setup wizard").

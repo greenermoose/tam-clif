@@ -1,0 +1,29 @@
+W37: A MAIL TIMER WITHOUT SYSTEMD (0.5.9)
+2026-12-26
+
+ASKED
+  The next Tamlinux 0.9 slice: a timer for download-only mail that works
+  on OpenRC, runit and systemd, off until turned on.
+
+DONE
+  src/fetch.c builds tam-clif-fetch (on, off, run, once, status). It is
+  its own timer: one program asleep between downloads. A lock stops two
+  downloads at once; the next one is timed from the end of the last.
+  Signals end mbsync with it. The last result is kept as one line.
+  P06, arch/accounts-and-sync.md and examples/ no longer assume systemd.
+
+CHECKED
+  make test with mbsync 1.5.1 (unpacked, not installed) on Arch:
+  tests/fetch.sh with a fake mbsync, and tests/sync.sh downloading from
+  the made-up server through "tam-clif-fetch once". No wakeups in 2
+  idle seconds. make check in an Alpine (musl) container without
+  network; the real mbsync test was skipped there.
+
+FAILED ALONG THE WAY
+  The first build did not block its signals before watching them.
+  A test that was quiet for 5 seconds was stopped by the make stall
+  check, so the idle measurement is 2 seconds.
+
+NOT CHECKED
+  A desktop login, the init.lua line, a real account, or whether gpg
+  asks for a passphrase when tam-ring is run by the timer.

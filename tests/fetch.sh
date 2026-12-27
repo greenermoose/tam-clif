@@ -1,0 +1,172 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Runs tam-clif-fetch against a fake mbsync. The fake reports each start on a
+# pipe and can be held, so the test waits for events and not for guessed times.
+# Usage: sh tests/fetch.sh build/tam-clif-fetch build/tests/fetch-fast
+# The second program has a "minute" of 200 ms.
+set -eu
+
+real=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+fast=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+work=$(mktemp -d "${TMPDIR:-/tmp}/tam-clif-fetch.XXXXXX")
+timer=
+cleanup() {
+	[ -z "$timer" ] || kill "$timer" 2>/dev/null || :
+	rm -rf "$work"
+}
+trap cleanup EXIT
+export HOME="$work/home" PATH="$work/bin:$PATH" WORK="$work"
+unset XDG_CONFIG_HOME XDG_STATE_HOME
+mkdir -p "$HOME" "$work/bin"
+mkfifo "$work/events" "$work/gate"
+# Kept open so that neither side blocks on opening, and reads never see EOF.
+exec 8<>"$work/events" 9<>"$work/gate"
+
+cat > "$work/bin/mbsync" <<'FAKE'
+#!/bin/sh
+[ "$#" = 1 ] && [ "$1" = -a ] || exit 2
+echo "start $$" > "$WORK/events"
+[ ! -e "$WORK/hold" ] || read -r _ < "$WORK/gate"
+if [ -e "$WORK/refuse" ]; then
+	printf 'refused\033[31m\nmore\n' >&2
+	exit 1
+fi
+FAKE
+chmod +x "$work/bin/mbsync"
+
+fail() {
+	echo "fetch test FAILED: $1" >&2
+	exit 1
+}
+
+started() { # sets fake to the fake's process id
+	line=
+	# A missing start fails the test instead of hanging it.
+	line=$(timeout 30 head -n 1 <&8) || fail "$1: no download started"
+	fake=${line#start }
+}
+
+expect() { # what, wanted text, command...
+	what=$1 want=$2
+	shift 2
+	out=$("$@" 2>&1) || :
+	case $out in
+	*"$want"*) ;;
+	*) fail "$what: wanted '$want', got '$out'" ;;
+	esac
+}
+
+quiet() { # what: no download has started
+	if timeout 1 head -n 1 <&8 >/dev/null; then
+		fail "$1: a download started"
+	fi
+}
+
+# Off until turned on.
+expect "new" "off" "$real" status
+"$real" run || fail "run while off should end quietly"
+quiet "off"
+
+expect "bad interval" "usage" "$real" on 0
+expect "default" "every 15 minutes" "$real" on
+expect "not started" "not running" "$real" status
+quiet "on alone"
+
+# The timer downloads at once, then again after the interval.
+"$fast" on 1 >/dev/null
+"$fast" run 2>"$work/err" &
+timer=$!
+started "first"
+started "second"
+expect "one timer" "already running" "$real" run
+
+# A download that takes long is never joined by another.
+: > "$work/hold"
+started "held"
+expect "status" "running (process $timer)" "$real" status
+expect "manual while busy" "already running" "$real" once
+quiet "overlap"
+rm "$work/hold"
+echo go >&9
+started "after the held one"
+
+# A failure is reported as one harmless line and the timer goes on.
+: > "$work/refuse"
+started "refused"
+started "after a refusal"
+expect "record" "failed (1): refused?[31m" "$real" status
+rm "$work/refuse"
+
+# Turning it off stops the timer and a download in progress.
+: > "$work/hold"
+started "last"
+"$real" off >/dev/null
+wait "$timer" || fail "the timer ended with an error"
+timer=
+if kill -0 "$fake" 2>/dev/null; then
+	fail "mbsync was left running"
+fi
+rm "$work/hold"
+quiet "after off"
+
+# A stop signal does the same, and the next start works.
+"$real" on 1440 >/dev/null
+: > "$work/hold"
+"$real" run &
+timer=$!
+started "restart"
+kill -TERM "$timer"
+wait "$timer" || fail "SIGTERM: the timer ended with an error"
+timer=
+rm "$work/hold"
+
+# A manual download.
+"$real" once || fail "once failed"
+started "manual"
+expect "manual record" " ok" "$real" status
+
+# Interrupting a manual download stops mbsync too.
+: > "$work/hold"
+"$real" once &
+timer=$!
+started "interrupted manual"
+kill -TERM "$timer"
+code=0
+wait "$timer" || code=$?
+timer=
+[ "$code" = 143 ] || fail "interrupted once ended with $code"
+if kill -0 "$fake" 2>/dev/null; then
+	fail "mbsync outlived an interrupted download"
+fi
+rm "$work/hold"
+
+# A failed manual download says so in its exit status.
+: > "$work/refuse"
+code=0
+"$real" once 2>/dev/null || code=$?
+[ "$code" = 1 ] || fail "a refused manual download ended with $code"
+started "refused manual"
+rm "$work/refuse"
+
+# Idle means asleep: no wakeups between downloads.
+"$real" run &
+timer=$!
+started "idle"
+if [ -r "/proc/$timer/status" ]; then
+	wakeups() {
+		awk '/^voluntary_ctxt_switches/ { print $2 }' "/proc/$timer/status"
+	}
+	sleep 1 # lets the finished download be collected
+	before=$(wakeups)
+	sleep 2 # short of the stall limit in make
+	after=$(wakeups)
+	echo "fetch test: wakeups in 2 idle seconds: $((after - before))"
+	[ "$after" = "$before" ] || fail "the idle timer woke up"
+fi
+kill -TERM "$timer"
+wait "$timer" || :
+timer=
+
+mode=$(stat -c %a "$HOME/.config/tamlinux/tam-clif/fetch.ini")
+[ "$mode" = 600 ] || fail "settings mode is $mode"
+echo "fetch test passed"
