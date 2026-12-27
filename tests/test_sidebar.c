@@ -260,6 +260,15 @@ static void test_virtual_views(void)
 	CHECK(s.sidebar.view == CLIF_VIEW_ALL);
 	CHECK(!clif_sidebar_view_active(&s.sidebar));
 	CHECK(press(&s, &p, "G") == CLIF_KEY_MOVE);
+	/* g opens the guide, which keeps the keys until it is closed. */
+	CHECK(press(&s, &p, "g") == CLIF_KEY_GUIDE && s.state.guide);
+	CHECK(press(&s, &p, "k") == CLIF_KEY_NONE);
+	CHECK(press(&s, &p, "q") == CLIF_KEY_GUIDE && !s.state.guide && s.running);
+	CHECK(press(&s, &p, "g") == CLIF_KEY_GUIDE);
+	CHECK(press(&s, &p, "g") == CLIF_KEY_GUIDE && !s.state.guide);
+	/* In the find prompt it is a letter. */
+	CHECK(press(&s, &p, "/") == CLIF_KEY_TEXT);
+	CHECK(press(&s, &p, "g") == CLIF_KEY_TEXT && !s.state.guide);
 	CHECK(strcmp(s.state.cursor_key, "m4") == 0);
 
 	teardown(&s, &cfg);

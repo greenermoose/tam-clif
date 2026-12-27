@@ -159,8 +159,8 @@ static void test_navigation(void)
 	struct clif_session s;
 	tam_key_parser_t p;
 	tam_key_event_t ev;
-	/* Down, j, k, End, Home, G, g, PageDown, PageUp, Space, b, Enter */
-	static const char keys[] = "\033[Bjk\033[F\033[HGg\033[6~\033[5~ b\x0a";
+	/* Down, j, k, End, Home, G, Home, PageDown, PageUp, Space, b, Enter */
+	static const char keys[] = "\033[Bjk\033[F\033[HG\033[H\033[6~\033[5~ b\x0a";
 	static const long expect[] = { 1, 2, 1, 29, 0, 29, 0, -1, 0, -1, 0, 0 };
 
 	CHECK(clif_config_init(&cfg) == 0);

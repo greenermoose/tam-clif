@@ -45,6 +45,7 @@ struct painter {
 	bool ascii;
 	bool color;
 	enum clif_pane focus;
+	bool guide;
 	int failed;
 };
 
@@ -468,6 +469,40 @@ static void draw_help(struct painter *p, const char *hints, int cols)
 		cell_text(p, hints, cols);
 }
 
+/* The guide covers everything between the account tabs and the bottom rows. */
+static void draw_guide(struct painter *p, const struct clif_layout *l)
+{
+	static const char *const lines[] = {
+		" tam-clif guide",
+		"",
+		" g, Ctrl+G       this guide; g, Escape or q closes it",
+		" Up/Down, k/j    move or scroll",
+		" PageUp/PageDown, b/Space   page",
+		" Home, End or G  first, last",
+		" Tab, Shift+Tab  next, previous pane    Alt+P/Alt+N  account",
+		" Enter           open",
+		" / \\ n N         find, find back, next, previous",
+		" :filter TEXT    show matching messages",
+		" v u * t V       mark, read, flag, thread, view",
+		" a, d            archive, trash; with a draft: attach, detach",
+		" Ctrl+Z, Ctrl+Y  undo, redo             Ctrl+U  download mail",
+		" c r R f         new, reply, reply all, forward",
+		" e, p            edit draft, save draft",
+		" J K [ ] H S     in a message: next, previous, parts, headers, save",
+		" Ctrl+D          close",
+		" Ctrl+L, Ctrl+P  redraw, pause          q, Ctrl+Q  leave, quit",
+	};
+	int cols = l->panes[CLIF_PANE_PROMPT].cols;
+
+	for (int row = 2; row < l->panes[CLIF_PANE_PROMPT].row; row++) {
+		size_t i = (size_t)(row - 2);
+
+		cursor(p, row, 1);
+		cell_text(p, i < sizeof lines / sizeof lines[0] ? lines[i] : "",
+		          cols);
+	}
+}
+
 static void draw_prompt(struct painter *p, const struct clif_layout *l,
                         const struct clif_view *view, const char *status)
 {
@@ -491,15 +526,18 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 				: ": ", r->cols);
 			return;
 		}
-		draw_help(p, viewing && p->focus == CLIF_PANE_MESSAGES
-			? "Ctrl+Q Quit  q close  j/k scroll  J/K next  [/] part  "
+		draw_help(p, p->guide
+			? "g close guide  Ctrl+Q Quit"
+			: viewing && p->focus == CLIF_PANE_MESSAGES
+			? "g Guide  q close  j/k scroll  J/K next  [/] part  "
 			  "H headers"
 			: p->focus == CLIF_PANE_MESSAGES
-			? "Ctrl+Q Quit  Up/Down move  Enter open  t thread  "
+			? "g Guide  q Quit  Up/Down move  Enter open  t thread  "
 			  "Tab focus  Ctrl+L redraw"
 			: p->focus == CLIF_PANE_FOLDERS
-			? "Ctrl+Q Quit  Up/Down folder  Enter open  Tab focus"
-			: "Ctrl+Q Quit  Tab focus  Ctrl+L redraw  Ctrl+P pause",
+			? "g Guide  q Quit  Up/Down folder  Enter open  Tab focus"
+			: "g Guide  Ctrl+Q Quit  Tab focus  Ctrl+L redraw  "
+			  "Ctrl+P pause",
 			r->cols);
 	}
 }
@@ -523,6 +561,7 @@ int clif_layout_draw(const struct clif_layout *l,
 	p.ascii = d->ascii;
 	p.color = d->color;
 	p.focus = state->focus;
+	p.guide = state->guide;
 	p.failed = 0;
 
 	const struct clif_account *account = clif_state_account(state, snapshot);
@@ -534,6 +573,8 @@ int clif_layout_draw(const struct clif_layout *l,
 	         folder_filter);
 	draw_box(&p, &l->panes[CLIF_PANE_MESSAGES], CLIF_PANE_MESSAGES,
 	         account, box, folder, state, view, threads, filter, NULL);
+	if (state->guide)
+		draw_guide(&p, l);
 	draw_prompt(&p, l, view, status);
 	return p.failed ? -1 : 0;
 }

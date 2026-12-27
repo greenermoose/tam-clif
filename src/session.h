@@ -49,7 +49,8 @@ enum clif_key_action {
 	CLIF_KEY_ACTION,	/* messages: bulk mutation, undo or redo applied */
 	CLIF_KEY_COMPOSE,	/* compose: a draft buffer opened, replaced or discarded */
 	CLIF_KEY_SYNC,		/* Ctrl+U: download the current account's mail */
-	CLIF_KEY_BREAK		/* Ctrl+\: cancel a download or filter */
+	CLIF_KEY_BREAK,		/* Ctrl+\: cancel a download or filter */
+	CLIF_KEY_GUIDE		/* g / Ctrl+G: the guide opened or closed */
 };
 
 struct clif_display {

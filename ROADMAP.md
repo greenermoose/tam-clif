@@ -4,7 +4,7 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.6.1` (branch `dev`)
+- **Current version:** `0.6.2` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
   (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer).
   PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background);
@@ -148,6 +148,10 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.6.4** | Multi-account tabs and isolation: `Alt+1`–`Alt+0`, `Alt+P`/`Alt+N`, independent folder, cursor, search and draft state, per-account sync status | Planned |
 | **0.6.5** | Terminal parity completion: `NO_COLOR`, ASCII-only mode, synchronized output, 256/truecolor and conditional OSC-8/OSC-52 on a modern-terminal versus `TERM=linux` matrix | Planned |
 | **0.6.6** | Sync setup assets: provider template blocks for `.mbsyncrc`, `msmtprc` and `accounts.ini`, systemd user timer/service units, and distinct transient versus credential-failure reports | Planned |
+
+On 2026-12-27 the numbers 0.6.1 (shared footer) and 0.6.2 (guide on `g`)
+were used by work outside this table. The planned milestones of those
+numbers need new ones. The guide covers part of the planned 0.6.3.
 
 ### Phase PH07: PGP, patch workflows, and v1.0.0 hardening (0.7.0–0.7.4, 1.0.0) — [P07-hardening.md](plans/P07-hardening.md)
 

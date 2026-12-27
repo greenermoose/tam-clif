@@ -94,7 +94,7 @@ Tamlinux standard verbatim:
 | --- | --- | --- | --- |
 | `Up` / `Down`, `k` / `j` | same | `line-up` / `line-down` | Move selection up / down one message or folder |
 | `PageUp` / `PageDown`, `b` / `Space` | same | `page-up` / `page-down` | Scroll message list up / down one page |
-| `Home` / `End`, `g` / `G` | same | `buffer-start` / `buffer-end` | Jump to first / last message |
+| `Home` / `End`, `G` (last) | same | `buffer-start` / `buffer-end` | Jump to first / last message |
 | `/` / `\` | `/` / `\` | `find` / `find-back` | Search messages forward / backward in current folder (`/` aliases `Ctrl+F`) |
 | `n` / `N` | `n` / `N` | `find-next` / `find-prev` | Step to next / previous match in the search direction and against it |
 | `Enter` | `Enter` | `open-message` | Open selected message in `[view]` (or switch to selected folder) |
@@ -110,6 +110,7 @@ Tamlinux standard verbatim:
 | `*` | `*` | `toggle-flag` | Toggle Flagged (`F`) flag on selected/marked messages |
 | `t` | `t` | `toggle-thread` | Collapse or expand the focused message thread |
 | `V` | `V` | `cycle-view` | Cycle the virtual mailbox view: all, unread, flagged |
+| `g` | `g` | `guidance` | Open or close the guide (also `Ctrl+G`) |
 | `q` | `q` | `quit` | Quit `tam-clif` (alias for `Ctrl+Q`) |
 
 In the Folders pane, `/` (`Ctrl+F`) types a folder search-by-name
@@ -127,7 +128,7 @@ still trashes.
 | --- | --- | --- | --- |
 | `Up` / `Down`, `k` / `j` | same | `line-up` / `line-down` | Scroll message body up / down one line |
 | `PageUp` / `PageDown`, `b` / `Space` | same | `page-up` / `page-down` | Scroll message body up / down one page |
-| `Home` / `End`, `g` / `G` | same | `buffer-start` / `buffer-end` | Jump to top / bottom of message |
+| `Home` / `End`, `G` (last) | same | `buffer-start` / `buffer-end` | Jump to top / bottom of message |
 | `/` / `\`, `n`, `N` | same | `find`, `find-back`, `find-next`, `find-prev` | Search within message body forward / backward and step through matches |
 | `J` / `K` | `J` / `K` | `next-message` / `prev-message` | Open next / previous message in the folder |
 | `Alt+J` / `Alt+K`, `]` / `[` | same | `next-part` / `prev-part` | Cycle to next / previous MIME part |
@@ -139,6 +140,7 @@ still trashes.
 | `p` | `p` | `save-draft` | Save the open draft to Drafts |
 | `a` | `a` | `attach-file` | Attach a file to the open draft (no-op without a draft) |
 | `d` | `d` | `detach-file` | Detach the newest attachment from the open draft (no-op without a draft) |
+| `g` | `g` | `guidance` | Open or close the guide (also `Ctrl+G`) |
 | `q` | `q` | `close` | Close `[view]` and return to `[messages]` (alias for `Ctrl+D`) |
 
 ### `[compose]` (header editor, attachments, and `$EDITOR` handoff)

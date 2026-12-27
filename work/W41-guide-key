@@ -1,0 +1,20 @@
+W41-guide-key (0.6.2)
+
+Date: 2026-12-27
+Branch: dev
+Version: 0.6.2
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  "make g open the guide in tam-dump and tam-clif"
+  "j can be \"jump to\""
+
+DONE
+
+  - g or Ctrl+G opens a guide over the panes (there was none); g,
+    Escape or q closes it. g in a prompt is text.
+  - g no longer jumps to the first message; Home does.
+  - 0.6.1 and 0.6.2 were planned milestone numbers (ROADMAP.md).
+  - make test passes.

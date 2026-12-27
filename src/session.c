@@ -2185,6 +2185,27 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	if (!clif_sync_running(&s->sync))
 		s->job_note[0] = '\0';
 
+	/* The open guide has the keys, but for leaving, redrawing and pause. */
+	if (s->state.guide) {
+		bool close = intent == CLIF_INTENT_GUIDANCE ||
+			(ev->type == TAM_KEY_CHAR && ev->mods == 0 &&
+			 ev->codepoint == 'q') || ev->type == TAM_KEY_ESC;
+
+		if (close) {
+			s->state.guide = false;
+			s->need_draw = true;
+			return CLIF_KEY_GUIDE;
+		}
+		if (intent != CLIF_INTENT_QUIT &&
+		    intent != CLIF_INTENT_PAUSE &&
+		    intent != CLIF_INTENT_CLEAR_SCREEN)
+			return CLIF_KEY_NONE;
+	} else if (intent == CLIF_INTENT_GUIDANCE) {
+		s->state.guide = true;
+		s->need_draw = true;
+		return CLIF_KEY_GUIDE;
+	}
+
 	/* Active prompt input mode eats every key first. */
 	if (s->search.typing)
 		return prompt_key(s, ev, intent);

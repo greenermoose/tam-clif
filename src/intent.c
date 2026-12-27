@@ -165,6 +165,7 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_CHAR(CLIF_CTX_DEFAULT, '\\', TAM_MOD_CTRL, CLIF_INTENT_BREAK),
 
 	/* [default] global bindings */
+	BIND_CHAR(CLIF_CTX_DEFAULT, 'g',  0,            CLIF_INTENT_GUIDANCE),
 	BIND_CHAR(CLIF_CTX_DEFAULT, ':',  0,            CLIF_INTENT_COMMAND_PROMPT),
 	BIND_KEY(CLIF_CTX_DEFAULT,  TAM_KEY_TAB, 0,             CLIF_INTENT_FOCUS_NEXT),
 	BIND_KEY(CLIF_CTX_DEFAULT,  TAM_KEY_TAB, TAM_MOD_SHIFT, CLIF_INTENT_FOCUS_PREV),
@@ -193,7 +194,6 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_PAGE_DOWN, 0, CLIF_INTENT_PAGE_DOWN),
 	BIND_CHAR(CLIF_CTX_MESSAGES, ' ',               0, CLIF_INTENT_PAGE_DOWN),
 	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_HOME,      0, CLIF_INTENT_BUFFER_START),
-	BIND_CHAR(CLIF_CTX_MESSAGES, 'g',               0, CLIF_INTENT_BUFFER_START),
 	BIND_KEY(CLIF_CTX_MESSAGES,  TAM_KEY_END,       0, CLIF_INTENT_BUFFER_END),
 	BIND_CHAR(CLIF_CTX_MESSAGES, 'G',               0, CLIF_INTENT_BUFFER_END),
 	BIND_CHAR(CLIF_CTX_MESSAGES, '/',               0, CLIF_INTENT_FIND),
@@ -227,7 +227,6 @@ static const struct clif_binding builtin_bindings[] = {
 	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_PAGE_DOWN, 0,           CLIF_INTENT_PAGE_DOWN),
 	BIND_CHAR(CLIF_CTX_VIEW, ' ',               0,           CLIF_INTENT_PAGE_DOWN),
 	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_HOME,      0,           CLIF_INTENT_BUFFER_START),
-	BIND_CHAR(CLIF_CTX_VIEW, 'g',               0,           CLIF_INTENT_BUFFER_START),
 	BIND_KEY(CLIF_CTX_VIEW,  TAM_KEY_END,       0,           CLIF_INTENT_BUFFER_END),
 	BIND_CHAR(CLIF_CTX_VIEW, 'G',               0,           CLIF_INTENT_BUFFER_END),
 	BIND_CHAR(CLIF_CTX_VIEW, '/',               0,           CLIF_INTENT_FIND),
@@ -468,7 +467,10 @@ enum clif_intent clif_intent_resolve(enum clif_context ctx,
 
 	normalize_event(ev, &norm);
 	intent = lookup_context(ctx, &norm);
-	if (intent == CLIF_INTENT_NONE && ctx != CLIF_CTX_DEFAULT)
+	/* A plain character typed in the prompt is text, never a shortcut. */
+	if (intent == CLIF_INTENT_NONE && ctx != CLIF_CTX_DEFAULT &&
+	    !(ctx == CLIF_CTX_PROMPT && norm.type == TAM_KEY_CHAR &&
+	      norm.mods == 0))
 		intent = lookup_context(CLIF_CTX_DEFAULT, &norm);
 	if (!clif_intent_allowed(intent, ctx))
 		return CLIF_INTENT_NONE;

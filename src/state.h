@@ -59,6 +59,8 @@ struct clif_state {
 	size_t thread_toggle_count;
 	/* First visible message row in the Messages pane. */
 	size_t viewport_top;
+	/* The guide is drawn over the panes and has the keys. */
+	bool guide;
 };
 
 void clif_state_free(struct clif_state *state);
