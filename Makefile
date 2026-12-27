@@ -52,6 +52,8 @@ $(error tam-clif needs libtam $(LIBTAM_MIN) or later with libtam-tui; install it
 endif
 LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
 LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
+# Relink when an installed static library changes.
+LIBTAM_ARCHIVES := $(shell $(PKG_CONFIG) --variable=archives libtam-tui)
 endif
 
 CFLAGS ?= -O2 -g
@@ -89,21 +91,24 @@ all:
 _all:
 	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
 
-$(B)/%.o: src/%.c VERSION Makefile
+# These four print the version.
+$(addprefix $(B)/,main.o layout.o session.o fetch.o): VERSION
+
+$(B)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(B)/tam-clif: $(MAIN_OBJ) $(CORE_OBJS)
+$(B)/tam-clif: $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_ARCHIVES)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_LIBS)
 
-$(FETCH): $(B)/fetch.o
+$(FETCH): $(B)/fetch.o $(LIBTAM_ARCHIVES)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
 
-$(FETCH_FAST): src/fetch.c Makefile VERSION
+$(FETCH_FAST): src/fetch.c Makefile VERSION $(LIBTAM_ARCHIVES)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -DFETCH_MINUTE_MS=200 $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
 
-$(B)/tests/%: tests/%.c $(CORE_OBJS) Makefile VERSION
+$(B)/tests/%: tests/%.c $(CORE_OBJS) $(LIBTAM_ARCHIVES) Makefile VERSION
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(CORE_OBJS) $(LIBTAM_LIBS)
 
@@ -111,7 +116,7 @@ $(B)/mail-server/%.o: tests/mail-server/%.c Makefile
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-$(MAIL_SERVER): $(MAIL_SERVER_OBJS)
+$(MAIL_SERVER): $(MAIL_SERVER_OBJS) $(LIBTAM_ARCHIVES)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIL_SERVER_OBJS) $(LIBTAM_LIBS)
 
