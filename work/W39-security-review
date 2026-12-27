@@ -1,0 +1,25 @@
+W39 SECURITY REVIEW OF DOWNLOAD-ONLY MAIL
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W38
+Commits: this commit.
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Plan: Do the next open work slice of tamlinux 0.9. Coordinate
+  with the other agents." The slice was NB15; Fred approved a written plan
+  first.
+
+DONE
+
+  - reviews/R1: no finding that needs a change. No code changed, so the
+    version stays 0.6.0.
+  - make check and make sanitize pass on Arch with mbsync 1.5.1
+    unpacked and not installed.
+
+HANDOFF
+
+  - Nothing is installed and no real account has been tried.

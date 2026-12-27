@@ -3,10 +3,13 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W38
+Updated: 2026-12-26, with W39
 
 
 STATE
+
+  W39: the security review of download-only mail (reviews/R1) found
+  nothing to change. Next for mail is Fred's daily use.
 
   0.6.0 on dev (W38): Ctrl+U downloads the current account in the
   background and Ctrl+\ cancels; filters run in the background too. Not
