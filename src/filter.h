@@ -52,4 +52,19 @@ int clif_filter_run(const struct clif_config *cfg,
 
 void clif_filter_result_free(struct clif_filter_result *res);
 
+/* The same run on an event loop. `done` gets the result, which it owns, and
+ * the job is gone by then. NULL when nothing was started. */
+struct tam_loop;
+struct clif_filter_job;
+typedef void (*clif_filter_done_fn)(void *user,
+                                    struct clif_filter_result *out);
+
+struct clif_filter_job *
+clif_filter_start(struct tam_loop *loop, const struct clif_config *cfg,
+                  const struct clif_filter_entry *entry, const void *data,
+                  size_t len, clif_filter_done_fn done, void *user);
+
+/* Kill the filter; `done` is not called. NULL is fine. */
+void clif_filter_cancel(struct clif_filter_job *job);
+
 #endif

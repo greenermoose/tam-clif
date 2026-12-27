@@ -45,7 +45,12 @@ void clif_view_close(struct clif_view *v)
 	free_lines(v);
 	clif_mime_free(&v->mime);
 	clif_raw_free(&v->raw);
+	clif_filter_result_free(&v->output);
+	bool defer = v->defer_filters;
+	unsigned serial = v->serial;
 	memset(v, 0, sizeof *v);
+	v->defer_filters = defer;
+	v->serial = serial + 1;
 }
 
 static int push_line(struct clif_view *v, const char *text)
@@ -302,6 +307,47 @@ static void set_filter_status(struct clif_view *v, const char *msg)
 	snprintf(v->filter_status, sizeof v->filter_status, "%s", msg);
 }
 
+static void part_bytes(const struct clif_mime_part *part, const char **data,
+                       size_t *len)
+{
+	if (part->decoded) {
+		*data = (const char *)part->decoded;
+		*len = part->decoded_len;
+	} else {
+		*data = part->raw ? part->raw : "";
+		*len = part->raw_len;
+	}
+}
+
+/* Show how a filter run went, and its output. */
+static int append_filtered(struct clif_view *v,
+                           const struct clif_mime_part *part,
+                           const struct clif_filter_result *res)
+{
+	enum clif_filter_outcome outcome = res->outcome;
+
+	if (outcome == CLIF_FILTER_TIMEOUT)
+		set_filter_status(v, "filter timed out");
+	else if (outcome == CLIF_FILTER_TRUNCATED)
+		set_filter_status(v, "filter truncated");
+	else if (outcome == CLIF_FILTER_OK)
+		snprintf(v->filter_status, sizeof v->filter_status,
+		         "filtered %.40s/%.40s",
+		         part->type[0] ? part->type : "?",
+		         part->subtype[0] ? part->subtype : "?");
+	else
+		set_filter_status(v, "filter failed");
+
+	if (res->stdout_buf && res->stdout_len > 0)
+		return append_wrapped(v, res->stdout_buf, res->stdout_len,
+		                      v->wrap);
+	if (outcome == CLIF_FILTER_TIMEOUT)
+		return push_line(v, "[filter timed out]");
+	if (outcome != CLIF_FILTER_OK)
+		return push_line(v, "[filter failed]");
+	return push_line(v, "");
+}
+
 static int append_part_body(struct clif_view *v, const struct clif_mime_part *part,
                             const struct clif_config *cfg, int width)
 {
@@ -313,28 +359,15 @@ static int append_part_body(struct clif_view *v, const struct clif_mime_part *pa
 	struct clif_filter_result fres;
 	int rc;
 
+	v->filter_wanted = false;
+	v->wrap = width;
 	set_filter_status(v, NULL);
 	if (!part)
 		return push_line(v, "(no part)");
+	part_bytes(part, &data, &len);
 	if (strcmp(part->type, "text") == 0 &&
-	    strcmp(part->subtype, "plain") == 0) {
-		if (part->decoded) {
-			data = (const char *)part->decoded;
-			len = part->decoded_len;
-		} else {
-			data = part->raw ? part->raw : "";
-			len = part->raw_len;
-		}
+	    strcmp(part->subtype, "plain") == 0)
 		return append_wrapped(v, data, len, width);
-	}
-
-	if (part->decoded) {
-		data = (const char *)part->decoded;
-		len = part->decoded_len;
-	} else {
-		data = part->raw ? part->raw : "";
-		len = part->raw_len;
-	}
 
 	entry = clif_filter_lookup(cfg, part->type, part->subtype);
 	if (!entry) {
@@ -349,39 +382,17 @@ static int append_part_body(struct clif_view *v, const struct clif_mime_part *pa
 	         part->subtype[0] ? part->subtype : "?");
 	set_filter_status(v, note);
 
-	rc = clif_filter_run(cfg, entry, data, len, &fres);
-	{
-		enum clif_filter_outcome outcome = fres.outcome;
-		char *out = fres.stdout_buf;
-		size_t out_len = fres.stdout_len;
-
-		fres.stdout_buf = NULL;
-		clif_filter_result_free(&fres);
-
-		if (outcome == CLIF_FILTER_TIMEOUT)
-			set_filter_status(v, "filter timed out");
-		else if (outcome == CLIF_FILTER_TRUNCATED)
-			set_filter_status(v, "filter truncated");
-		else if (outcome == CLIF_FILTER_OK)
-			snprintf(v->filter_status, sizeof v->filter_status,
-			         "filtered %.40s/%.40s",
-			         part->type[0] ? part->type : "?",
-			         part->subtype[0] ? part->subtype : "?");
-		else
-			set_filter_status(v, "filter failed");
-
-		if (out && out_len > 0) {
-			rc = append_wrapped(v, out, out_len, width);
-			free(out);
-			return rc;
-		}
-		free(out);
-		if (outcome == CLIF_FILTER_TIMEOUT)
-			return push_line(v, "[filter timed out]");
-		if (rc < 0 || outcome != CLIF_FILTER_OK)
-			return push_line(v, "[filter failed]");
-		return push_line(v, "");
+	if (v->defer_filters) {
+		if (v->filtered && v->filtered_part == v->part_index)
+			return append_filtered(v, part, &v->output);
+		v->filter_wanted = true;
+		return push_line(v, "[filtering...]");
 	}
+	/* A failed start leaves its outcome in fres, which is shown. */
+	(void)clif_filter_run(cfg, entry, data, len, &fres);
+	rc = append_filtered(v, part, &fres);
+	clif_filter_result_free(&fres);
+	return rc;
 }
 
 static int append_attachments(struct clif_view *v)
@@ -589,4 +600,30 @@ const struct clif_mime_part *clif_view_current_part(const struct clif_view *v)
 	if (!v || !v->open || v->part_index >= v->leaf_count)
 		return NULL;
 	return v->leaves[v->part_index];
+}
+
+const struct clif_filter_entry *
+clif_view_filter_request(const struct clif_view *v,
+                         const struct clif_config *cfg,
+                         const void **data, size_t *len)
+{
+	const struct clif_mime_part *part = clif_view_current_part(v);
+	const char *bytes;
+
+	if (!part || !v->filter_wanted)
+		return NULL;
+	part_bytes(part, &bytes, len);
+	*data = bytes;
+	return clif_filter_lookup(cfg, part->type, part->subtype);
+}
+
+void clif_view_filtered(struct clif_view *v, size_t part_index,
+                        struct clif_filter_result *out)
+{
+	clif_filter_result_free(&v->output);
+	v->output = *out;
+	memset(out, 0, sizeof *out);
+	v->filtered = true;
+	v->filtered_part = part_index;
+	v->filter_wanted = false;
 }

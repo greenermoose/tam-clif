@@ -8,7 +8,7 @@ keyboard-driven, multi-account email reading and composition to Tamlinux
 with sub-megabyte memory overhead and first-class Linux virtual console
 (TERM=linux) support.
 
-Status: early development (0.5.x). It reads accounts.ini, discovers
+Status: early development (0.6.x). It reads accounts.ini, discovers
 Maildir++ folders, switches folders with Enter, and describes visible
 message rows with date, sender and subject; `u` and `*` toggle Seen
 and Flagged by atomic Maildir rename. Enter opens an embedded MIME
@@ -18,7 +18,8 @@ attachments and `S` saves the current part next to where tam-clif runs.
 `c`/`r`/`R`/`f` compose or answer a message, `e` hands the body to
 `$EDITOR`, `p` saves to Drafts, and `a`/`d` attach or peel files.
 examples/ sets up download-only mail with mbsync, and tam-clif-fetch
-can run it every few minutes. It cannot yet send. See ROADMAP.md for the phases and
+can run it every few minutes. `Ctrl+U` downloads the current account
+while you go on reading, and `Ctrl+\` cancels. It cannot yet send. See ROADMAP.md for the phases and
 milestones.
 
 Follows the tam-idol 1.8.1 standard.

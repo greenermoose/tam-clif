@@ -29,8 +29,6 @@
 #define FETCH_MAX_OUTPUT (4u * 1024 * 1024)
 #define FETCH_BUSY 75 /* EX_TEMPFAIL */
 
-static const char *const MBSYNC[] = { "mbsync", "-a", NULL };
-
 struct paths {
 	char *config, *timer_lock, *download_lock, *last;
 };
@@ -43,6 +41,7 @@ struct timer {
 	int timer_id;
 	int minutes;
 	bool once; /* one download, then end */
+	const char *channel; /* what mbsync gets: "-a" or an account */
 };
 
 static int complain(const char *what)
@@ -79,6 +78,14 @@ static int parse_minutes(const char *text)
 		return 0;
 	n = strtol(text, &end, 10);
 	return *end || n < 1 || n > FETCH_MAX_MINUTES ? 0 : (int)n;
+}
+
+/* An account as accounts.ini allows it, and never an mbsync option. */
+static bool account_name(const char *name)
+{
+	return *name && *name != '-' && *name != '.' &&
+	       !name[strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+				  "abcdefghijklmnopqrstuvwxyz0123456789@._+-")];
 }
 
 static int on_setting(void *user, const char *section, const char *name,
@@ -250,7 +257,8 @@ static void start_download(struct timer *t)
 			wait_for_next(t); /* someone else is downloading */
 		return;
 	}
-	t->proc = tam_exec_start(t->loop, MBSYNC, &opts, on_downloaded, t);
+	const char *const argv[] = { "mbsync", t->channel, NULL };
+	t->proc = tam_exec_start(t->loop, argv, &opts, on_downloaded, t);
 	if (!t->proc) {
 		record(t->p, NULL);
 		download_over(t, 1);
@@ -278,9 +286,10 @@ static void on_signal(int signo, void *data)
 }
 
 /* Download and stay until told to stop, or just once. */
-static int run_loop(const struct paths *p, bool once)
+static int run_loop(const struct paths *p, bool once, const char *channel)
 {
-	struct timer t = { .p = p, .lock = -1, .once = once };
+	struct timer t = { .p = p, .lock = -1, .once = once,
+			   .channel = channel };
 	int lock = -1, code = 1;
 	sigset_t signals;
 
@@ -397,7 +406,7 @@ static void usage(FILE *out)
 		"usage: tam-clif-fetch on [minutes]   allow downloads (every %d)\n"
 		"       tam-clif-fetch off            stop them\n"
 		"       tam-clif-fetch run            be the timer; stays running\n"
-		"       tam-clif-fetch once           download now\n"
+		"       tam-clif-fetch once [account] download now, all or one\n"
 		"       tam-clif-fetch status\n"
 		"       tam-clif-fetch --version\n",
 		FETCH_DEFAULT_MINUTES);
@@ -406,6 +415,7 @@ static void usage(FILE *out)
 int main(int argc, char **argv)
 {
 	const char *cmd = argc > 1 ? argv[1] : "";
+	const char *channel = "-a";
 	int minutes = FETCH_DEFAULT_MINUTES, code;
 	struct paths p;
 
@@ -417,6 +427,12 @@ int main(int argc, char **argv)
 	if (argc == 3 && strcmp(cmd, "on") == 0) {
 		minutes = parse_minutes(argv[2]);
 		if (!minutes) {
+			usage(stderr);
+			return 2;
+		}
+	} else if (argc == 3 && strcmp(cmd, "once") == 0) {
+		channel = argv[2];
+		if (!account_name(channel)) {
 			usage(stderr);
 			return 2;
 		}
@@ -434,9 +450,9 @@ int main(int argc, char **argv)
 	else if (strcmp(cmd, "off") == 0)
 		code = turn_off(&p);
 	else if (strcmp(cmd, "run") == 0)
-		code = run_loop(&p, false);
+		code = run_loop(&p, false, channel);
 	else if (strcmp(cmd, "once") == 0)
-		code = run_loop(&p, true);
+		code = run_loop(&p, true, channel);
 	else
 		code = status(&p);
 	paths_free(&p);

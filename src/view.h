@@ -13,6 +13,7 @@
 #include <stddef.h>
 
 #include "config.h"
+#include "filter.h"
 #include "mime.h"
 #include "raw.h"
 
@@ -33,6 +34,17 @@ struct clif_view {
 	char title[1024];
 	/* Short filter note for the status bar; empty when unused. */
 	char filter_status[96];
+	/* Filters on an event loop. With defer_filters set (it outlives open
+	 * and close), a rebuild never runs one: it asks through filter_wanted
+	 * and shows the output once the caller has handed it back. `serial`
+	 * changes with every open and close. */
+	bool defer_filters;
+	bool filter_wanted;
+	unsigned serial;
+	bool filtered;       /* `output` holds the run for filtered_part */
+	size_t filtered_part;
+	int wrap; /* width of the last rebuild, for the filter output */
+	struct clif_filter_result output;
 };
 
 void clif_view_init(struct clif_view *v);
@@ -64,5 +76,15 @@ int clif_view_save_part(struct clif_view *v, size_t leaf,
                         const char *dirpath);
 
 const struct clif_mime_part *clif_view_current_part(const struct clif_view *v);
+
+/* The filter the current part needs while filter_wanted is set. */
+const struct clif_filter_entry *
+clif_view_filter_request(const struct clif_view *v,
+                         const struct clif_config *cfg,
+                         const void **data, size_t *len);
+
+/* Take over the result for part_index; call clif_view_rebuild next. */
+void clif_view_filtered(struct clif_view *v, size_t part_index,
+                        struct clif_filter_result *out);
 
 #endif

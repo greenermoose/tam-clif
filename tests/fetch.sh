@@ -24,7 +24,8 @@ exec 8<>"$work/events" 9<>"$work/gate"
 
 cat > "$work/bin/mbsync" <<'FAKE'
 #!/bin/sh
-[ "$#" = 1 ] && [ "$1" = -a ] || exit 2
+[ "$#" = 1 ] || exit 2
+echo "$1" > "$WORK/channel"
 echo "start $$" > "$WORK/events"
 [ ! -e "$WORK/hold" ] || read -r _ < "$WORK/gate"
 if [ -e "$WORK/refuse" ]; then
@@ -124,6 +125,21 @@ rm "$work/hold"
 "$real" once || fail "once failed"
 started "manual"
 expect "manual record" " ok" "$real" status
+
+# One account, and nothing that mbsync could read as an option.
+"$real" once you@example.org || fail "once for one account failed"
+started "one account"
+[ "$(cat "$work/channel")" = you@example.org ] ||
+	fail "mbsync got $(cat "$work/channel")"
+for bad in -a --all .hidden 'a b' 'a:INBOX' ''; do
+	code=0
+	"$real" once "$bad" >/dev/null 2>&1 || code=$?
+	[ "$code" = 2 ] || fail "once '$bad' ended with $code"
+done
+quiet "refused account names"
+"$real" once || fail "once for all failed"
+started "all accounts"
+[ "$(cat "$work/channel")" = -a ] || fail "once did not ask for all"
 
 # Interrupting a manual download stops mbsync too.
 : > "$work/hold"

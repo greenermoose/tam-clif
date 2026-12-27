@@ -1,0 +1,50 @@
+W38 DOWNLOAD AND FILTERS IN THE BACKGROUND (0.6.0)
+
+Date: 2026-12-26
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+Continues: W37
+
+GUIDANCE
+
+  Fred: "Do the next open work slice of tamlinux 0.9. Coordinate with
+  the other agents."
+
+DONE
+
+  - The session waits on tam_loop for keys, resizes and children.
+  - Ctrl+U starts "tam-clif-fetch once ACCOUNT" (src/sync.c), then
+    reads the accounts again, so new mail and folders appear. Cursor and
+    marks stay. A folder filter in the sidebar is cleared.
+  - Ctrl+\ cancels the download and a running filter.
+  - Filters run through clif_filter_start. A view asks for one through
+    filter_wanted and keeps the output of the shown part.
+  - tests/test_async.c drives the built program in a pseudo-terminal
+    with a held fake mbsync and filter. tests/sync.sh cancels a real
+    mbsync 1.5.1 part way; the next run loses and doubles nothing.
+  - make test passes on Arch, plain and with sanitizers, with mbsync
+    unpacked and not installed.
+
+FAILED
+
+  - The first run of the new test pressed Enter with the focus still on
+    the account tabs.
+
+WORTH KNOWING
+
+  - libtam puts every child in its own process group, so killing
+    tam-clif-fetch outright would leave mbsync running. Cancel with
+    SIGTERM and let it stop mbsync.
+  - The child gets its own session and no GPG_TTY, so a curses pinentry
+    cannot draw over the screen. With no graphical pinentry and no
+    cached passphrase, the download fails instead of asking.
+  - If tam-clif is killed by a signal, a download runs on to its end.
+
+NOT CHECKED
+
+  A real account, a real gpg pinentry, the Linux console, or a musl
+  system. Not installed.
+
+HANDOFF
+
+  - The security review of download-only mail is next.

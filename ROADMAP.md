@@ -4,10 +4,11 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.5.9` (branch `dev`)
+- **Current version:** `0.6.0` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
-  (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer; next: 0.6.0;
-  sending comes after)
+  (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer).
+  PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background);
+  sending comes after
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -140,7 +141,7 @@ bare Linux virtual consoles (`TERM=linux`).
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.6.0** | Non-blocking event loop: integrate `tam_tty` input with `tam_loop`/poll, timers and child watchers, `Ctrl+U` sync, async filters and sends, `Ctrl+\` cancel, bounded pipes and clean child reaping | Planned |
+| **0.6.0** | Non-blocking event loop: integrate `tam_tty` input with `tam_loop`/poll, timers and child watchers, `Ctrl+U` sync, async filters, `Ctrl+\` cancel, bounded pipes and clean child reaping; sends join this loop when built | Done |
 | **0.6.1** | Shared binding format (KB26): strict context sections, physical key names, `unbind`, Meta and reserved-chord rejection, tam-keys-compatible format and mapping to the PH04 intent table | Planned |
 | **0.6.2** | `:` ex-command bar: verb/object/flag grammar, history, tab completion and the documented commands, each guarded by the active context | Planned |
 | **0.6.3** | On-screen help bar and `Ctrl+G` contextual guidance, accurate in every context and checked against the VT key collisions list | Planned |

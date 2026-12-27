@@ -182,5 +182,34 @@ if [ -n "$fetch" ]; then
 	same "timer download: INBOX" 3 "$(count "$HOME/Mail/gmail")"
 	"$fetch" status | grep -q '^last download: .* ok$' ||
 		fail "timer download was not recorded"
+
+	# Cancelled part way, as Ctrl+\ in tam-clif does: the server holds
+	# one answer, the download is stopped, and the next run finishes it.
+	rm -rf "$HOME/Mail" "$log"
+	mkdir -p "$HOME/Mail"
+	awk '/^Tunnel / { sub(" --log ", " --fault hold:FETCH:2 --log ") }
+		{ print }' "$HOME/.mbsyncrc" > "$work/held"
+	cp "$HOME/.mbsyncrc" "$work/good"
+	cp "$work/held" "$HOME/.mbsyncrc"
+	"$fetch" once gmail > "$work/out" 2>&1 &
+	pid=$!
+	tries=0
+	until grep -q ' fault ' "$log" 2>/dev/null; do
+		tries=$((tries + 1))
+		[ "$tries" -lt 200 ] || { kill "$pid"; fail "cancel: no hold"; }
+		sleep 0.1
+	done
+	kill -TERM "$pid"
+	code=0
+	wait "$pid" || code=$?
+	[ "$code" = 143 ] || fail "cancelled download ended with $code"
+	got=$(count "$HOME/Mail/gmail")
+	[ "$got" -lt 3 ] || fail "cancel came too late to test"
+	cp "$work/good" "$HOME/.mbsyncrc"
+	"$fetch" once gmail > "$work/out" 2>&1 || fail "run after the cancel"
+	unchanged "run after the cancel"
+	same "INBOX after the cancel" 3 "$(count "$HOME/Mail/gmail")"
+	near="$HOME/Mail/gmail"
+	subjects_once "after the cancel"
 fi
 echo "sync test passed"

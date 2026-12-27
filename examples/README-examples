@@ -22,7 +22,9 @@ SETUP
   3. Copy mbsyncrc to ~/.mbsyncrc and put in your own addresses. Copy
      accounts.ini to ~/.config/tamlinux/tam-clif/accounts.ini.
   4. Download with "mbsync gmail", "mbsync yahoo" or "mbsync -a", and
-     start tam-clif.
+     start tam-clif. In it, Ctrl+U downloads the account you are
+     reading; the account and the mbsync channel need the same name.
+     Ctrl+\ cancels.
 
 
 DOWNLOADING NOW AND THEN
@@ -32,7 +34,7 @@ DOWNLOADING NOW AND THEN
 
     tam-clif-fetch on        every 15 minutes ("on 30" for 30)
     tam-clif-fetch run       be the timer; stays running
-    tam-clif-fetch once      download now
+    tam-clif-fetch once      download now ("once gmail" for one)
     tam-clif-fetch status    on or off, running, and the last result
     tam-clif-fetch off       stop, including a download in progress
 

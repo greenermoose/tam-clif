@@ -1,6 +1,6 @@
 # P6: Async workers, ex-commands, and custom keybinds
 
-- **Status:** not started (target versions 0.6.0–0.6.6; 0.6.0 next)
+- **Status:** in progress (0.6.0 done 2026-12-26; 0.6.1 next)
 - **Versions:** 0.6.0–0.6.6
 
 ## Goal
@@ -14,7 +14,11 @@ Make `tam-clif` responsive under background sync and fully scriptable.
   `tam-clif-fetch on`; 15 minutes unless told otherwise. 0.6.0's `Ctrl+U`
   should take the same lock, for example by running `tam-clif-fetch once`
   (it downloads all accounts, so a one-account form may be wanted).
-- **0.6.0:**
+- **0.6.0 (done 2026-12-26):** `Ctrl+U` runs `tam-clif-fetch once
+  ACCOUNT` in its own session, so no passphrase prompt can reach the
+  terminal; `Ctrl+\` stops it with `SIGTERM`, which stops `mbsync` too.
+  Filters run through `tam_exec_start` on the same loop. Sending does not
+  exist yet, so it moves onto the loop when it is built. The plan was:
   - Non-blocking event loop: integrate `tam_tty` input with `tam_loop`
     (poll fd watches, timers and child watchers) rather than a second,
     private loop; move P3 filters and P5 sends onto it.
@@ -65,7 +69,8 @@ Make `tam-clif` responsive under background sync and fully scriptable.
 
 ## Acceptance
 
-- **0.6.0:** with a slow fake `mbsync`, filter and send child, keystrokes
+- **0.6.0:** with a slow fake `mbsync`, filter and (once built) send child,
+  keystrokes
   and redraws continue; no pipe deadlocks, zombies or missed deadlines
   appear under ASan/UBSan.
 - **0.6.1:** `binds.ini` loads strict context sections; unknown keys,

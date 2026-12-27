@@ -62,7 +62,7 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/compose.c src/config.c src/draft.c src/filter.c \
 	src/header.c src/intent.c src/layout.c src/maildir.c src/mime.c \
 	src/raw.c src/search.c src/session.c src/sidebar.c src/state.c \
-	src/text.c src/thread.c src/view.c
+	src/sync.c src/text.c src/thread.c src/view.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_actions test_attach test_compose test_config test_draft test_filter test_header test_intent \
@@ -126,6 +126,8 @@ _check:
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
 	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)" $(FETCH)
 	@$(RUN_STAGE) "Mail timer$(STAGE_TAG)" sh tests/fetch.sh $(FETCH) $(FETCH_FAST)
+	@$(RUN_STAGE) "Background work$(STAGE_TAG)" $(MAKE) --no-print-directory $(B)/tests/test_async
+	@$(RUN_STAGE) "Keys during background work$(STAGE_TAG)" $(B)/tests/test_async $(B)
 ifneq ($(SANITIZED),1)
 	@$(RUN_STAGE) "readelf regression" sh tests/readelf_regression.sh "$(B)/tam-clif" "$(VERSION)"
 endif

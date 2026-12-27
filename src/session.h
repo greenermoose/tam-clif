@@ -21,6 +21,7 @@
 #include "layout.h"
 #include "search.h"
 #include "sidebar.h"
+#include "sync.h"
 #include "thread.h"
 #include "view.h"
 
@@ -46,7 +47,9 @@ enum clif_key_action {
 	CLIF_KEY_TEXT,		/* prompt input buffer edited */
 	CLIF_KEY_MARK,		/* messages: selection marks changed (v, Ctrl+A) */
 	CLIF_KEY_ACTION,	/* messages: bulk mutation, undo or redo applied */
-	CLIF_KEY_COMPOSE	/* compose: a draft buffer opened, replaced or discarded */
+	CLIF_KEY_COMPOSE,	/* compose: a draft buffer opened, replaced or discarded */
+	CLIF_KEY_SYNC,		/* Ctrl+U: download the current account's mail */
+	CLIF_KEY_BREAK		/* Ctrl+\: cancel a download or filter */
 };
 
 struct clif_display {
@@ -75,6 +78,14 @@ struct clif_session {
 	bool running;
 	bool need_draw;
 	bool clear_screen;
+	/* Background work, used by clif_session_run only. */
+	tam_loop_t *loop;
+	bool tty_ready;
+	struct clif_sync sync;
+	struct clif_filter_job *filter;
+	unsigned filter_serial; /* the view and part `filter` works for */
+	size_t filter_part;
+	char job_note[CLIF_SYNC_NOTE_MAX]; /* shown in the status line */
 };
 
 /* Choose glyph and color settings from config, terminal and environment.
@@ -99,7 +110,8 @@ int clif_session_refresh_threads(struct clif_session *s);
 enum clif_context clif_session_context(const struct clif_session *s);
 
 /* Translate one decoded key into an action. Updates session state and flags.
- * the caller performs the terminal side effect for CLIF_KEY_PAUSE. */
+ * the caller performs the terminal side effect for CLIF_KEY_PAUSE, and
+ * the background work for CLIF_KEY_SYNC and CLIF_KEY_BREAK. */
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev);
 

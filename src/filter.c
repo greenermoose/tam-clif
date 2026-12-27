@@ -224,87 +224,165 @@ void clif_filter_result_free(struct clif_filter_result *res)
 	memset(res, 0, sizeof *res);
 }
 
-int clif_filter_run(const struct clif_config *cfg,
-                    const struct clif_filter_entry *entry,
-                    const void *data, size_t len,
-                    struct clif_filter_result *out)
-{
+/* One prepared run: the argv, the limits and the temp file if any. */
+struct filter_call {
 	char *argv[CLIF_FILTER_ARGV_MAX];
-	char err[128];
-	char path[512];
-	int needs;
 	int argc;
-	tam_exec_opts_t opts = { 0 };
-	tam_exec_result_t res;
-	int rc = 0;
+	char path[512];
+	tam_exec_opts_t opts;
+};
 
+static void call_end(struct filter_call *call)
+{
+	for (int i = 0; i < call->argc; i++)
+		free(call->argv[i]);
+	call->argc = 0;
+	if (call->path[0])
+		unlink(call->path);
+	call->path[0] = '\0';
+}
+
+/* 0 when ready to run; -1 with the reason in *out. */
+static int call_begin(struct filter_call *call, const struct clif_config *cfg,
+                      const struct clif_filter_entry *entry,
+                      const void *data, size_t len,
+                      struct clif_filter_result *out)
+{
+	char err[128];
+	int needs;
+
+	memset(call, 0, sizeof *call);
 	memset(out, 0, sizeof *out);
 	out->outcome = CLIF_FILTER_FAILED;
-	path[0] = '\0';
-	argv[0] = NULL;
-
-	if (!cfg || !entry || !entry->command || !out) {
+	if (!cfg || !entry || !entry->command || (!data && len > 0)) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (!data && len > 0) {
-		errno = EINVAL;
-		return -1;
-	}
-
 	needs = command_needs_percent1(entry->command);
 	if (needs < 0) {
 		out->outcome = CLIF_FILTER_BAD_COMMAND;
 		return -1;
 	}
-	if (needs) {
-		if (write_temp(data ? data : "", len, path, sizeof path) < 0) {
-			out->error = errno;
-			out->outcome = CLIF_FILTER_FAILED;
-			return -1;
-		}
-	}
-
-	argc = clif_filter_expand(entry->command, needs ? path : NULL,
-	                          argv, CLIF_FILTER_ARGV_MAX, err, sizeof err);
-	if (argc < 0) {
-		out->outcome = CLIF_FILTER_BAD_COMMAND;
-		if (path[0])
-			unlink(path);
+	if (needs && write_temp(data ? data : "", len, call->path,
+	                        sizeof call->path) < 0) {
+		out->error = errno;
+		call->path[0] = '\0';
 		return -1;
 	}
-
-	opts.timeout_ms = cfg->filters.timeout_ms > 0
+	call->argc = clif_filter_expand(entry->command,
+	                                needs ? call->path : NULL, call->argv,
+	                                CLIF_FILTER_ARGV_MAX, err, sizeof err);
+	if (call->argc < 0) {
+		call->argc = 0;
+		out->outcome = CLIF_FILTER_BAD_COMMAND;
+		call_end(call);
+		return -1;
+	}
+	call->opts.timeout_ms = cfg->filters.timeout_ms > 0
 		? cfg->filters.timeout_ms : 5000;
-	opts.max_output = cfg->filters.max_output > 0
+	call->opts.max_output = cfg->filters.max_output > 0
 		? cfg->filters.max_output : (4u * 1024u * 1024u);
 	if (!needs) {
-		opts.input = data;
-		opts.input_len = len;
+		call->opts.input = data;
+		call->opts.input_len = len;
 	}
+	return 0;
+}
 
-	res = tam_exec_opts((const char *const *)argv, &opts);
-	for (int i = 0; i < argc; i++)
-		free(argv[i]);
-	if (path[0])
-		unlink(path);
-
-	out->exit_code = res.exit_code;
-	out->error = res.error;
-	out->stdout_len = res.stdout_len;
-	out->stdout_buf = res.stdout_buf;
-	res.stdout_buf = NULL;
-	if (res.timed_out)
+/* Take the output from res and say how the run went. */
+static void take_result(tam_exec_result_t *res, struct clif_filter_result *out)
+{
+	out->exit_code = res->exit_code;
+	out->error = res->error;
+	out->stdout_len = res->stdout_len;
+	out->stdout_buf = res->stdout_buf;
+	res->stdout_buf = NULL;
+	if (res->timed_out)
 		out->outcome = CLIF_FILTER_TIMEOUT;
-	else if (res.truncated)
+	else if (res->truncated)
 		out->outcome = CLIF_FILTER_TRUNCATED;
-	else if (res.error != 0 || res.exit_code != 0)
+	else if (res->error != 0 || res->exit_code != 0)
 		out->outcome = CLIF_FILTER_FAILED;
 	else
 		out->outcome = CLIF_FILTER_OK;
+}
 
+int clif_filter_run(const struct clif_config *cfg,
+                    const struct clif_filter_entry *entry,
+                    const void *data, size_t len,
+                    struct clif_filter_result *out)
+{
+	struct filter_call call;
+	tam_exec_result_t res;
+	int rc = 0;
+
+	if (!out) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (call_begin(&call, cfg, entry, data, len, out) < 0)
+		return -1;
+	res = tam_exec_opts((const char *const *)call.argv, &call.opts);
+	call_end(&call);
+	take_result(&res, out);
 	if (res.error != 0 && !out->stdout_buf)
 		rc = -1;
 	tam_exec_result_free(&res);
 	return rc;
+}
+
+struct clif_filter_job {
+	struct filter_call call;
+	tam_exec_proc_t *proc;
+	clif_filter_done_fn done;
+	void *user;
+};
+
+static void on_filtered(tam_exec_result_t *res, void *data)
+{
+	struct clif_filter_job *job = data;
+	struct clif_filter_result out = { 0 };
+	clif_filter_done_fn done = job->done;
+	void *user = job->user;
+
+	take_result(res, &out);
+	call_end(&job->call);
+	tam_exec_finish(job->proc);
+	free(job);
+	done(user, &out);
+}
+
+struct clif_filter_job *
+clif_filter_start(struct tam_loop *loop, const struct clif_config *cfg,
+                  const struct clif_filter_entry *entry, const void *data,
+                  size_t len, clif_filter_done_fn done, void *user)
+{
+	struct clif_filter_job *job = calloc(1, sizeof *job);
+	struct clif_filter_result out;
+
+	if (!job)
+		return NULL;
+	if (call_begin(&job->call, cfg, entry, data, len, &out) < 0) {
+		free(job);
+		return NULL;
+	}
+	job->done = done;
+	job->user = user;
+	job->proc = tam_exec_start(loop, (const char *const *)job->call.argv,
+	                           &job->call.opts, on_filtered, job);
+	if (!job->proc) {
+		call_end(&job->call);
+		free(job);
+		return NULL;
+	}
+	return job;
+}
+
+void clif_filter_cancel(struct clif_filter_job *job)
+{
+	if (!job)
+		return;
+	tam_exec_finish(job->proc); /* kills the filter's process group */
+	call_end(&job->call);
+	free(job);
 }

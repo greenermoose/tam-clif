@@ -3,10 +3,14 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-26, with W37
+Updated: 2026-12-26, with W38
 
 
 STATE
+
+  0.6.0 on dev (W38): Ctrl+U downloads the current account in the
+  background and Ctrl+\ cancels; filters run in the background too. Not
+  installed, not tried with a real account.
 
   0.5.9 on dev (W37): tam-clif-fetch, a second program, runs "mbsync -a"
   every few minutes once turned on. Not installed, not tried with a
@@ -57,7 +61,7 @@ STATE
 
 NEXT
 
-  1. 0.6.0 (NB14): Ctrl+U takes the same lock as tam-clif-fetch.
+  1. Security review of download-only mail (tam-ring and tam-clif).
   2. Later, sending in plans/P05-compose-and-send.md: submission through
      tam_exec (msmtp/sendmail), tam-ring access <account> with
      secrets off argv, bounded stderr, one-line failure status,
