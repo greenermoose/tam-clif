@@ -10,6 +10,7 @@
 
 #include "session.h"
 
+#include <tam_tui.h>
 #include <tam_uni.h>
 
 #include <stdio.h>
@@ -452,6 +453,21 @@ static void draw_box(struct painter *p, const struct clif_rect *r,
 		sgr(p, "0");
 }
 
+/* The bottom row, in the layout all terminal programs share. */
+static void draw_help(struct painter *p, const char *hints, int cols)
+{
+	const tam_tui_status_t status = {
+		.hints = hints, .name = "tam-clif", .version = TAM_CLIF_VERSION,
+	};
+	char line[4096];
+	size_t len = tam_tui_status_format(line, sizeof line, cols, &status,
+		p->ascii ? TAM_TUI_CHARS_ASCII : TAM_TUI_CHARS_UNICODE);
+	if (len > 0)
+		put(p, line, len);
+	else
+		cell_text(p, hints, cols);
+}
+
 static void draw_prompt(struct painter *p, const struct clif_layout *l,
                         const struct clif_view *view, const char *status)
 {
@@ -469,20 +485,22 @@ static void draw_prompt(struct painter *p, const struct clif_layout *l,
 		sgr(p, "0");
 	if (r->rows >= 2) {
 		cursor(p, r->row + 1, r->col);
-		const char *help = focused
-			? (strstr(status, " attach:") ? "  path to attach  "
-			                               "Enter attach  Esc cancel" : ": ")
-			: viewing && p->focus == CLIF_PANE_MESSAGES
-			? "  j/k scroll  J/K next  [/] part  H headers  "
-			  "q close  Ctrl+Q quit"
+		if (focused) {
+			cell_text(p, strstr(status, " attach:")
+				? "  path to attach  Enter attach  Esc cancel"
+				: ": ", r->cols);
+			return;
+		}
+		draw_help(p, viewing && p->focus == CLIF_PANE_MESSAGES
+			? "Ctrl+Q Quit  q close  j/k scroll  J/K next  [/] part  "
+			  "H headers"
 			: p->focus == CLIF_PANE_MESSAGES
-			? "  Up/Down move  Enter open  t thread  Tab focus  "
-			  "Ctrl+L redraw  Ctrl+Q quit"
+			? "Ctrl+Q Quit  Up/Down move  Enter open  t thread  "
+			  "Tab focus  Ctrl+L redraw"
 			: p->focus == CLIF_PANE_FOLDERS
-			? "  Up/Down folder  Enter open  Tab focus  "
-			  "Ctrl+Q quit"
-			: "  Tab focus  Ctrl+L redraw  Ctrl+P pause  Ctrl+Q quit";
-		cell_text(p, help, r->cols);
+			? "Ctrl+Q Quit  Up/Down folder  Enter open  Tab focus"
+			: "Ctrl+Q Quit  Tab focus  Ctrl+L redraw  Ctrl+P pause",
+			r->cols);
 	}
 }
 

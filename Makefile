@@ -41,17 +41,17 @@ SANITIZED ?= 0
 PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
-# libtam, linked statically (it ships libtam.a). 0.15.0 or later:
-# from that version tam.h leaves feature macros to the program.
-LIBTAM_MIN = 0.20.7
+# libtam and libtam-tui, linked statically (libtam ships archives).
+# 0.50.0 or later: the help row follows the shared footer layout.
+LIBTAM_MIN = 0.50.0
 export PKG_CONFIG_PATH := $(HOME)/.local/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
 ifeq ($(filter clean _clean uninstall _uninstall,$(MAKECMDGOALS)),)
-LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam 2>/dev/null && echo yes)
+LIBTAM_OK := $(shell $(PKG_CONFIG) --atleast-version=$(LIBTAM_MIN) libtam-tui 2>/dev/null && echo yes)
 ifeq ($(LIBTAM_OK),)
-$(error tam-clif needs libtam $(LIBTAM_MIN) or later; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
+$(error tam-clif needs libtam $(LIBTAM_MIN) or later with libtam-tui; install it, or add its pkg-config directory to PKG_CONFIG_PATH)
 endif
-LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam)
-LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam)
+LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-tui)
+LIBTAM_LIBS := $(shell $(PKG_CONFIG) --libs libtam-tui)
 endif
 
 CFLAGS ?= -O2 -g

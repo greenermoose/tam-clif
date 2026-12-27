@@ -4,7 +4,7 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.6.0` (branch `dev`)
+- **Current version:** `0.6.1` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
   (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer).
   PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background);

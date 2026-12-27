@@ -93,7 +93,7 @@ BUILD PREREQUISITES (PLANNED)
 
 - C17 compiler (gcc or clang)
 - POSIX libc (glibc or musl) and GNU Make
-- libtam (libtam.a)
+- libtam 0.50.0 or later, with libtam-tui (libtam.a, libtam-tui.a)
 
 See ROADMAP.md for the milestone breakdown from v0.1.0 to v1.0.0.
 

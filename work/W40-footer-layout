@@ -1,0 +1,18 @@
+W40-footer-layout (0.6.1)
+
+Date: 2026-12-27
+Branch: dev
+Version: 0.6.1
+AI harness: Claude Code 2.1.358
+AI model: claude-sonnet-5-6
+
+GUIDANCE
+
+  "Make tam-clif and tam-dump follow the new footer rule."
+
+DONE
+
+  - The help row starts with Quit and ends with "tam-clif vX.Y.Z".
+  - No guide is listed: Ctrl+G is bound but nothing handles it.
+  - The status and prompt row above it is unchanged.
+  - make test passes.

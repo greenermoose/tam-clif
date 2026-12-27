@@ -8,6 +8,9 @@ Updated: 2026-12-26, with W39
 
 STATE
 
+  0.6.1 on dev (W40): the bottom row follows the shared footer layout
+  (libtam 0.50.0). Not installed, not tried by Fred.
+
   W39: the security review of download-only mail (reviews/R1) found
   nothing to change. Next for mail is Fred's daily use.
 

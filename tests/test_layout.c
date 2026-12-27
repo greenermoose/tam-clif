@@ -190,6 +190,9 @@ static void test_scroll(void)
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, "S", capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "Up/Down folder") != NULL);
+	/* Keys start the bottom row; the name and version end it. */
+	CHECK(strstr(cap.buf, " Ctrl+Q Quit  Up/Down folder") != NULL);
+	CHECK(strstr(cap.buf, "tam-clif v" TAM_CLIF_VERSION " ") != NULL);
 	clif_state_free(&state);
 	clif_config_free(&cfg);
 }
