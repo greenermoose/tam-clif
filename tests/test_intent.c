@@ -358,6 +358,134 @@ static void test_forbidden_chords(void)
 	}
 }
 
+static void test_keymap_builtin_parity(void)
+{
+	struct clif_keymap km;
+	char err[256] = "";
+	size_t count = 0;
+	const struct clif_binding *bindings = clif_builtin_bindings(&count);
+
+	clif_keymap_init(&km);
+	CHECK(clif_keymap_load_sources(&km, NULL, 0, err, sizeof err) == 0);
+
+	for (size_t i = 0; i < count; i++) {
+		const struct clif_binding *b = &bindings[i];
+		tam_key_event_t ev = {
+			.type = b->type,
+			.codepoint = b->codepoint,
+			.mods = b->mods
+		};
+		enum clif_intent want = clif_intent_resolve(b->context, &ev);
+		enum clif_intent got = clif_keymap_resolve(&km, b->context, &ev);
+
+		CHECK(got == want);
+	}
+
+	/* Plain characters in [prompt] stay text instead of hitting [default]. */
+	tam_key_event_t plain_g = { .type = TAM_KEY_CHAR, .codepoint = 'g', .mods = 0 };
+	tam_key_event_t plain_colon = { .type = TAM_KEY_CHAR, .codepoint = ':', .mods = 0 };
+	tam_key_event_t ctrl_g = { .type = TAM_KEY_CHAR, .codepoint = 'g', .mods = TAM_MOD_CTRL };
+
+	CHECK(clif_keymap_resolve(&km, CLIF_CTX_PROMPT, &plain_g) == CLIF_INTENT_NONE);
+	CHECK(clif_keymap_resolve(&km, CLIF_CTX_PROMPT, &plain_colon) == CLIF_INTENT_NONE);
+	CHECK(clif_keymap_resolve(&km, CLIF_CTX_PROMPT, &ctrl_g) == CLIF_INTENT_GUIDANCE);
+
+	clif_keymap_free(&km);
+}
+
+static void test_keymap_overrides_and_rejections(void)
+{
+	struct clif_keymap km;
+	char err[256] = "";
+
+	/* Valid override: bind 'x' in messages to archive-message, and replace 'a'. */
+	static const char good[] =
+		"version 1.0\n"
+		"bind tam-clif.messages x archive-message\n"
+		"bind tam-clif.messages a toggle-flag replace\n";
+	struct tam_action_source good_src = {
+		.layer = TAM_ACTION_LAYER_USER,
+		.path = "user.actions",
+		.data = good,
+		.len = sizeof good - 1
+	};
+
+	clif_keymap_init(&km);
+	CHECK(clif_keymap_load_sources(&km, &good_src, 1, err, sizeof err) == 0);
+	tam_key_event_t ev_x = { .type = TAM_KEY_CHAR, .codepoint = 'x', .mods = 0 };
+	tam_key_event_t ev_a = { .type = TAM_KEY_CHAR, .codepoint = 'a', .mods = 0 };
+	CHECK(clif_keymap_resolve(&km, CLIF_CTX_MESSAGES, &ev_x) == CLIF_INTENT_ARCHIVE_MESSAGE);
+	CHECK(clif_keymap_resolve(&km, CLIF_CTX_MESSAGES, &ev_a) == CLIF_INTENT_TOGGLE_FLAG);
+
+	/* --binds prints 4 tab-separated fields per line, including overrides. */
+	FILE *tmp = tmpfile();
+	CHECK(tmp != NULL);
+	if (tmp) {
+		CHECK(clif_keymap_print_binds(&km, tmp) == 0);
+		rewind(tmp);
+		char line[256];
+		bool saw_quit = false;
+		bool saw_override = false;
+		size_t lines = 0;
+
+		while (fgets(line, sizeof line, tmp)) {
+			size_t len = strlen(line);
+			int tabs = 0;
+
+			if (len > 0 && line[len - 1] == '\n')
+				line[--len] = '\0';
+			for (size_t i = 0; i < len; i++) {
+				if (line[i] == '\t')
+					tabs++;
+				else
+					CHECK((unsigned char)line[i] >= 0x20 && line[i] != 0x7F);
+			}
+			CHECK(tabs == 3);
+			if (strcmp(line, "default\tCtrl+q\tquit\tQuit") == 0)
+				saw_quit = true;
+			if (strncmp(line, "messages\tx\tarchive-message\t", 27) == 0)
+				saw_override = true;
+			lines++;
+		}
+		CHECK(lines > 20);
+		CHECK(saw_quit);
+		CHECK(saw_override);
+		fclose(tmp);
+	}
+	clif_keymap_free(&km);
+
+	/* Rejections: every bad case fails with file and line in err. */
+	static const struct {
+		const char *data;
+		const char *want_substr;
+	} bad_cases[] = {
+		{ "version 1.0\nbind tam-clif.bogus x quit\n", "line 2" },
+		{ "version 1.0\nbind tam-clif x quit\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages x no-such-intent\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages x send-message\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages Meta+x archive-message\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages Ctrl+h archive-message\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages Alt+F1 archive-message\n", "line 2" },
+		{ "version 1.0\nbind tam-clif.messages j archive-message\n", "line 2" },
+	};
+
+	for (size_t i = 0; i < sizeof bad_cases / sizeof bad_cases[0]; i++) {
+		struct tam_action_source bad_src = {
+			.layer = TAM_ACTION_LAYER_USER,
+			.path = "bad.actions",
+			.data = bad_cases[i].data,
+			.len = strlen(bad_cases[i].data)
+		};
+
+		err[0] = '\0';
+		clif_keymap_init(&km);
+		CHECK(clif_keymap_load_sources(&km, &bad_src, 1, err, sizeof err) < 0);
+		CHECK(strstr(err, "bad.actions") != NULL);
+		CHECK(strstr(err, bad_cases[i].want_substr) != NULL);
+		clif_keymap_free(&km);
+	}
+}
+
 int main(void)
 {
 	test_contexts();
@@ -366,11 +494,13 @@ int main(void)
 	test_universal_ctrl_map();
 	test_context_bindings();
 	test_forbidden_chords();
+	test_keymap_builtin_parity();
+	test_keymap_overrides_and_rejections();
 
 	if (failures != 0) {
 		fprintf(stderr, "test_intent: %d failure(s)\n", failures);
 		return 1;
 	}
-	printf("test_intent: contexts, catalog, bindings, guards and forbidden chords passed\n");
+	printf("test_intent: contexts, catalog, bindings, guards, shared format and forbidden chords passed\n");
 	return 0;
 }

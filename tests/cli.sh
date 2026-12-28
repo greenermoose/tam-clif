@@ -22,6 +22,29 @@ esac
 # No args starts on built-in defaults when no config file exists.
 "$bin" >/dev/null
 
+# --binds prints effective bindings as four tab-separated fields.
+"$bin" --binds >"$work/binds"
+grep -Fq "$(printf 'default\tCtrl+q\tquit\tQuit')" "$work/binds"
+grep -Fq "$(printf 'messages\tj\tline-down\tLine down')" "$work/binds"
+
+# Invalid shared actions file fails both --binds and startup with file and line.
+act="$XDG_CONFIG_HOME/tamlinux/actions"
+cat > "$act" <<'ACT'
+version 1.0
+bind tam-clif.messages Meta+x archive-message
+ACT
+if "$bin" --binds >/dev/null 2>"$work/err"; then
+	echo "FAIL: Meta chord in actions should fail --binds" >&2
+	exit 1
+fi
+grep -Fq "$act" "$work/err"
+grep -Fq "line 2" "$work/err"
+if "$bin" >/dev/null 2>"$work/err"; then
+	echo "FAIL: Meta chord in actions should fail startup" >&2
+	exit 1
+fi
+rm -f "$act"
+
 # Bad argument is a usage error.
 if "$bin" --bogus >/dev/null 2>"$work/err"; then
 	echo "FAIL: bad argument should fail" >&2

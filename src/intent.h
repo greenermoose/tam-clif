@@ -13,7 +13,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
+#include <tam_actions.h>
 #include <tam_key.h>
 
 enum clif_context {
@@ -178,5 +180,35 @@ enum clif_intent clif_intent_resolve(enum clif_context ctx,
 /* Read-only table accessors for tests and P6 guidance/binds.ini wiring. */
 const struct clif_intent_spec *clif_intent_table(size_t *count);
 const struct clif_binding *clif_builtin_bindings(size_t *count);
+
+/* Effective keymap loaded through libtam-actions (built-in defaults plus
+ * system/local/user action files). */
+struct clif_keymap {
+	tam_actions_t *set;
+};
+
+void clif_keymap_init(struct clif_keymap *km);
+void clif_keymap_free(struct clif_keymap *km);
+
+/* Load built-in defaults layered with standard Tamlinux action files.
+ * Returns 0 on success, -1 with file:line diagnostic in err on failure. */
+int clif_keymap_load_default(struct clif_keymap *km, const char *prefix,
+                             char *err, size_t errlen);
+
+/* Load built-in defaults layered with caller-supplied extra sources (tests).
+ * Returns 0 on success, -1 with file:line diagnostic in err on failure. */
+int clif_keymap_load_sources(struct clif_keymap *km,
+                             const struct tam_action_source *extra,
+                             size_t extra_count, char *err, size_t errlen);
+
+/* Resolve a key event through km (falling back to built-ins if km is NULL
+ * or unloaded), enforcing context guards and forbidden-chord refusals. */
+enum clif_intent clif_keymap_resolve(const struct clif_keymap *km,
+                                     enum clif_context ctx,
+                                     const tam_key_event_t *ev);
+
+/* Print effective bindings as "context\tkey\taction\ttitle\n" for --binds
+ * (consumed by tam-keys). Returns 0 on success, -1 on write error. */
+int clif_keymap_print_binds(const struct clif_keymap *km, FILE *out);
 
 #endif

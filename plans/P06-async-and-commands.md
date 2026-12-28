@@ -1,6 +1,6 @@
 # P6: Async workers, ex-commands, and custom keybinds
 
-- **Status:** in progress (0.6.0 done 2026-12-26; 0.6.1 next)
+- **Status:** in progress (0.6.0 done 2026-12-26; KB26 done in 0.6.4 on 2026-12-27)
 - **Versions:** 0.6.0–0.6.6
 
 ## Goal
@@ -103,9 +103,9 @@ order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-acti
 covers the other repositories. If other work has taken a version, use the
 next free one and keep the KB number.
 
-### KB26 — Use the shared binding format (0.6.1)
+### KB26 — Use the shared binding format (0.6.4; originally slotted at 0.6.1)
 
-- **Status:** todo
+- **Status:** done 2026-12-27, 0.6.4 ([W43](../work/W43-shared-bindings))
 - **Who:** agent
 - **Needs:** KB08, and this repo's own 0.6.0
 - **Claim:** key dispatch sources, keys/, tests/, Makefile

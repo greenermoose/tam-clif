@@ -30,7 +30,12 @@ terminals (`tam-last`) and the Linux console (`TERM=linux`).
   `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`) and lowercase
   hyphenated widget names.
 - **One default map, user-rebindable.** No built-in vi or readline
-  modes; users override or unbind keys in `binds.ini`.
+  modes; users override or unbind keys through the shared Tamlinux
+  keyboard action files (`libtam-actions`, contexts `tam-clif.default`,
+  `tam-clif.messages`, `tam-clif.view`, `tam-clif.compose`, and
+  `tam-clif.prompt`). Run `tam-clif --binds` to print the effective
+  bindings as tab-separated records (`context`, `key`, `action`, `title`)
+  for `tam-keys`.
 
 ## Intentional departures from `aerc`
 

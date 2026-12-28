@@ -123,6 +123,7 @@ void clif_session_init(struct clif_session *s, const struct clif_config *cfg,
 	clif_search_init(&s->search);
 	clif_sidebar_init(&s->sidebar);
 	clif_actions_init(&s->actions);
+	clif_keymap_init(&s->keymap);
 	clif_compose_init(&s->compose);
 	s->compose_open = false;
 	s->running = true;
@@ -145,6 +146,7 @@ void clif_session_free(struct clif_session *s)
 	clif_search_free(&s->search);
 	clif_sidebar_free(&s->sidebar);
 	clif_actions_free(&s->actions);
+	clif_keymap_free(&s->keymap);
 	clif_compose_free(&s->compose);
 	s->compose_open = false;
 	clif_state_free(&s->state);
@@ -2178,7 +2180,7 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		return CLIF_KEY_NONE;
 
 	ctx = clif_session_context(s);
-	intent = clif_intent_resolve(ctx, ev);
+	intent = clif_keymap_resolve(&s->keymap, ctx, ev);
 
 	/* One-shot notes live until the next key. */
 	s->search.note[0] = '\0';
@@ -2981,12 +2983,18 @@ int clif_session_run(const struct clif_config *cfg,
 	static struct clif_snapshot demo = { 0 };
 
 	clif_session_init(&s, cfg, getenv("TERM"), getenv("NO_COLOR"));
+	if (clif_keymap_load_default(&s.keymap, NULL, err, errlen) < 0) {
+		clif_session_free(&s);
+		return -1;
+	}
 	if (tam_tty_open(&s.tty, STDIN_FILENO, STDOUT_FILENO) < 0) {
+		clif_session_free(&s);
 		set_err(err, errlen, "cannot open the terminal");
 		return -1;
 	}
 	if (!s.tty.interactive) {
 		tam_tty_close(&s.tty);
+		clif_session_free(&s);
 		return 0;
 	}
 

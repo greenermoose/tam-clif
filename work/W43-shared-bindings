@@ -1,0 +1,15 @@
+W43 — Shared binding format and --binds (KB26, 0.6.4)
+Date: 2026-12-27
+
+Wired `tam-clif` key dispatch to `libtam-actions` (KB07 shared format) in
+`src/intent.c` and `src/session.c`, replacing private table-only dispatch
+while preserving all five contexts (`tam-clif.default`, `tam-clif.messages`,
+`tam-clif.view`, `tam-clif.compose`, `tam-clif.prompt`), context guards,
+Meta refusal, and terminal forbidden-chord checks with file and line
+diagnostics.
+
+Added `tam-clif --binds` in `src/main.c` printing effective bindings as
+`context\tkey\taction\ttitle` records compatible with `tam-keys` (KB24).
+
+Verified with `make check` and `make test` (plain + ASan/UBSan), including
+libc-only dynamic link verification (`readelf -d`).

@@ -71,6 +71,7 @@ struct clif_session {
 	struct clif_search search;
 	struct clif_sidebar sidebar;
 	struct clif_actions actions;
+	struct clif_keymap keymap;
 	struct clif_compose compose;	/* open draft; compose_open guards it */
 	bool compose_open;
 	/* Borrowed; owned snapshots may be refreshed after flag renames.

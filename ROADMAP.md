@@ -4,10 +4,11 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.6.3` (branch `dev`)
+- **Current version:** `0.6.4` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
   (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer).
-  PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background);
+  PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background;
+  0.6.4 done: KB26 shared binding format via `libtam-actions` and `--binds`);
   sending comes after
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
@@ -28,7 +29,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **PH03** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P03-mime-and-filters.md](plans/P03-mime-and-filters.md) | Done |
 | **PH04** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P04-threading-and-search.md](plans/P04-threading-and-search.md) | Done |
 | **PH05** | 0.5.0–0.5.8, sending later | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
-| **PH06** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, `binds.ini`, intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | Planned |
+| **PH06** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, shared bindings (`libtam-actions`), intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | In progress |
 | **PH07** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P07-hardening.md](plans/P07-hardening.md) | Planned |
 
 ## Decided

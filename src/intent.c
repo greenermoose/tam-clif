@@ -4,6 +4,10 @@
  */
 #include "intent.h"
 
+#include <ctype.h>
+#include <errno.h>
+#include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define M_DEF  CLIF_CTX_MASK_DEFAULT
@@ -489,4 +493,609 @@ const struct clif_binding *clif_builtin_bindings(size_t *count)
 	if (count)
 		*count = sizeof builtin_bindings / sizeof builtin_bindings[0];
 	return builtin_bindings;
+}
+
+/* ---- Shared binding format (libtam-actions, KB26) ---- */
+
+static void set_km_err(char *err, size_t errlen, const char *fmt, ...)
+{
+	va_list ap;
+
+	if (!err || errlen == 0)
+		return;
+	va_start(ap, fmt);
+	vsnprintf(err, errlen, fmt, ap);
+	va_end(ap);
+}
+
+static bool event_to_action_spec(const tam_key_event_t *ev, char *out,
+                                 size_t cap)
+{
+	static const char *const key_names[] = {
+		[TAM_KEY_ENTER]     = "Enter",
+		[TAM_KEY_TAB]       = "Tab",
+		[TAM_KEY_BACKSPACE] = "Backspace",
+		[TAM_KEY_ESC]       = "Escape",
+		[TAM_KEY_UP]        = "Up",
+		[TAM_KEY_DOWN]      = "Down",
+		[TAM_KEY_LEFT]      = "Left",
+		[TAM_KEY_RIGHT]     = "Right",
+		[TAM_KEY_HOME]      = "Home",
+		[TAM_KEY_END]       = "End",
+		[TAM_KEY_PAGE_UP]   = "PageUp",
+		[TAM_KEY_PAGE_DOWN] = "PageDown",
+		[TAM_KEY_INSERT]    = "Insert",
+		[TAM_KEY_DELETE]    = "Delete",
+	};
+	unsigned mods = ev->mods;
+	char name[24] = "";
+	int n;
+
+	if (ev->type == TAM_KEY_CHAR) {
+		uint32_t cp = ev->codepoint;
+
+		if (cp >= 'A' && cp <= 'Z') {
+			mods |= TAM_MOD_SHIFT;
+			cp += 'a' - 'A';
+		}
+		if (cp == ' ')
+			snprintf(name, sizeof name, "space");
+		else if (cp == '\\')
+			snprintf(name, sizeof name, "backslash");
+		else if (cp > 0x20 && cp < 0x7F) {
+			name[0] = (char)cp;
+			name[1] = '\0';
+		} else {
+			return false;
+		}
+	} else if (ev->type >= TAM_KEY_F1 && ev->type <= TAM_KEY_F12) {
+		snprintf(name, sizeof name, "F%d",
+		         (int)(ev->type - TAM_KEY_F1 + 1));
+	} else if ((size_t)ev->type < sizeof key_names / sizeof key_names[0] &&
+	           key_names[ev->type] != NULL) {
+		snprintf(name, sizeof name, "%s", key_names[ev->type]);
+	} else {
+		return false;
+	}
+
+	n = snprintf(out, cap, "%s%s%s%s",
+	             (mods & TAM_MOD_CTRL) ? "Ctrl+" : "",
+	             (mods & TAM_MOD_ALT) ? "Alt+" : "",
+	             (mods & TAM_MOD_SHIFT) ? "Shift+" : "",
+	             name);
+	return n > 0 && (size_t)n < cap;
+}
+
+static bool format_action_key_human(const struct tam_action_key *ak, char *out,
+                                    size_t cap)
+{
+	static const struct {
+		const char *keysym;
+		const char *shown;
+	} map[] = {
+		{ "Return",       "Enter" },
+		{ "BackSpace",    "Backspace" },
+		{ "Prior",        "PageUp" },
+		{ "Next",         "PageDown" },
+		{ "space",        "Space" },
+		{ "slash",        "/" },
+		{ "question",     "?" },
+		{ "period",       "." },
+		{ "comma",        "," },
+		{ "less",         "<" },
+		{ "greater",      ">" },
+		{ "minus",        "-" },
+		{ "plus",         "+" },
+		{ "equal",        "=" },
+		{ "asciitilde",   "~" },
+		{ "colon",        ":" },
+		{ "semicolon",    ";" },
+		{ "apostrophe",   "'" },
+		{ "backslash",    "\\" },
+		{ "asterisk",     "*" },
+		{ "bracketleft",  "[" },
+		{ "bracketright", "]" },
+	};
+	char spec[64];
+	const char *last;
+	const char *shown;
+	int n;
+
+	if (tam_actions_format_key(ak, spec, sizeof spec) < 0)
+		return false;
+	last = strrchr(spec, '+');
+	last = last ? last + 1 : spec;
+	shown = last;
+	for (size_t i = 0; i < sizeof map / sizeof map[0]; i++) {
+		if (strcmp(last, map[i].keysym) == 0) {
+			shown = map[i].shown;
+			break;
+		}
+	}
+	n = snprintf(out, cap, "%.*s%s", (int)(last - spec), spec, shown);
+	return n > 0 && (size_t)n < cap;
+}
+
+static bool action_key_to_event(const struct tam_action_key *ak,
+                                tam_key_event_t *out)
+{
+	char human[64];
+
+	if (!format_action_key_human(ak, human, sizeof human))
+		return false;
+	return tam_key_name_parse(human, out);
+}
+
+struct strbuf {
+	char *data;
+	size_t len;
+	size_t cap;
+};
+
+static int sb_appendf(struct strbuf *sb, const char *fmt, ...)
+{
+	va_list ap;
+	va_list ap2;
+	int need;
+
+	va_start(ap, fmt);
+	va_copy(ap2, ap);
+	need = vsnprintf(NULL, 0, fmt, ap);
+	va_end(ap);
+	if (need < 0) {
+		va_end(ap2);
+		return -1;
+	}
+	if (sb->len + (size_t)need + 1 > sb->cap) {
+		size_t ncap = sb->cap ? sb->cap * 2 : 4096;
+		char *ndata;
+
+		while (ncap < sb->len + (size_t)need + 1)
+			ncap *= 2;
+		ndata = realloc(sb->data, ncap);
+		if (!ndata) {
+			va_end(ap2);
+			return -1;
+		}
+		sb->data = ndata;
+		sb->cap = ncap;
+	}
+	vsnprintf(sb->data + sb->len, sb->cap - sb->len, fmt, ap2);
+	va_end(ap2);
+	sb->len += (size_t)need;
+	return 0;
+}
+
+static void make_title(const char *intent_name, char *out, size_t cap)
+{
+	size_t i = 0;
+
+	if (!intent_name || cap == 0) {
+		if (cap > 0)
+			out[0] = '\0';
+		return;
+	}
+	for (; intent_name[i] && i + 1 < cap; i++) {
+		unsigned char ch = (unsigned char)intent_name[i];
+
+		if (i == 0)
+			out[i] = (char)toupper(ch);
+		else if (ch == '-')
+			out[i] = ' ';
+		else
+			out[i] = (char)ch;
+	}
+	out[i] = '\0';
+}
+
+/* Generate the in-memory 00-builtin-tam-clif.actions file from
+ * builtin_bindings[] so user action files layer on top through libtam. */
+static int build_builtin_actions(char **out_buf, size_t *out_len)
+{
+	struct strbuf sb = { 0 };
+	size_t nbinds = sizeof builtin_bindings / sizeof builtin_bindings[0];
+
+	if (sb_appendf(&sb, "version 1.0\n") < 0)
+		goto oom;
+
+	for (unsigned c = 0; c < (unsigned)CLIF_CTX_COUNT; c++) {
+		const char *cname = clif_context_name((enum clif_context)c);
+
+		for (size_t s = 0; s < sizeof intent_specs / sizeof intent_specs[0]; s++) {
+			enum clif_intent intent = intent_specs[s].intent;
+			const char *iname = intent_specs[s].name;
+			bool has_any = false;
+			char title[64];
+
+			for (size_t b = 0; b < nbinds; b++) {
+				if (builtin_bindings[b].context == (enum clif_context)c &&
+				    builtin_bindings[b].intent == intent) {
+					has_any = true;
+					break;
+				}
+			}
+			if (!has_any)
+				continue;
+
+			make_title(iname, title, sizeof title);
+			if (sb_appendf(&sb, "\naction tam-clif.%s.%s\n"
+			                    "title %s\n"
+			                    "context tam-clif.%s\n",
+			               cname, iname, title, cname) < 0)
+				goto oom;
+
+			for (size_t b = 0; b < nbinds; b++) {
+				const struct clif_binding *bind = &builtin_bindings[b];
+				tam_key_event_t ev = { 0 };
+				char spec[64];
+				bool overrides_default = false;
+
+				if (bind->context != (enum clif_context)c ||
+				    bind->intent != intent)
+					continue;
+				ev.type = bind->type;
+				ev.codepoint = bind->codepoint;
+				ev.mods = bind->mods;
+				if (!event_to_action_spec(&ev, spec, sizeof spec))
+					continue;
+				if (c != (unsigned)CLIF_CTX_DEFAULT &&
+				    lookup_context(CLIF_CTX_DEFAULT, &ev) !=
+				    CLIF_INTENT_NONE)
+					overrides_default = true;
+				if (sb_appendf(&sb, "chord %s%s\n",
+				               spec,
+				               overrides_default ? " replace" : "") < 0)
+					goto oom;
+			}
+
+			if (sb_appendf(&sb, "command %s\nend\n", iname) < 0)
+				goto oom;
+		}
+	}
+
+	*out_buf = sb.data;
+	*out_len = sb.len;
+	return 0;
+
+oom:
+	free(sb.data);
+	return -1;
+}
+
+static bool parse_clif_context(const char *full, enum clif_context *out,
+                               bool *is_clif)
+{
+	if (!full) {
+		*is_clif = false;
+		return false;
+	}
+	if (strcmp(full, "tam-clif") == 0) {
+		*is_clif = true;
+		return false;
+	}
+	if (strncmp(full, "tam-clif.", 9) != 0) {
+		*is_clif = false;
+		return false;
+	}
+	*is_clif = true;
+	return clif_context_by_name(full + 9, out);
+}
+
+static int validate_loaded_set(const tam_actions_t *set, char *err,
+                               size_t errlen)
+{
+	size_t n = tam_actions_count(set);
+
+	for (size_t i = 0; i < n; i++) {
+		const struct tam_action_entry *e = tam_actions_get(set, i);
+		enum clif_context ctx = CLIF_CTX_DEFAULT;
+		bool is_clif = false;
+		enum clif_intent intent;
+
+		if (!parse_clif_context(e->context, &ctx, &is_clif)) {
+			if (is_clif) {
+				set_km_err(err, errlen,
+				           "%s: line %u: unknown tam-clif context '%s'",
+				           e->file ? e->file : "actions",
+				           e->line, e->context);
+				return -1;
+			}
+			continue;
+		}
+		if (e->disabled)
+			continue;
+		if (e->kind != TAM_ACTION_COMMAND || e->argc < 1 || !e->argv[0]) {
+			set_km_err(err, errlen,
+			           "%s: line %u: tam-clif action '%s' must use 'command <intent>'",
+			           e->file ? e->file : "actions",
+			           e->line, e->id);
+			return -1;
+		}
+		intent = clif_intent_by_name(e->argv[0]);
+		if (intent == CLIF_INTENT_NONE) {
+			set_km_err(err, errlen,
+			           "%s: line %u: unknown intent '%s'",
+			           e->file ? e->file : "actions",
+			           e->line, e->argv[0]);
+			return -1;
+		}
+		if (ctx != CLIF_CTX_DEFAULT && !clif_intent_allowed(intent, ctx)) {
+			set_km_err(err, errlen,
+			           "%s: line %u: intent '%s' is not allowed in context '%s'",
+			           e->file ? e->file : "actions",
+			           e->line, e->argv[0],
+			           clif_context_name(ctx));
+			return -1;
+		}
+		for (size_t t = 0; t < e->trigger_count; t++) {
+			const struct tam_action_trigger *tr = &e->triggers[t];
+			tam_key_event_t ev;
+			char human[64];
+
+			if (tr->kind != TAM_ACTION_TRIGGER_CHORD)
+				continue;
+			if ((tr->chord.mods & TAM_ACTION_MOD_META) != 0) {
+				set_km_err(err, errlen,
+				           "%s: line %u: Meta chords are forbidden in tam-clif",
+				           tr->file ? tr->file : "actions",
+				           tr->line);
+				return -1;
+			}
+			if (tr->chord.keycode != 0)
+				continue;
+			if (!action_key_to_event(&tr->chord, &ev)) {
+				set_km_err(err, errlen,
+				           "%s: line %u: unsupported terminal key",
+				           tr->file ? tr->file : "actions",
+				           tr->line);
+				return -1;
+			}
+			if (clif_chord_forbidden(&ev)) {
+				if (!format_action_key_human(&tr->chord, human,
+				                             sizeof human))
+					snprintf(human, sizeof human, "chord");
+				set_km_err(err, errlen,
+				           "%s: line %u: forbidden terminal chord '%s'",
+				           tr->file ? tr->file : "actions",
+				           tr->line, human);
+				return -1;
+			}
+		}
+	}
+	return 0;
+}
+
+static void report_first_diag(const struct tam_action_diag_list *diags,
+                              char *err, size_t errlen)
+{
+	if (!diags || diags->count == 0) {
+		set_km_err(err, errlen, "cannot load keyboard actions");
+		return;
+	}
+	for (size_t i = 0; i < diags->count; i++) {
+		if (diags->items[i].level == TAM_ACTION_DIAG_ERROR) {
+			const struct tam_action_diag *d = &diags->items[i];
+
+			if (d->file[0] && d->line > 0)
+				set_km_err(err, errlen, "%s: line %u: %s",
+				           d->file, d->line, d->message);
+			else
+				set_km_err(err, errlen, "%s", d->message);
+			return;
+		}
+	}
+	set_km_err(err, errlen, "%s", diags->items[0].message);
+}
+
+void clif_keymap_init(struct clif_keymap *km)
+{
+	if (km)
+		km->set = NULL;
+}
+
+void clif_keymap_free(struct clif_keymap *km)
+{
+	if (!km)
+		return;
+	tam_actions_free(km->set);
+	km->set = NULL;
+}
+
+int clif_keymap_load_default(struct clif_keymap *km, const char *prefix,
+                             char *err, size_t errlen)
+{
+	char *buf = NULL;
+	size_t len = 0;
+	struct tam_action_source base = { 0 };
+	struct tam_action_diag_list diags = { 0 };
+	tam_actions_t *set = NULL;
+	int rc;
+
+	if (!km)
+		return -1;
+	if (build_builtin_actions(&buf, &len) < 0) {
+		set_km_err(err, errlen, "out of memory");
+		return -1;
+	}
+	base.layer = TAM_ACTION_LAYER_SYSTEM;
+	base.path = "00-builtin-tam-clif.actions";
+	base.data = buf;
+	base.len = len;
+
+	rc = tam_actions_load_default_over(&base, prefix, &set, &diags);
+	free(buf);
+	if (rc < 0) {
+		report_first_diag(&diags, err, errlen);
+		tam_action_diag_list_free(&diags);
+		return -1;
+	}
+	tam_action_diag_list_free(&diags);
+
+	if (validate_loaded_set(set, err, errlen) < 0) {
+		tam_actions_free(set);
+		return -1;
+	}
+	tam_actions_free(km->set);
+	km->set = set;
+	return 0;
+}
+
+int clif_keymap_load_sources(struct clif_keymap *km,
+                             const struct tam_action_source *extra,
+                             size_t extra_count, char *err, size_t errlen)
+{
+	char *buf = NULL;
+	size_t len = 0;
+	struct tam_action_source *sources = NULL;
+	struct tam_action_diag_list diags = { 0 };
+	tam_actions_t *set = NULL;
+	int rc;
+
+	if (!km)
+		return -1;
+	if (build_builtin_actions(&buf, &len) < 0) {
+		set_km_err(err, errlen, "out of memory");
+		return -1;
+	}
+	sources = calloc(extra_count + 1, sizeof *sources);
+	if (!sources) {
+		free(buf);
+		set_km_err(err, errlen, "out of memory");
+		return -1;
+	}
+	sources[0].layer = TAM_ACTION_LAYER_SYSTEM;
+	sources[0].path = "00-builtin-tam-clif.actions";
+	sources[0].data = buf;
+	sources[0].len = len;
+	for (size_t i = 0; i < extra_count; i++)
+		sources[i + 1] = extra[i];
+
+	rc = tam_actions_load_sources(sources, extra_count + 1, &set, &diags);
+	free(sources);
+	free(buf);
+	if (rc < 0) {
+		report_first_diag(&diags, err, errlen);
+		tam_action_diag_list_free(&diags);
+		return -1;
+	}
+	tam_action_diag_list_free(&diags);
+
+	if (validate_loaded_set(set, err, errlen) < 0) {
+		tam_actions_free(set);
+		return -1;
+	}
+	tam_actions_free(km->set);
+	km->set = set;
+	return 0;
+}
+
+enum clif_intent clif_keymap_resolve(const struct clif_keymap *km,
+                                     enum clif_context ctx,
+                                     const tam_key_event_t *ev)
+{
+	tam_key_event_t norm;
+	char spec[64];
+	char full_ctx[32];
+	struct tam_action_key ak;
+	const struct tam_action_entry *e;
+	enum clif_intent intent;
+
+	if (!km || !km->set)
+		return clif_intent_resolve(ctx, ev);
+	if (!ev || (unsigned)ctx >= (unsigned)CLIF_CTX_COUNT)
+		return CLIF_INTENT_NONE;
+	if (clif_chord_forbidden(ev))
+		return CLIF_INTENT_NONE;
+
+	normalize_event(ev, &norm);
+	if (!event_to_action_spec(&norm, spec, sizeof spec))
+		return CLIF_INTENT_NONE;
+	if (tam_actions_parse_key(spec, &ak) < 0)
+		return CLIF_INTENT_NONE;
+
+	snprintf(full_ctx, sizeof full_ctx, "tam-clif.%s",
+	         clif_context_name(ctx));
+	e = tam_actions_lookup_chord(km->set, full_ctx, &ak);
+	if (!e || e->kind != TAM_ACTION_COMMAND || e->argc < 1 || !e->argv[0])
+		return CLIF_INTENT_NONE;
+
+	/* A plain character typed in the prompt is text, never a [default]
+	 * shortcut (e.g. 'g' or ':' must stay text in the prompt). */
+	if (ctx == CLIF_CTX_PROMPT && norm.type == TAM_KEY_CHAR &&
+	    norm.mods == 0 && strcmp(e->context, "tam-clif.prompt") != 0)
+		return CLIF_INTENT_NONE;
+
+	intent = clif_intent_by_name(e->argv[0]);
+	if (!clif_intent_allowed(intent, ctx))
+		return CLIF_INTENT_NONE;
+	return intent;
+}
+
+static bool clean_field(const char *s, char *out, size_t cap)
+{
+	size_t i = 0;
+
+	if (!s || s[0] == '\0' || cap == 0)
+		return false;
+	for (; s[i] && i + 1 < cap; i++) {
+		unsigned char ch = (unsigned char)s[i];
+
+		out[i] = (ch < 0x20 || ch == 0x7F) ? ' ' : (char)ch;
+	}
+	out[i] = '\0';
+	return i > 0;
+}
+
+int clif_keymap_print_binds(const struct clif_keymap *km, FILE *out)
+{
+	size_t n;
+
+	if (!km || !km->set || !out)
+		return -1;
+	n = tam_actions_count(km->set);
+
+	for (unsigned c = 0; c < (unsigned)CLIF_CTX_COUNT; c++) {
+		const char *cname = clif_context_name((enum clif_context)c);
+		char full_ctx[32];
+
+		snprintf(full_ctx, sizeof full_ctx, "tam-clif.%s", cname);
+		for (size_t i = 0; i < n; i++) {
+			const struct tam_action_entry *e =
+				tam_actions_get(km->set, i);
+			char title_buf[128];
+			const char *title;
+
+			if (e->disabled || strcmp(e->context, full_ctx) != 0)
+				continue;
+			if (e->kind != TAM_ACTION_COMMAND || e->argc < 1 ||
+			    !e->argv[0])
+				continue;
+			if (e->title && e->title[0]) {
+				clean_field(e->title, title_buf, sizeof title_buf);
+				title = title_buf;
+			} else {
+				make_title(e->argv[0], title_buf, sizeof title_buf);
+				title = title_buf;
+			}
+			for (size_t t = 0; t < e->trigger_count; t++) {
+				const struct tam_action_trigger *tr = &e->triggers[t];
+				char key_str[64];
+
+				if (tr->kind != TAM_ACTION_TRIGGER_CHORD)
+					continue;
+				if (tam_actions_lookup_chord(km->set, full_ctx,
+				                             &tr->chord) != e)
+					continue;
+				if (!format_action_key_human(&tr->chord,
+				                             key_str,
+				                             sizeof key_str))
+					continue;
+				if (fprintf(out, "%s\t%s\t%s\t%s\n",
+				            cname, key_str, e->argv[0],
+				            title) < 0)
+					return -1;
+			}
+		}
+	}
+	return ferror(out) ? -1 : 0;
 }

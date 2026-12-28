@@ -13,6 +13,7 @@
 
 #include "accounts.h"
 #include "config.h"
+#include "intent.h"
 #include "session.h"
 
 #ifndef TAM_CLIF_VERSION
@@ -21,17 +22,20 @@
 
 static void usage(FILE *out)
 {
-	fprintf(out, "usage: tam-clif [--version]\n");
+	fprintf(out, "usage: tam-clif [--version] [--binds]\n");
 }
 
 int main(int argc, char **argv)
 {
 	bool want_version = false;
+	bool want_binds = false;
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--version") == 0 ||
 		    strcmp(argv[i], "-V") == 0) {
 			want_version = true;
+		} else if (strcmp(argv[i], "--binds") == 0) {
+			want_binds = true;
 		} else {
 			usage(stderr);
 			return 2;
@@ -41,6 +45,24 @@ int main(int argc, char **argv)
 	if (want_version) {
 		printf("tam-clif %s (libtam %s)\n", TAM_CLIF_VERSION,
 		       tam_version());
+		return 0;
+	}
+
+	if (want_binds) {
+		struct clif_keymap km;
+		char err[300] = "";
+		int rc;
+
+		clif_keymap_init(&km);
+		rc = clif_keymap_load_default(&km, NULL, err, sizeof err);
+		if (rc == 0)
+			rc = clif_keymap_print_binds(&km, stdout);
+		clif_keymap_free(&km);
+		if (rc < 0) {
+			fprintf(stderr, "tam-clif: %s\n",
+			        err[0] ? err : "cannot print bindings");
+			return 1;
+		}
 		return 0;
 	}
 
