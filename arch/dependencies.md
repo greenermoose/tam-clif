@@ -13,7 +13,12 @@ Every library and program tam-clif uses, why, and from which version.
 ## Run as programs
 
     mbsync    from 0.6.0: two-way sync between IMAP and Maildir
-              (Arch package isync); the sync timer is not tam-clif
+              (Arch package isync); the sync timer is not tam-clif.
+              For Gmail it must be built with Cyrus SASL and loads our
+              plug-in, src/xoauth2.c. That links only libc, and needs no
+              SASL headers: src/sasl_abi.h declares what it uses, and
+              tests/test_xoauth2.c compares it with the system's headers
+              where they are installed
     msmtp     from 0.5.3: send through the sendmail interface
     tam-ring  from 0.5.3: credentials, never passed on argv
     gpg       from 0.7.0: PGP/MIME verification, signing and encryption

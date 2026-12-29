@@ -372,7 +372,8 @@ static void test_view_keys(void)
 	clif_state_free(&s.state);
 	clif_config_free(&cfg);
 	snprintf(path, sizeof path, "rm -rf '%s'", dir);
-	(void)system(path);
+	if (system(path) != 0)
+		fprintf(stderr, "could not run: %s\n", path);
 }
 
 static void nap(int ms)

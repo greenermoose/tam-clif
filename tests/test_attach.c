@@ -127,7 +127,8 @@ static void teardown_dir(void)
 	char cmd[256];
 
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", workdir);
-	(void)system(cmd);
+	if (system(cmd) != 0)
+		fprintf(stderr, "could not run: %s\n", cmd);
 }
 
 static int read_file(const char *path, char *buf, size_t cap)

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Runs examples/mbsyncrc with the real mbsync against the made-up server and
 # a fake tam-ring. Only the server address is replaced. Skips without mbsync.
-# Usage: sh tests/sync.sh build/tests/mail-server [mbsync [tam-clif-fetch]]
+# Usage: sh tests/sync.sh build/tests/mail-server [mbsync [tam-clif-fetch
+#        libtam-xoauth2.so]]
 set -eu
 
 server=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -16,6 +17,16 @@ fi
 example=$(cd "$(dirname "$0")/.." && pwd)/examples/mbsyncrc
 work=$(mktemp -d "${TMPDIR:-/tmp}/tam-clif-sync.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+usual=/usr/lib/sasl2
+[ ! -e /usr/lib64/sasl2 ] || usual=/usr/lib64/sasl2
+unset SASL_PATH
+if [ -n "$fetch" ]; then
+	# As "make install" lays them out.
+	mkdir -p "$work/prefix/bin" "$work/prefix/lib/tam-clif/sasl2"
+	cp "$fetch" "$work/prefix/bin/tam-clif-fetch"
+	cp "$4" "$work/prefix/lib/tam-clif/sasl2/"
+	fetch="$work/prefix/bin/tam-clif-fetch"
+fi
 export HOME="$work/home" PATH="$work/bin:$PATH" SECRET_FILE="$work/secret"
 mkdir -p "$HOME/Mail" "$work/bin"
 cat > "$work/bin/tam-ring" <<'FAKE'
@@ -56,7 +67,8 @@ sync_mail() { # extra mail-server options
 		/^Port / { next }
 		/^TLSType / { print "TLSType None"; next }
 		{ print }' "$example" > "$work/mbsyncrc"
-	"$mbsync" -c "$work/mbsyncrc" "$account" > "$work/out" 2>&1
+	SASL_PATH="$usual:$work/prefix/lib/tam-clif/sasl2" \
+		"$mbsync" -c "$work/mbsyncrc" "$account" > "$work/out" 2>&1
 }
 
 unchanged() {
@@ -81,7 +93,13 @@ subjects_once() {
 	done
 }
 
+# What a refused token looks like as sent.
+sent_as() { # secret
+	printf 'user=you@gmail.com\001auth=Bearer %s\001\001' "$1" | base64 -w 0
+}
+
 for name in gmail yahoo; do
+	[ "$name" != gmail ] || [ -n "$fetch" ] || continue
 	fresh "$name"
 	if [ "$name" = gmail ]; then
 		mkdir -p "$store/imap/[Gmail]"
@@ -158,8 +176,13 @@ for name in gmail yahoo; do
 	if grep -E '^imap [0-9]+ (read SELECT|change) ' "$log" >&2; then
 		fail "$name: mail was opened without a sign-in"
 	fi
-	if grep -rq 'wrong-password' "$log" "$work/out"; then
+	if grep -rqF -e wrong-password -e "$(sent_as wrong-password)" \
+		"$log" "$work/out"; then
 		fail "$name: the password was written out"
+	fi
+	if [ "$name" = gmail ]; then
+		grep -q ' auth AUTHENTICATE XOAUTH2' "$log" ||
+			fail "gmail: the token was not used as one"
 	fi
 	echo made-up-password > "$SECRET_FILE"
 	sync_mail || fail "$name: run after the refusal"
@@ -182,6 +205,33 @@ if [ -n "$fetch" ]; then
 	same "timer download: INBOX" 3 "$(count "$HOME/Mail/gmail")"
 	"$fetch" status | grep -q '^last download: .* ok$' ||
 		fail "timer download was not recorded"
+
+	# "check" signs in, lists the folders, and leaves everything as it was.
+	rm -rf "$HOME/Mail" "$log"
+	mkdir -p "$HOME/Mail"
+	before=$("$fetch" status)
+	"$fetch" check gmail > "$work/out" 2>&1 || fail "check"
+	grep -qx INBOX "$work/out" && grep -qx Work "$work/out" ||
+		fail "check did not list the folders"
+	unchanged "check"
+	[ -z "$(ls -A "$HOME/Mail")" ] || fail "check stored something"
+	[ "$before" = "$("$fetch" status)" ] || fail "check was recorded"
+
+	# An ended sign-in: said in one line, without the token.
+	echo ended-token > "$SECRET_FILE"
+	for what in check once; do
+		if "$fetch" "$what" gmail > "$work/out" 2>&1; then
+			fail "$what: an ended sign-in was not reported"
+		fi
+		grep -q 'AUTHENTICATE XOAUTH2' "$work/out" ||
+			fail "$what: the sign-in was not named"
+		"$fetch" status >> "$work/out"
+		if grep -rqF -e ended-token -e "$(sent_as ended-token)" \
+			"$work/out" "$log" "$HOME/.local/state"; then
+			fail "$what: the token was written out"
+		fi
+	done
+	echo made-up-password > "$SECRET_FILE"
 
 	# Cancelled part way, as Ctrl+\ in tam-clif does: the server holds
 	# one answer, the download is stopped, and the next run finishes it.

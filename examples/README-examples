@@ -12,19 +12,22 @@ SETUP
 
   1. Install isync.
   2. Set up each account in tam-ring 0.4.7 or later: see GMAIL AND YAHOO
-     in its README. With an app password:
-
-       [account.gmail]          [account.yahoo]
-       provider = google        provider = yahoo
-       kind = password
-
-     then "tam-ring password gmail" and "tam-ring password yahoo".
+     in its README. Gmail signs in through your browser, with "tam-ring
+     authorize gmail". Yahoo needs an app password, stored with "tam-ring
+     password yahoo".
   3. Copy mbsyncrc to ~/.mbsyncrc and put in your own addresses. Copy
      accounts.ini to ~/.config/tamlinux/tam-clif/accounts.ini.
-  4. Download with "mbsync gmail", "mbsync yahoo" or "mbsync -a", and
-     start tam-clif. In it, Ctrl+U downloads the account you are
-     reading; the account and the mbsync channel need the same name.
-     Ctrl+\ cancels.
+  4. Try the sign-in with "tam-clif-fetch check gmail". It lists your
+     folders and downloads nothing.
+  5. Download with "tam-clif-fetch once gmail", and start tam-clif. In
+     it, Ctrl+U downloads the account you are reading; the account and
+     the mbsync channel need the same name. Ctrl+\ cancels.
+
+  mbsync needs a plug-in to sign in to Gmail this way. "make install" puts
+  it beside tam-clif, and tam-clif-fetch tells mbsync where it is. Run by
+  hand, "mbsync gmail" says that XOAUTH2 is not available. mbsync must be
+  built with SASL, as Alpine, Arch and Void do. On Gentoo, set
+  "net-mail/isync sasl".
 
 
 DOWNLOADING NOW AND THEN
@@ -35,6 +38,7 @@ DOWNLOADING NOW AND THEN
     tam-clif-fetch on        every 15 minutes ("on 30" for 30)
     tam-clif-fetch run       be the timer; stays running
     tam-clif-fetch once      download now ("once gmail" for one)
+    tam-clif-fetch check gmail   sign in and list the folders
     tam-clif-fetch status    on or off, running, and the last result
     tam-clif-fetch off       stop, including a download in progress
 

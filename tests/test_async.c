@@ -232,11 +232,12 @@ static void setup(void)
 
 int main(int argc, char **argv)
 {
-	char build[768];
+	char *build;
 	int status;
 	pid_t child;
 
-	if (argc != 2 || !realpath(argv[1], build))
+	build = argc == 2 ? realpath(argv[1], NULL) : NULL;
+	if (!build)
 		die("usage: test_async BUILD_DIR");
 	setup();
 	start(build);
@@ -323,6 +324,7 @@ int main(int argc, char **argv)
 		if (system(cmd) != 0)
 			die("cannot remove the work folder");
 	}
+	free(build);
 	puts("async test passed");
 	return 0;
 }

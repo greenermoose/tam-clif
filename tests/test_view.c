@@ -65,7 +65,8 @@ static void teardown(void)
 	/* Best-effort cleanup of the fixture tree. */
 	char cmd[640];
 	snprintf(cmd, sizeof cmd, "rm -rf '%s'", rootdir);
-	(void)system(cmd);
+	if (system(cmd) != 0)
+		fprintf(stderr, "could not run: %s\n", cmd);
 }
 
 static int line_has(const struct clif_view *v, const char *needle)

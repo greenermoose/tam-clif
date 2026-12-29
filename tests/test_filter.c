@@ -223,7 +223,8 @@ static void test_view_filtered_html(void)
 	{
 		char cmd[640];
 		snprintf(cmd, sizeof cmd, "rm -rf '%s'", rootdir);
-		(void)system(cmd);
+		if (system(cmd) != 0)
+			fprintf(stderr, "could not run: %s\n", cmd);
 	}
 }
 

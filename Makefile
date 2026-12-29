@@ -69,12 +69,18 @@ CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_actions test_attach test_compose test_config test_draft test_filter test_header test_intent \
 	test_layout test_mail_server test_maildir test_mime test_raw test_search test_session \
-	test_sidebar test_state test_text test_thread test_version test_view
+	test_sidebar test_state test_text test_thread test_version test_view test_xoauth2
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 # The mail timer, and a copy with a 200 ms "minute" for tests/fetch.sh.
 FETCH = $(B)/tam-clif-fetch
 FETCH_FAST = $(B)/tests/fetch-fast
+
+# Lets mbsync sign in with an OAuth2 token. mbsync loads it, so it is always
+# a plain build, links only libc and exports one name.
+PLUGIN = $(B)/libtam-xoauth2.so
+PLUGIN_CFLAGS ?= -O2 -g
+PLUGINDIR = $(PREFIX)/lib/tam-clif/sasl2
 
 # A made-up IMAP and SMTP server for tests. Never installed.
 MAIL_SERVER = $(B)/tests/mail-server
@@ -89,7 +95,7 @@ all:
 	+@$(RUN_SESSION) "tam-clif: all" $(MAKE) --no-print-directory _all
 
 _all:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH) $(PLUGIN)
 
 # These four print the version.
 $(addprefix $(B)/,main.o layout.o session.o fetch.o): VERSION
@@ -103,6 +109,13 @@ $(B)/tam-clif: $(MAIN_OBJ) $(CORE_OBJS) $(LIBTAM_ARCHIVES)
 
 $(FETCH): $(B)/fetch.o $(LIBTAM_ARCHIVES)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< $(LIBTAM_LIBS)
+
+$(PLUGIN): src/xoauth2.c src/sasl_abi.h Makefile
+	@mkdir -p $(@D)
+	$(CC) $(PLUGIN_CFLAGS) -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
+		-fPIC -fvisibility=hidden -ffile-prefix-map=$(CURDIR)=. -shared -o $@ $<
+
+$(B)/tests/test_xoauth2: src/xoauth2.c src/sasl_abi.h
 
 $(FETCH_FAST): src/fetch.c Makefile VERSION $(LIBTAM_ARCHIVES)
 	@mkdir -p $(@D)
@@ -125,11 +138,11 @@ check:
 	+@$(RUN_SESSION) "tam-clif: check" $(MAKE) --no-print-directory _check
 
 _check:
-	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
+	@$(RUN_STAGE) "Build tam-clif$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH) $(PLUGIN)
 	@$(RUN_STAGE) "Build unit tests$(STAGE_TAG)" $(MAKE) $(PAR) --no-print-directory $(TEST_BINS) $(MAIL_SERVER) $(FETCH_FAST)
 	@$(RUN_EACH) "Unit tests$(STAGE_TAG)" $(TEST_BINS)
 	@$(RUN_STAGE) "CLI tests$(STAGE_TAG)" sh tests/cli.sh "$(B)/tam-clif" "$(VERSION)" "$(SANITIZED)"
-	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)" $(FETCH)
+	@$(RUN_STAGE) "Download-only sync$(STAGE_TAG)" sh tests/sync.sh $(MAIL_SERVER) "$(MBSYNC)" $(FETCH) $(PLUGIN)
 	@$(RUN_STAGE) "Mail timer$(STAGE_TAG)" sh tests/fetch.sh $(FETCH) $(FETCH_FAST)
 	@$(RUN_STAGE) "Background work$(STAGE_TAG)" $(MAKE) --no-print-directory $(B)/tests/test_async
 	@$(RUN_STAGE) "Keys during background work$(STAGE_TAG)" $(B)/tests/test_async $(B)
@@ -155,15 +168,16 @@ install:
 	+@$(RUN_SESSION) "tam-clif: install" $(MAKE) --no-print-directory _install
 
 _install:
-	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH)
+	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH) $(PLUGIN)
 	@$(RUN_STAGE) "Install tam-clif" install -Dm755 $(B)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif
 	@$(RUN_STAGE) "Install tam-clif-fetch" install -Dm755 $(FETCH) $(DESTDIR)$(BINDIR)/tam-clif-fetch
+	@$(RUN_STAGE) "Install the mail sign-in plug-in" install -Dm755 $(PLUGIN) $(DESTDIR)$(PLUGINDIR)/libtam-xoauth2.so
 
 uninstall:
 	+@$(RUN_SESSION) "tam-clif: uninstall" $(MAKE) --no-print-directory _uninstall
 
 _uninstall:
-	@$(RUN_STAGE) "Uninstall tam-clif" rm -f $(DESTDIR)$(BINDIR)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif-fetch
+	@$(RUN_STAGE) "Uninstall tam-clif" rm -f $(DESTDIR)$(BINDIR)/tam-clif $(DESTDIR)$(BINDIR)/tam-clif-fetch $(DESTDIR)$(PLUGINDIR)/libtam-xoauth2.so
 
 clean:
 	+@$(RUN_SESSION) "tam-clif: clean" $(MAKE) --no-print-directory _clean

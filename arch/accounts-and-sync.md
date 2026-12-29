@@ -21,9 +21,19 @@ each run only when needed:
 | Send | `msmtp` | `msmtp` (extra) | C; sendmail-compatible; OAuth2 (`xoauth2`, `oauthbearer`) built in |
 | Credentials | `tam-ring` | Tamlinux | prints a fresh OAuth2 token or stored password on stdout; no daemon |
 
-OAuth2 sign-in through `mbsync` also needs the Cyrus SASL `XOAUTH2`
-plugin (`cyrus-sasl-xoauth2`, AUR). It is installed only from a reviewed
-recipe. Accounts that use an app password do not need it.
+OAuth2 sign-in through `mbsync` also needs a Cyrus SASL plug-in for
+`XOAUTH2`. tam-clif has its own (`src/xoauth2.c`, 0.6.5), installed as
+`lib/tam-clif/sasl2/libtam-xoauth2.so` beside `bin/`. `tam-clif-fetch`
+adds that folder to `SASL_PATH` for `mbsync`, so nothing is installed in
+the system's folders. `mbsync` must be built with SASL; Gentoo's needs the
+`sasl` flag. Accounts that use an app password do not need the plug-in.
+
+Why not `cyrus-sasl-xoauth2`: it is unchanged since 2021, only Void has it
+in a stable release, and it sends the token together with the command.
+`mbsync` shows a refused command, so an ended sign-in would put the token
+in its error message. Ours waits until the server asks, and
+`tam-clif-fetch` hides whatever follows the method's name in case the
+other plug-in is used.
 
 Rejected:
 
@@ -130,8 +140,8 @@ Check each row against the provider's help pages when setting it up.
 
 | Provider | Sign-in | Notes |
 | --- | --- | --- |
-| Gmail | OAuth2 (tam-ring google preset, 0.4.7), or an app password (needs 2-Step Verification) | OAuth2 needs your own Google Cloud OAuth client. Set its publishing status to "In production" (unverified is fine for personal use). Otherwise refresh tokens expire after 7 days. Exclude `[Gmail]/All Mail` from sync (it repeats every labelled message). Gmail saves sent mail itself (`copy_to_sent = no`). |
-| Outlook.com, Hotmail | OAuth2 only (tam-ring microsoft preset) | Password sign-in is turned off for these accounts. Needs the SASL plugin. |
+| Gmail | OAuth2 (tam-ring google preset, 0.4.7), or an app password (needs 2-Step Verification) | OAuth2 needs your own Google client of type "Desktop app". Google's [Personal mode](https://support.google.com/cloud/answer/15544987) makes one on a single page, without a review or a 7-day limit. Exclude `[Gmail]/All Mail` from sync (it repeats every labelled message). Gmail saves sent mail itself (`copy_to_sent = no`). |
+| Outlook.com, Hotmail | OAuth2 only (tam-ring microsoft preset) | Password sign-in is turned off for these accounts. Needs the plug-in above; not tried. |
 | Yahoo | App password | Yahoo's IMAP OAuth2 is limited to approved apps, so use an app password. |
 | Zoho | App-specific password (when two-factor sign-in is on) | IMAP must be turned on in Zoho Mail settings, and some plans do not include IMAP. Host names depend on the data centre (`imap.zoho.com`, `imap.zoho.eu`, `imap.zoho.in`, and so on). |
 | Fastmail, iCloud and most others | App password | |
@@ -142,7 +152,9 @@ Check each row against the provider's help pages when setting it up.
 - [`mbsyncrc` and `accounts.ini`](../examples/README-examples) for
   download-only Gmail and Yahoo, with placeholders (0.5.8). `msmtprc` and
   other providers come later (P6).
-- `tam-clif-fetch`, the timer for `mbsync -a` (0.5.9).
+- `tam-clif-fetch`, the timer for `mbsync -a` (0.5.9), and its `check`,
+  which signs in and lists folders without downloading (0.6.5).
+- The `XOAUTH2` plug-in for `mbsync` (0.6.5).
 - Handling of `mbsync` and `msmtp` exit status and errors (P5, P6).
 - Possibly later, a `tam-clif setup` helper that writes those templates
   for a known provider (P5 open point "first-run setup wizard").

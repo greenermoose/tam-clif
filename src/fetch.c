@@ -3,6 +3,7 @@
  * It does nothing until "tam-clif-fetch on". */
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -41,6 +42,7 @@ struct timer {
 	int timer_id;
 	int minutes;
 	bool once; /* one download, then end */
+	bool check; /* list the folders and download nothing */
 	const char *channel; /* what mbsync gets: "-a" or an account */
 };
 
@@ -153,7 +155,58 @@ static pid_t lock_holder(const char *path)
 	return pid;
 }
 
-/* Keep one line about the last download. Server text is made harmless. */
+/* mbsync shows a refused command as it was sent. With another XOAUTH2
+ * plug-in than ours, AUTHENTICATE carries the token: skip what follows the
+ * method's name. */
+static size_t sign_in_text(const char *s)
+{
+	static const char verb[] = "AUTHENTICATE ";
+	size_t i = sizeof verb - 1;
+
+	if (strncmp(s, verb, i) != 0)
+		return 0;
+	i += strcspn(s + i, " '\n");
+	return s[i] == ' ' ? i + 1 : 0;
+}
+
+/* How it went, in one line. Server text is made harmless. */
+static void describe(const tam_exec_result_t *res, char *why, size_t size)
+{
+	if (!res || (res->error && res->exit_code != 127)) {
+		snprintf(why, size, "failed: mbsync could not be run");
+	} else if (res->exit_code == 127) {
+		snprintf(why, size, "failed: mbsync was not found");
+	} else if (res->timed_out) {
+		snprintf(why, size, "failed: stopped at the time limit");
+	} else if (res->truncated) {
+		snprintf(why, size, "failed: too much output");
+	} else if (res->exit_code == 0) {
+		snprintf(why, size, "ok");
+	} else {
+		const char *s = res->stderr_buf ? res->stderr_buf : "";
+		size_t n = (size_t)snprintf(why, size, "failed (%d): ",
+					    res->exit_code);
+
+		while (*s && *s != '\n' && n < size - 1) {
+			size_t secret = sign_in_text(s);
+
+			if (secret) {
+				n += (size_t)snprintf(why + n, size - n,
+						      "%.*s***", (int)secret, s);
+				if (n >= size)
+					n = size - 1;
+				s += secret;
+				s += strcspn(s, " '\n");
+				continue;
+			}
+			why[n++] = *s >= 0x20 && *s < 0x7f ? *s : '?';
+			s++;
+		}
+		why[n] = '\0';
+	}
+}
+
+/* Keep one line about the last download. */
 static void record(const struct paths *p, const tam_exec_result_t *res)
 {
 	char line[400], when[32] = "?", why[200] = "";
@@ -163,31 +216,38 @@ static void record(const struct paths *p, const tam_exec_result_t *res)
 
 	if (localtime_r(&now, &tm))
 		strftime(when, sizeof when, "%Y-%m-%d %H:%M", &tm);
-	if (!res || (res->error && res->exit_code != 127)) {
-		snprintf(why, sizeof why, "failed: mbsync could not be run");
-	} else if (res->exit_code == 127) {
-		snprintf(why, sizeof why, "failed: mbsync was not found");
-	} else if (res->timed_out) {
-		snprintf(why, sizeof why, "failed: stopped at the time limit");
-	} else if (res->truncated) {
-		snprintf(why, sizeof why, "failed: too much output");
-	} else if (res->exit_code == 0) {
-		snprintf(why, sizeof why, "ok");
-	} else {
-		const char *s = res->stderr_buf ? res->stderr_buf : "";
-		size_t i = 0;
-
-		n = snprintf(why, sizeof why, "failed (%d): ", res->exit_code);
-		for (; s[i] && s[i] != '\n' && (size_t)n < sizeof why - 1; i++)
-			why[n++] = s[i] >= 0x20 && s[i] < 0x7f ? s[i] : '?';
-		why[n] = '\0';
-	}
+	describe(res, why, sizeof why);
 	n = snprintf(line, sizeof line, "%s %s\n", when, why);
 	if (tam_fs_write_atomic(p->last, line, (size_t)n,
 				TAM_FS_REPLACE_LINK, 0) < 0)
 		complain(p->last);
 	if (strcmp(why, "ok") != 0)
 		fprintf(stderr, "tam-clif-fetch: download %s\n", why);
+}
+
+/* Show the folders the server listed. Their names are its text. */
+static void show_folders(const tam_exec_result_t *res)
+{
+	char why[200];
+
+	describe(res, why, sizeof why);
+	if (strcmp(why, "ok") != 0) {
+		fprintf(stderr, "tam-clif-fetch: check %s\n", why);
+		return;
+	}
+	for (size_t i = 0; i < res->stdout_len; i++) {
+		unsigned char c = (unsigned char)res->stdout_buf[i];
+
+		putchar(c == '\n' || (c >= 0x20 && c < 0x7f) ? c : '?');
+	}
+}
+
+static void report(struct timer *t, const tam_exec_result_t *res)
+{
+	if (t->check)
+		show_folders(res);
+	else
+		record(t->p, res);
 }
 
 static void start_download(struct timer *t);
@@ -231,7 +291,7 @@ static void on_downloaded(tam_exec_result_t *res, void *data)
 	tam_exec_proc_t *proc = t->proc;
 	int code = res->exit_code < 0 ? 1 : res->exit_code;
 
-	record(t->p, res);
+	report(t, res);
 	t->proc = NULL;
 	download_over(t, code);
 	tam_exec_finish(proc);
@@ -257,10 +317,12 @@ static void start_download(struct timer *t)
 			wait_for_next(t); /* someone else is downloading */
 		return;
 	}
-	const char *const argv[] = { "mbsync", t->channel, NULL };
-	t->proc = tam_exec_start(t->loop, argv, &opts, on_downloaded, t);
+	const char *const get[] = { "mbsync", t->channel, NULL };
+	const char *const list[] = { "mbsync", "--list", t->channel, NULL };
+	t->proc = tam_exec_start(t->loop, t->check ? list : get, &opts,
+				 on_downloaded, t);
 	if (!t->proc) {
-		record(t->p, NULL);
+		report(t, NULL);
 		download_over(t, 1);
 	}
 }
@@ -285,14 +347,50 @@ static void on_signal(int signo, void *data)
 		wait_for_next(t);
 }
 
-/* Download and stay until told to stop, or just once. */
-static int run_loop(const struct paths *p, bool once, const char *channel)
+/* Let mbsync's libsasl find our XOAUTH2 plug-in, installed beside us, for
+ * Gmail. SASL_PATH replaces the usual folder, so name that one too. Without
+ * the plug-in nothing changes. */
+static void add_plugin_folder(void)
 {
-	struct timer t = { .p = p, .lock = -1, .once = once,
+	static const char ours[] = "/../lib/tam-clif/sasl2";
+	const char *usual = getenv("SASL_PATH");
+	char path[PATH_MAX + sizeof ours], *real = NULL, *all = NULL;
+	ssize_t n = readlink("/proc/self/exe", path, PATH_MAX);
+	char *slash;
+
+	if (n <= 0 || n >= PATH_MAX)
+		return;
+	path[n] = '\0';
+	slash = strrchr(path, '/');
+	if (!slash)
+		return;
+	memcpy(slash, ours, sizeof ours);
+	real = realpath(path, NULL);
+	if (!real || strchr(real, ':'))
+		goto out;
+	if (!usual || !*usual)
+		usual = access("/usr/lib64/sasl2", F_OK) == 0 ?
+			"/usr/lib64/sasl2" : "/usr/lib/sasl2";
+	all = malloc(strlen(usual) + strlen(real) + 2);
+	if (!all)
+		goto out;
+	sprintf(all, "%s:%s", usual, real);
+	(void)setenv("SASL_PATH", all, 1);
+out:
+	free(real);
+	free(all);
+}
+
+/* Download and stay until told to stop, or do one thing and end. */
+static int run_loop(const struct paths *p, bool once, bool check,
+		    const char *channel)
+{
+	struct timer t = { .p = p, .lock = -1, .once = once, .check = check,
 			   .channel = channel };
 	int lock = -1, code = 1;
 	sigset_t signals;
 
+	add_plugin_folder();
 	t.loop = tam_loop_new();
 	if (!t.loop)
 		return complain("cannot start");
@@ -407,6 +505,7 @@ static void usage(FILE *out)
 		"       tam-clif-fetch off            stop them\n"
 		"       tam-clif-fetch run            be the timer; stays running\n"
 		"       tam-clif-fetch once [account] download now, all or one\n"
+		"       tam-clif-fetch check account  sign in and list the folders\n"
 		"       tam-clif-fetch status\n"
 		"       tam-clif-fetch --version\n",
 		FETCH_DEFAULT_MINUTES);
@@ -430,7 +529,8 @@ int main(int argc, char **argv)
 			usage(stderr);
 			return 2;
 		}
-	} else if (argc == 3 && strcmp(cmd, "once") == 0) {
+	} else if (argc == 3 && (strcmp(cmd, "once") == 0 ||
+				 strcmp(cmd, "check") == 0)) {
 		channel = argv[2];
 		if (!account_name(channel)) {
 			usage(stderr);
@@ -450,9 +550,11 @@ int main(int argc, char **argv)
 	else if (strcmp(cmd, "off") == 0)
 		code = turn_off(&p);
 	else if (strcmp(cmd, "run") == 0)
-		code = run_loop(&p, false, channel);
+		code = run_loop(&p, false, false, channel);
 	else if (strcmp(cmd, "once") == 0)
-		code = run_loop(&p, true, channel);
+		code = run_loop(&p, true, false, channel);
+	else if (strcmp(cmd, "check") == 0)
+		code = run_loop(&p, true, true, channel);
 	else
 		code = status(&p);
 	paths_free(&p);

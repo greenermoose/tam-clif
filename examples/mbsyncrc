@@ -8,7 +8,10 @@
 # Change: you@gmail.com and you@yahoo.com. Leave out an account you do not
 # have. The name after "tam-ring access" is your [account.NAME] in tam-ring.
 
-# ---- Gmail, with an app password ----
+# ---- Gmail, signed in through your browser ----
+#
+# Download with "tam-clif-fetch once gmail". Run by hand, mbsync does not
+# find the XOAUTH2 plug-in that tam-clif installs.
 
 IMAPAccount gmail
 Host imap.gmail.com
@@ -16,9 +19,8 @@ Port 993
 TLSType IMAPS
 User you@gmail.com
 PassCmd "tam-ring access gmail"
-# For OAuth2 instead, write "AuthMechs XOAUTH2"; it needs the SASL
-# XOAUTH2 plugin.
-AuthMechs LOGIN
+# With an app password instead, write "AuthMechs LOGIN".
+AuthMechs XOAUTH2
 
 IMAPStore gmail-far
 Account gmail

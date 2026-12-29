@@ -3,10 +3,15 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-27, with W42
+Updated: 2026-12-28, with W44
 
 
 STATE
+
+  0.6.5 on dev (W44): Gmail signs in with a token from tam-ring instead of
+  an app password, through our own plug-in for mbsync. "tam-clif-fetch
+  check gmail" tries it without downloading. Not installed, not tried with
+  a real account. Next is Fred's first real sign-in.
 
   0.6.3 on dev (W42): shorter rebuilds. The program is unchanged. Not
   installed.

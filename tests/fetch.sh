@@ -24,10 +24,18 @@ exec 8<>"$work/events" 9<>"$work/gate"
 
 cat > "$work/bin/mbsync" <<'FAKE'
 #!/bin/sh
+if [ "$1" = --list ]; then
+	shift
+	printf 'INBOX\nodd\033name\n'
+fi
 [ "$#" = 1 ] || exit 2
 echo "$1" > "$WORK/channel"
 echo "start $$" > "$WORK/events"
 [ ! -e "$WORK/hold" ] || read -r _ < "$WORK/gate"
+if [ -e "$WORK/leak" ]; then
+	echo "IMAP command 'AUTHENTICATE XOAUTH2 c2VjcmV0dG9rZW4=' returned an error: no" >&2
+	exit 1
+fi
 if [ -e "$WORK/refuse" ]; then
 	printf 'refused\033[31m\nmore\n' >&2
 	exit 1
@@ -140,6 +148,26 @@ quiet "refused account names"
 "$real" once || fail "once for all failed"
 started "all accounts"
 [ "$(cat "$work/channel")" = -a ] || fail "once did not ask for all"
+
+# Listing folders: one account, harmless text, and nothing recorded.
+before=$("$real" status)
+expect "check" "odd?name" "$real" check gmail
+started "check"
+[ "$(cat "$work/channel")" = gmail ] || fail "check asked for another account"
+[ "$before" = "$("$real" status)" ] || fail "check was recorded"
+expect "check needs an account" usage "$real" check
+expect "check refuses options" usage "$real" check -a
+quiet "refused checks"
+
+# Another plug-in's token in mbsync's message is not shown or kept.
+: > "$work/leak"
+for what in check once; do
+	expect "$what: hidden token" "XOAUTH2 ***' returned an error: no" \
+		"$real" "$what" gmail
+	started "$what with a leak"
+done
+expect "recorded without the token" "XOAUTH2 ***' returned" "$real" status
+rm "$work/leak"
 
 # Interrupting a manual download stops mbsync too.
 : > "$work/hold"

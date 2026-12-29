@@ -4,9 +4,10 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.6.4` (branch `dev`)
+- **Current version:** `0.6.5` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
-  (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer).
+  (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer;
+  0.6.5 done: Gmail with a token instead of an app password).
   PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background;
   0.6.4 done: KB26 shared binding format via `libtam-actions` and `--binds`);
   sending comes after
@@ -153,7 +154,8 @@ bare Linux virtual consoles (`TERM=linux`).
 On 2026-12-27 the numbers 0.6.1 (shared footer), 0.6.2 (guide on `g`)
 and 0.6.3 (shorter rebuilds) were used by work outside this table. The
 planned milestones of those numbers need new ones. The guide covers part
-of the planned 0.6.3.
+of the planned 0.6.3. On 2026-12-28 0.6.5 was used for Gmail sign-in with
+a token, so terminal parity needs a new number too.
 
 ### Phase PH07: PGP, patch workflows, and v1.0.0 hardening (0.7.0–0.7.4, 1.0.0) — [P07-hardening.md](plans/P07-hardening.md)
 
