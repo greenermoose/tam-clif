@@ -49,7 +49,13 @@ DOWNLOADING NOW AND THEN
 
   Without a desktop, start it with "tam-clif-fetch run &".
 
-  A download is stopped after 30 minutes and tried again next time. The
+  "once" carries on by itself when the connection is cut, as long as each
+  connection saves new mail, and says how many messages it has so far. It
+  stops when the server refuses. Yahoo ends every connection after five
+  minutes, so a large first download needs many of them. Ctrl+U in tam-clif
+  does the same.
+
+  One connection is stopped after 30 minutes and tried again next time. The
   timer does not count time asleep, so after a suspend the next download
   can be up to one interval away. An mbsync you run by hand does not
   take the timer's lock; mbsync has its own.

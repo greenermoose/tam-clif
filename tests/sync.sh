@@ -219,6 +219,21 @@ if [ -n "$fetch" ]; then
 	"$fetch" status | grep -q '^last download: .* ok$' ||
 		fail "timer download was not recorded"
 
+	# Every connection is cut after two messages: one command gets it all.
+	rm -rf "$HOME/Mail" "$log"
+	mkdir -p "$HOME/Mail"
+	cp "$HOME/.mbsyncrc" "$work/good"
+	awk '/^Tunnel / { sub(" --log ", " --fault drop:FETCH:4 --log ") }
+		{ print }' "$work/good" > "$HOME/.mbsyncrc"
+	"$fetch" once gmail > "$work/out" 2>&1 || fail "cut connections"
+	unchanged "cut connections"
+	grep -q 'carrying on' "$work/out" || fail "no connection was cut"
+	same "cut connections: INBOX" 3 "$(count "$HOME/Mail/gmail")"
+	same "cut connections: Work" 1 "$(count "$HOME/Mail/gmail/.Work")"
+	near="$HOME/Mail/gmail"
+	subjects_once "cut connections"
+	cp "$work/good" "$HOME/.mbsyncrc"
+
 	# "check" signs in, lists the folders, and leaves everything as it was.
 	rm -rf "$HOME/Mail" "$log"
 	mkdir -p "$HOME/Mail"

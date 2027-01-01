@@ -42,6 +42,7 @@ struct timer {
 	int timer_id;
 	int minutes;
 	bool once; /* one download, then end */
+	long saved; /* messages this download saved, over all connections */
 	bool check; /* list the folders and download nothing */
 	const char *channel; /* what mbsync gets: "-a" or an account */
 };
@@ -242,6 +243,43 @@ static void show_folders(const tam_exec_result_t *res)
 	}
 }
 
+/* How many messages mbsync says it saved: the "+N" after "Near:" in the
+ * line it ends with. It counts refused messages too. */
+static long saved_count(const tam_exec_result_t *res)
+{
+	const char *s = res->stdout_buf, *last = NULL;
+	long n;
+
+	while (s && (s = strstr(s, "Near: +")))
+		last = s += sizeof "Near: +" - 1;
+	n = last ? strtol(last, NULL, 10) : 0;
+	return n > 0 && n < LONG_MAX ? n : 0;
+}
+
+/* The server answered and said no, so asking again at once is wrong. */
+static bool refused(const tam_exec_result_t *res)
+{
+	const char *err = res->stderr_buf ? res->stderr_buf : "";
+
+	return strstr(err, "returned an error") || strstr(err, "[LIMIT]");
+}
+
+/* The connection ended part way. Yahoo ends each one after five minutes, in
+ * the middle of a message, so mbsync may call it a protocol error. */
+static bool cut_off(const tam_exec_result_t *res)
+{
+	const char *s = res->stderr_buf;
+
+	if (res->error || res->timed_out || res->truncated || refused(res))
+		return false;
+	for (; s && *s; s = strchr(s, '\n'), s = s ? s + 1 : NULL) {
+		if (strncmp(s, "IMAP error: ", 12) == 0 ||
+		    strncmp(s, "Socket error", 12) == 0)
+			return true;
+	}
+	return false;
+}
+
 static void report(struct timer *t, const tam_exec_result_t *res)
 {
 	if (t->check)
@@ -251,6 +289,7 @@ static void report(struct timer *t, const tam_exec_result_t *res)
 }
 
 static void start_download(struct timer *t);
+static void start_mbsync(struct timer *t);
 
 static bool on_time(void *data)
 {
@@ -290,18 +329,46 @@ static void on_downloaded(tam_exec_result_t *res, void *data)
 	struct timer *t = data;
 	tam_exec_proc_t *proc = t->proc;
 	int code = res->exit_code < 0 ? 1 : res->exit_code;
+	bool counted = t->once && !t->check && !refused(res);
+	long now = counted ? saved_count(res) : 0;
 
-	report(t, res);
 	t->proc = NULL;
-	download_over(t, code);
+	t->saved += now;
+	/* Only while each connection brings new mail, so this ends. */
+	if (now && code && cut_off(res)) {
+		printf("%ld messages so far; the connection ended, "
+		       "carrying on\n", t->saved);
+		fflush(stdout);
+		start_mbsync(t);
+	} else {
+		if (t->saved) {
+			printf("%ld messages downloaded\n", t->saved);
+			fflush(stdout);
+		}
+		report(t, res);
+		download_over(t, code);
+	}
 	tam_exec_finish(proc);
+}
+
+/* With the download lock held. */
+static void start_mbsync(struct timer *t)
+{
+	tam_exec_opts_t opts = { .timeout_ms = FETCH_DEADLINE_MS,
+				 .max_output = FETCH_MAX_OUTPUT };
+	const char *const get[] = { "mbsync", t->channel, NULL };
+	const char *const list[] = { "mbsync", "--list", t->channel, NULL };
+
+	t->proc = tam_exec_start(t->loop, t->check ? list : get, &opts,
+				 on_downloaded, t);
+	if (!t->proc) {
+		report(t, NULL);
+		download_over(t, 1);
+	}
 }
 
 static void start_download(struct timer *t)
 {
-	tam_exec_opts_t opts = { .timeout_ms = FETCH_DEADLINE_MS,
-				 .max_output = FETCH_MAX_OUTPUT };
-
 	t->lock = lock_take(t->p->download_lock);
 	if (t->lock < 0) {
 		bool busy = lock_is_taken();
@@ -317,14 +384,7 @@ static void start_download(struct timer *t)
 			wait_for_next(t); /* someone else is downloading */
 		return;
 	}
-	const char *const get[] = { "mbsync", t->channel, NULL };
-	const char *const list[] = { "mbsync", "--list", t->channel, NULL };
-	t->proc = tam_exec_start(t->loop, t->check ? list : get, &opts,
-				 on_downloaded, t);
-	if (!t->proc) {
-		report(t, NULL);
-		download_over(t, 1);
-	}
+	start_mbsync(t);
 }
 
 /* "on" and "off" send SIGHUP to say the settings changed. Any signal ends a

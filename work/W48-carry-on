@@ -1,0 +1,48 @@
+W48 CARRY ON AFTER A CUT CONNECTION (0.6.9)
+
+Date: 2027-01-01
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred: "Yes, make the change to tam-clif-fetch and install it"
+
+WHAT FRED TESTED
+
+  The settings of 0.6.8 in his own ~/.mbsyncrc, with Yahoo's server for
+  downloads, export.imap.mail.yahoo.com. Two runs of "tam-clif-fetch once
+  yahoo" saved 408 and 421 messages. Nothing was refused. Each ended with
+  "IMAP error: unexpected tag" and a scrap of a message.
+
+FOUND
+
+  - All three of Fred's runs ended five minutes after they connected, by
+    file times. Yahoo seems to end every connection then. The two longer
+    runs saved the same amount to within 3 percent.
+  - mbsync counts refused messages in its "Near: +N".
+
+DONE
+
+  - "tam-clif-fetch once" starts mbsync again after a cut connection that
+    saved mail, and shows the count so far. It stops when a connection
+    saves nothing, or when the server refuses or names a limit.
+  - The timer is unchanged: it tries again at its next turn.
+
+WENT WRONG
+
+  - The first version of the new test read several lines from a pipe at
+    once and lost count. It counts in a file now.
+
+CHECKED
+
+  - tests/fetch.sh: carrying on, a cut without mail, a refusal, a limit,
+    another fault, and stopping it after it carried on.
+  - tests/sync.sh: the real mbsync, with every connection cut, gets all
+    mail once with one command.
+  - make check and make sanitize on Arch.
+
+NOT CHECKED
+
+  - Yahoo itself. Only Fred signs in.

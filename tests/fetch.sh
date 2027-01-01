@@ -30,6 +30,15 @@ if [ "$1" = --list ]; then
 fi
 [ "$#" = 1 ] || exit 2
 echo "$1" > "$WORK/channel"
+if [ -s "$WORK/cuts" ]; then # one line per connection: saved, message
+	echo start >> "$WORK/starts"
+	read -r saved message < "$WORK/cuts"
+	sed -i 1d "$WORK/cuts"
+	echo "Channels: 1    Boxes: 1    Far: +0 *0 #0 -0    Near: +$saved *0 #0 -0"
+	[ -n "$message" ] || exit 0
+	echo "$message" >&2
+	exit 1
+fi
 echo "start $$" > "$WORK/events"
 [ ! -e "$WORK/hold" ] || read -r _ < "$WORK/gate"
 if [ -e "$WORK/leak" ]; then
@@ -168,6 +177,63 @@ for what in check once; do
 done
 expect "recorded without the token" "XOAUTH2 ***' returned" "$real" status
 rm "$work/leak"
+
+# A cut connection: carry on while each one brings mail.
+cuts() { # what, exit status, starts, wanted text; connections on stdin
+	cat > "$work/cuts"
+	: > "$work/starts"
+	code=0
+	out=$("$real" once yahoo 2>&1) || code=$?
+	[ "$code" = "$2" ] || fail "$1: ended with $code: $out"
+	n=$(wc -l < "$work/starts")
+	[ "$n" -eq "$3" ] || fail "$1: $n connections instead of $3"
+	case $out in
+	*"$4"*) ;;
+	*) fail "$1: wanted '$4', got '$out'" ;;
+	esac
+	: > "$work/cuts"
+}
+cuts "carry on" 0 3 "420 messages downloaded" <<'END'
+408 IMAP error: unexpected tag p143--
+10 Socket error: secure read from imap.example.org: unexpected EOF
+2
+END
+expect "carry on, record" " ok" "$real" status
+cuts "nothing saved" 1 2 "failed (1): IMAP error: unexpected EOF" <<'END'
+7 IMAP error: unexpected EOF from server
+0 IMAP error: unexpected EOF from server
+9
+END
+cuts "refused" 1 1 "returned an error: [UNAVAILABLE]" <<'END'
+84 IMAP command 'UID FETCH 1' returned an error: [UNAVAILABLE] later
+9
+END
+cuts "over a limit" 1 1 "[LIMIT]" <<'END'
+84 IMAP error: unexpected BYE response: [LIMIT] Rate limit hit.
+9
+END
+cuts "another fault" 1 1 "cannot be opened" <<'END'
+84 Error: channel yahoo: near side box a.b cannot be opened.
+9
+END
+
+# Stopping it after it carried on stops it for good.
+echo "5 IMAP error: unexpected EOF from server" > "$work/cuts"
+: > "$work/hold"
+"$real" once yahoo > "$work/out" &
+timer=$!
+started "after the cut" # the second connection, held
+grep -q '^5 messages so far' "$work/out" || fail "the count was not shown"
+kill -TERM "$timer"
+code=0
+wait "$timer" || code=$?
+timer=
+[ "$code" = 143 ] || fail "stopped after carrying on, ended with $code"
+if kill -0 "$fake" 2>/dev/null; then
+	fail "mbsync outlived a download that had carried on"
+fi
+rm "$work/hold"
+quiet "stopped after carrying on"
 
 # Interrupting a manual download stops mbsync too.
 : > "$work/hold"

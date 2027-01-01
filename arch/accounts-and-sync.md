@@ -68,6 +68,15 @@ Another Yahoo user was still
 [cut off with it](https://sourceforge.net/p/isync/bugs/87/), so a large
 mailbox may take several runs.
 
+Yahoo also ended every connection after five minutes, in the middle of a
+message, which `mbsync` reports as `IMAP error: unexpected tag` and a scrap
+of the message. About 415 messages arrived each time. `tam-clif-fetch once`
+(0.6.9) therefore starts `mbsync` again when all of these hold: it lost the
+connection, it saved new mail, and the server refused nothing. Each new
+connection needs new mail from the last one, so this always ends.
+`mbsync` counts refused messages as saved, so a refusal is looked for in
+its messages and not in its count.
+
 ## The pipeline
 
 ```

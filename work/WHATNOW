@@ -3,10 +3,14 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W47
+Updated: 2027-01-01, with W48
 
 
 STATE
+
+  0.6.9 on dev (W48): "tam-clif-fetch once" carries on by itself when the
+  connection is cut, as Yahoo does every five minutes. Fred has 913 of
+  about 9,100 messages in his Yahoo inbox. Next is his run with it.
 
   0.6.8 on dev (W47): the example mbsync settings go back for mail the
   server refused, and ask Yahoo for one message at a time. The program is
@@ -99,8 +103,8 @@ NEXT
 
 WAITING FOR FRED
 
-  Run "tam-clif-fetch once yahoo" again, more than once if Yahoo cuts it
-  off, and read the mail in tam-clif.
+  Run "tam-clif-fetch once yahoo" and leave it until it ends, then read
+  the mail in tam-clif.
 
   Try 0.5.2: sh playpen/try.sh, c for a blank draft, a /etc/hostname
   to attach, d to peel it with its name in the status line, p to
