@@ -1,0 +1,30 @@
+W49 HYLKI IDEAS AND ROADMAP
+
+Date: 2027-01-01
+AI harness: codex 0.180.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred (excerpt): "We just added hylki. See if it has any good ideas."
+  Fred: "1 An editable Outbox should be required.
+  2 Yes, conversations that include Sent and Archive should be before 1.0.0.
+  3 I would like a unified Inbox, but that can happen after Outbox, Sent, and Archive."
+
+DONE
+
+  - Checked Hylki's feature list and release notes. Applied the sender
+    identity, send recovery, threading and provider testing ideas.
+  - Reconciled milestones through 0.6.9 and recorded the 1.0.0
+    requirements and unified Inbox sequencing.
+  - Checked local links, unique milestone numbers and git diff --check.
+
+FAILED
+
+  - The session-start helper did not recognize tam-clif. Used Git
+    and the existing handoff to verify current work.
+
+HANDOFF
+
+  Review the proposed marks and moves trial and first interactive send.
+  The Outbox and cross-folder conversations are required for 1.0.0.

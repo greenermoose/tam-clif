@@ -5,7 +5,7 @@ judges them against tam-clif's settled constraints (pure C17, `libtam`
 only, local-first Maildir, no in-process network, `TERM=linux` parity).
 This is the place to start when looking for things to borrow.
 
-## Scope and method (updated 2026-12-19)
+## Scope and method (updated 2027-01-01)
 
 - Covers **all 134 programs** in
   `linux-email-programs-2026-12-19.csv`, reported in detail in
@@ -14,8 +14,9 @@ This is the place to start when looking for things to borrow.
   25 sync/fetch/filter/send, 23 maildir-tools/addressbook,
   8 crypto/privacy, and 8 GUI-boundary rows. Each has its own
   `ideas/<name>.md` file; the index at the end links them all.
-- `omamail.md` is not in the 134 (desktop/AI client, not a terminal
-  MUA) and stays for its security and parsing ideas.
+- The December catalogue has two supplemental desktop studies,
+  [Omamail](omamail.md) and [Hylki](https://github.com/hyprlab/hylki).
+  Hylki was reviewed at documentation and release-note depth.
 - **Evidence depth, honestly stated.** The 2026-12-19 artwork is
   primary-docs depth (project site, README, manpages, repo metadata),
   upgraded from the 2026-11-29 starter notes — not a source read of
@@ -24,11 +25,9 @@ This is the place to start when looking for things to borrow.
   no public repo. Per-file Notes repeat the flag. An `adopt` still
   requires a source check (and `UPSTREAM.md` recording if code is
   taken) before it becomes code, per README-ideas.
-- The earlier synthesis spoke of P2–P7 as future work. The roadmap
-  has moved: **PH02–PH04 are done, PH05 is in progress** (0.5.4
-  msmtp/tam-ring submission is next), and only **PH06 and PH07**
-  remain planned. This synthesis therefore separates what already
-  landed from what is still open, instead of re-proposing it.
+- PH01–PH04 are done. PH05 and PH06 are in progress at 0.6.9.
+  The [roadmap](../ROADMAP.md) gives proposed numbers to the remaining
+  work and the new candidate phases.
 
 ## Already landed — do not re-propose
 
@@ -56,11 +55,11 @@ PH05 in part); per-project files keep them for provenance.
   instead of an embedded terminal or composer. (aerc avoided,
   mblaze/meli/nmail/Mutt all delegate editing)
 - **Intent-based actions with context guards** and the universal
-  key map landed in PH04; `binds.ini` itself is PH06 work.
+  key map landed in PH04. Shared bindings landed in 0.6.4.
 
 ## Best remaining ideas, by phase
 
-### PH05 remaining (0.5.4–0.5.5: submission)
+### PH05 remaining (proposed 0.6.11 submission)
 
 - **Submit through `msmtp`/sendmail with secrets off `argv` —
   `adopt` (already decided).** `tam-ring access <account>` hands
@@ -75,10 +74,10 @@ PH05 in part); per-project files keep them for provenance.
   (Alpine roles, NeoMutt account hooks)
 - **Provider setup help stays a helper, not core.** nmail's
   address-driven wizard and Himalaya's autodiscovery are the model
-  for optional setup assets (full assets are PH06.6). (nmail,
+  for optional setup assets (full assets are proposed for 0.6.12). (nmail,
   himalaya)
 
-### PH06 (async, ex-commands, keybinds, parity — planned)
+### PH06 (async, ex-commands, keybinds, parity — in progress)
 
 - **Never block the UI.** Non-blocking event loop pairing input
   with child pipes; `Ctrl+U` sync, async filters/sends, cancel,
@@ -94,7 +93,7 @@ PH05 in part); per-project files keep them for provenance.
   always-visible command list, Elm/MM context help and completion,
   tuimail's `--demo` fake-mail mode and setup diagnostics.
   (alpine, elm, mm, tuimail) — the single best beginner affordance
-  in this survey, now PH06.3.
+  in this survey, with remaining coverage proposed for 0.6.14.
 - **Per-account tabs with isolated state** (folder, cursor, search,
   draft, sync status). (aerc, meli; nmail shows the simpler
   single-account trade-off)
@@ -121,6 +120,38 @@ PH05 in part); per-project files keep them for provenance.
   edge cases, fuzz corpus, cold-start and large-Maildir numbers
   actually measured. (omamail; PH07.4)
 - **Read-only mbox viewer last**, actions hidden there. (PH07.3)
+
+## What Hylki adds
+
+The [Hylki feature list](https://github.com/hyprlab/hylki/blob/main/docs/FEATURES.md)
+and [v2.4.0 release notes](https://github.com/hyprlab/hylki/releases/tag/v2.4.0)
+support the design review. No source audit or runtime verification was
+performed.
+
+- **Visible sender and route — proposed for 0.6.11.** Hylki makes
+  aliases explicit. Alpine roles and NeoMutt hooks already point in
+  that direction. Confirm the configured identity with the first
+  interactive send. Per-alias routes and plus-address matching remain
+  open in [P05](../plans/P05-compose-and-send.md).
+- **Failure recovery belongs in the first send path.** Keep the draft
+  recoverable and distinguish uncertain SMTP delivery from a failed
+  Sent copy. An editable Outbox is required for 1.0.0. Pre-dispatch
+  Undo Send has its own proposed milestone in [P15](../plans/P15-outbox-and-local-views.md).
+  Scheduling and automatic retry need a dispatcher and explicit policy.
+- **Show Sent and Archive replies in the same conversation.** This is
+  a useful extension of the existing JWZ threads. P15 proposes it
+  within one account, followed by a unified Inbox and named searches
+  built on P04's virtual views and notmuch/alot's query model. Start
+  with local headers and flags. Provider tag sync stays open.
+- **Turn server quirks into test cases.** The release notes describe
+  incomplete moves and deletion-related mail loss. Alongside the
+  Yahoo download failures tam-clif has already seen, this supports
+  exercising interrupted and rejected writes before enabling two-way
+  sync. See proposed 0.6.10 in [P06](../plans/P06-async-and-commands.md).
+- **Keep open** manual-only filing rules with a stop rule. Reader
+  privacy also belongs in the hardening fixtures. Built-in groupware,
+  GOA, new protocol engines and automatic remote-content fetches are
+  outside the roadmap.
 
 ## Cross-cutting lessons (no phase owns them yet)
 
@@ -199,19 +230,19 @@ PH05 in part); per-project files keep them for provenance.
   authorize` once + `tam-ring access` per use. See
   `arch/accounts-and-sync.md`.
 
-## Open questions for Fred (carried, not decided here)
+## Fred’s 1.0.0 decisions and remaining questions
 
-From `linux-email-programs-research-2026-12-19.md`, unchanged by
-writing these reports: search-first vs folder-first UI; whether
-the mail component owns any network job and whether a queued
-outbox is required; native IMAP/JMAP behind a feature gate vs
-Maildir-only; tag sync in v1 scope or local-only; Autocrypt in v1
+On 2027-01-01 Fred made the editable Outbox and conversations
+spanning Inbox, Sent and Archive requirements for 1.0.0. The
+unified Inbox follows both. See [P15](../plans/P15-outbox-and-local-views.md).
+
+Earlier open questions include local tags and their persistence, Autocrypt in v1
 or deferred; Lua seam depth; agent/script grants and confirmation;
 old-hardware budget numbers and the rescue-mailer question;
 harvest-only address book vs vdir from the start; patch workflow
 first-class vs threading-plus-pipes.
 
-## Per-program index (134 catalogue programs + omamail)
+## Per-program index (134 catalogue programs + Hylki and Omamail)
 
 - [abook](abook.md) — `maildir-tools-addressbook`
 - [aerc](aerc.md) — `terminal-mua`
@@ -256,6 +287,7 @@ first-class vs threading-plus-pipes.
 - [himalaya-tui](himalaya-tui.md) — `terminal-mua`
 - [himalaya-vim](himalaya-vim.md) — `editor-embedded`
 - [Himalaya](himalaya.md) — `terminal-mua`
+- [Hylki](https://github.com/hyprlab/hylki) — supplemental desktop review
 - [Hypermail](hypermail.md) — `maildir-tools-addressbook`
 - [imap-backup](imap-backup.md) — `sync-fetch-filter-send`
 - [imapfilter](imapfilter.md) — `sync-fetch-filter-send`

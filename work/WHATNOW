@@ -3,7 +3,7 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-01, with W48
+Updated: 2027-01-01, with W49
 
 
 STATE
@@ -93,12 +93,12 @@ STATE
 
 NEXT
 
-  1. Security review of download-only mail (tam-ring and tam-clif).
-  2. Later, sending in plans/P05-compose-and-send.md: submission through
-     tam_exec (msmtp/sendmail), tam-ring access <account> with
-     secrets off argv, bounded stderr, one-line failure status,
-     copy_to_sent, and mock end-to-end send tests. Revalidate
-     attachment existence and the 5 MiB total at send time.
+  1. Continue the download-only trial. The security review is reviews/R1.
+  2. See ROADMAP.md for the proposed marks-and-moves trial (0.6.10),
+     then first interactive sending (0.6.11). Test on synthetic mail.
+  3. Before 1.0.0, build the editable Outbox and conversations across
+     Inbox, Sent and Archive. Build the unified Inbox after both.
+     See plans/P15-outbox-and-local-views.md.
 
 
 WAITING FOR FRED
@@ -121,7 +121,7 @@ WATCH OUT
     mbsync, msmtp and tam-ring.
   - Keep the reserved Alt bindings free (keys/keybindings.md).
   - Every code change bumps VERSION in the same commit.
-  - binds.ini stays unprobed until P6.
+  - Shared action bindings landed in 0.6.4 (W43).
   - V cycles views only in [messages] with the pager closed; the
     view resets to all on mailbox switch while the folder filter
     persists across folders.
@@ -154,11 +154,11 @@ WATCH OUT
     overrides (thread_toggles) live on clif_state, and the cursor
     always resolves by key.
   - INI values arrive trimmed: a trailing space in quote_prefix
-    does not survive (default "> " unaffected). Sending comes
-    after 0.6.0; From is the account id until submission validates it.
+    does not survive (default "> " unaffected). From is the account
+    id until submission validates it.
   - Focusing CLIF_PANE_PROMPT enters CLIF_CTX_PROMPT only while
     typing; otherwise Tab cycles out cleanly. Tab during typing is
-    refused (completion arrives in 0.6.2).
+    refused (completion is proposed for 0.6.13).
   - \ searches backward and ? stays unbound (Fred's 0.4.2 call).
   - Filter commands refuse shell metacharacters at config time; %1 is
     one argv element, never interpolated into a shell string.

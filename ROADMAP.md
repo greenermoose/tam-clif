@@ -10,9 +10,8 @@ bare Linux virtual consoles (`TERM=linux`).
   0.6.5 done: Gmail with a token instead of an app password;
   0.6.8 done: a download goes back for mail the server refused;
   0.6.9 done: a download carries on after a cut connection).
-  PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background;
-  0.6.4 done: KB26 shared binding format via `libtam-actions` and `--binds`);
-  sending comes after
+  PH06 in progress (0.6.0 background downloads and filters,
+  0.6.4 shared bindings, 0.6.6 shared guide).
 - **Versioning:** Semantic versioning. Before `1.0.0`, the minor marks a
   phase and the patch a milestone inside it. `1.0.0` is the daily-driver
   release.
@@ -31,9 +30,11 @@ bare Linux virtual consoles (`TERM=linux`).
 | **PH02** | 0.2.0–0.2.5 | Maildir/Maildir++ scanner, RFC 5322 parser, safe raw-source records, message list MVP | [P02-maildir-mvp.md](plans/P02-maildir-mvp.md) | Done |
 | **PH03** | 0.3.0–0.3.3 | Recursive MIME parser, embedded pager, safe `[filters]` pipeline, attachments | [P03-mime-and-filters.md](plans/P03-mime-and-filters.md) | Done |
 | **PH04** | 0.4.0–0.4.4 | JWZ threading, incremental search/filtering, stable identity, mailbox actions | [P04-threading-and-search.md](plans/P04-threading-and-search.md) | Done |
-| **PH05** | 0.5.0–0.5.8, sending later | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
-| **PH06** | 0.6.0–0.6.6 | Async workers, `:` ex-commands, shared bindings (`libtam-actions`), intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | In progress |
+| **PH05** | 0.5.0–0.5.9, proposed 0.6.11 | Compose/reply/forward templates, `$EDITOR` handoff, `msmtp` + `tam-ring` | [P05-compose-and-send.md](plans/P05-compose-and-send.md) | In progress |
+| **PH06** | 0.6.0–0.6.16 | Async workers, `:` ex-commands, shared bindings (`libtam-actions`), intent dispatch, terminal parity | [P06-async-and-commands.md](plans/P06-async-and-commands.md) | In progress |
 | **PH07** | 0.7.0–0.7.4, 1.0.0 | PGP/MIME via `gpg`, git-patch workflow, read-only `mbox`, fuzzing and hardening | [P07-hardening.md](plans/P07-hardening.md) | Planned |
+| **PH08** | 0.8.0–0.8.1 | Recoverable Outbox and optional Undo Send | [P15](plans/P15-outbox-and-local-views.md) | Proposed |
+| **PH09** | 0.9.0–0.9.2 | Cross-folder conversations, unified Inbox, saved local searches | [P15](plans/P15-outbox-and-local-views.md) | Proposed |
 
 ## Decided
 
@@ -51,8 +52,8 @@ bare Linux virtual consoles (`TERM=linux`).
   the core binary.
 - **Existing tools move the mail (2026-11-29):** `mbsync` (Arch `isync`)
   downloads and syncs both ways, `msmtp` sends, and `tam-ring access`
-  supplies every credential. A systemd user timer runs `mbsync -a`, and
-  `Ctrl+U` syncs the current account on demand. No IMAP IDLE daemon.
+  supplies credentials. The opt-in `tam-clif-fetch` timer runs `mbsync -a`,
+  and `Ctrl+U` syncs the current account on demand. No IMAP IDLE daemon.
   Rejected: our own IMAP code, OfflineIMAP, and download-only
   getmail/fetchmail. Design and provider notes:
   [arch/accounts-and-sync.md](arch/accounts-and-sync.md).
@@ -124,7 +125,7 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.4.3** | Multi-select and undoable Maildir actions: `v`, `Ctrl+A`, read/unread, flag, archive, move and trash through atomic renames and an undo stack | Done |
 | **0.4.4** | Sidebar and virtual mailboxes: folder search-by-name, built-in virtual views and stable focus across rescans, with no notmuch/Xapian/SQLite dependency | Done |
 
-### Phase PH05: Composition, templates, and sending (0.5.0–0.5.8, sending later) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
+### Phase PH05: Composition, templates, and sending (0.5.0–0.5.9, proposed 0.6.11) — [P05-compose-and-send.md](plans/P05-compose-and-send.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -138,28 +139,33 @@ bare Linux virtual consoles (`TERM=linux`).
 | **0.5.7** | A made-up IMAP and SMTP server for tests, with faults on request and a log of every command ([README](tests/mail-server/README-mail-server)) | Done |
 | **0.5.8** | Download-only `mbsync` setup for Gmail and Yahoo, tested against the made-up server ([examples](examples/README-examples)) | Done |
 | **0.5.9** | `tam-clif-fetch`, a download timer that needs no systemd; off until turned on | Done |
-| **After 0.6.0** | Submission through `msmtp`/sendmail via `tam_exec`, `tam-ring access <account>` with secrets off `argv`, bounded stderr, `copy_to_sent` and mock end-to-end send tests | Planned |
+| **0.6.11** | First interactive submission via `msmtp` and `tam-ring`, with a visible configured sender, recoverable drafts, and separate Sent-copy status | Proposed |
 | **Not settled** | Sendmail-compatible noninteractive path using the same sanitizer and credential core, so a script or cron invocation follows the same rules as the TUI | Planned |
 
-### Phase PH06: Async workers, ex-commands, and keybinds (0.6.0–0.6.6) — [P06-async-and-commands.md](plans/P06-async-and-commands.md)
+### Phase PH06: Async workers, ex-commands, and keybinds (0.6.0–0.6.16) — [P06-async-and-commands.md](plans/P06-async-and-commands.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.6.0** | Non-blocking event loop: integrate `tam_tty` input with `tam_loop`/poll, timers and child watchers, `Ctrl+U` sync, async filters, `Ctrl+\` cancel, bounded pipes and clean child reaping; sends join this loop when built | Done |
-| **0.6.1** | Shared binding format (KB26): strict context sections, physical key names, `unbind`, Meta and reserved-chord rejection, tam-keys-compatible format and mapping to the PH04 intent table | Planned |
-| **0.6.2** | `:` ex-command bar: verb/object/flag grammar, history, tab completion and the documented commands, each guarded by the active context | Planned |
-| **0.6.3** | On-screen help bar and `Ctrl+G` contextual guidance, accurate in every context and checked against the VT key collisions list | Planned |
-| **0.6.4** | Multi-account tabs and isolation: `Alt+1`–`Alt+0`, `Alt+P`/`Alt+N`, independent folder, cursor, search and draft state, per-account sync status | Planned |
-| **0.6.5** | Terminal parity completion: `NO_COLOR`, ASCII-only mode, synchronized output, 256/truecolor and conditional OSC-8/OSC-52 on a modern-terminal versus `TERM=linux` matrix | Planned |
-| **0.6.6** | Sync setup assets: provider template blocks for `.mbsyncrc`, `msmtprc` and `accounts.ini`, systemd user timer/service units, and distinct transient versus credential-failure reports | Planned |
+| **0.6.1** | Shared footer | Done |
+| **0.6.2** | Open the guide with `g` or `Ctrl+G` | Done |
+| **0.6.3** | Shorter rebuilds | Done |
+| **0.6.4** | Shared bindings format and `--binds` (KB26) | Done |
+| **0.6.5** | Gmail token sign-in with a download-free check | Done |
+| **0.6.6** | Open the shared guide with `Meta+G` | Done |
+| **0.6.7** | Honor the requested libtam build paths | Done |
+| **0.6.8** | Fetch previously refused messages | Done |
+| **0.6.9** | Resume downloads after a cut connection when progress was made | Done |
+| **0.6.10** | Prove opt-in sync of marks and moves with a fake server and keep the download-only profile as the default example | Proposed |
+| **0.6.12** | Provider setup templates and actionable credential, temporary and unsupported-operation reports | Proposed |
+| **0.6.13** | Context-guarded ex-commands with history and completion | Proposed |
+| **0.6.14** | Complete and audit contextual help across screens | Proposed |
+| **0.6.15** | Isolated multi-account tabs and per-account sync status | Proposed |
+| **0.6.16** | Terminal parity audit on modern terminals and Linux VTs | Proposed |
 
-On 2026-12-27 the numbers 0.6.1 (shared footer), 0.6.2 (guide on `g`)
-and 0.6.3 (shorter rebuilds) were used by work outside this table. The
-planned milestones of those numbers need new ones. The guide covers part
-of the planned 0.6.3. On 2026-12-28 0.6.5 was used for Gmail sign-in with
-a token, so terminal parity needs a new number too.
+0.6.11 is tracked in PH05. These are tam-clif component versions.
 
-### Phase PH07: PGP, patch workflows, and v1.0.0 hardening (0.7.0–0.7.4, 1.0.0) — [P07-hardening.md](plans/P07-hardening.md)
+### Phase PH07: PGP, patch workflows, and hardening (0.7.0–0.7.4) — [P07-hardening.md](plans/P07-hardening.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
@@ -168,6 +174,26 @@ a token, so terminal parity needs a new number too.
 | **0.7.2** | Git patch workflow: `:pipe git am`, `:pipe git apply --check`, diff-color via filters and bounded output from the child process | Planned |
 | **0.7.3** | Read-only `mbox` viewer for archives; send and move actions hidden for that view. The full provider capability model remains an open point | Planned |
 | **0.7.4** | Fuzz and sanitizer corpus: RFC 5322, MIME and Maildir seeds, adversarial CRLF/charset/attachment/MIME fixtures, cold-start and large-Maildir benchmarks recorded | Planned |
+
+### Proposed PH08 and PH09 — [P15](plans/P15-outbox-and-local-views.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.8.0** | Inspectable, editable Outbox with manual retry and an explicit unknown-delivery state | Required for 1.0.0 |
+| **0.8.1** | Optional Undo Send before submission starts | Proposed |
+| **0.9.0** | Account-scoped conversations spanning Inbox, Sent and Archive | Required for 1.0.0 |
+| **0.9.1** | Unified Inbox over configured local accounts | After Outbox and cross-folder conversations |
+| **0.9.2** | Saved local searches with progressive results and unread counts | Proposed |
+
+Fred confirmed on 2027-01-01 that 1.0.0 requires the editable Outbox
+and conversations spanning Inbox, Sent and Archive. Build the unified
+Inbox after both. Its placement relative to 1.0.0 and the other P15
+milestones is open. Version numbers are provisional.
+
+### Daily-driver release — [P07](plans/P07-hardening.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
 | **1.0.0** | Daily-driver release: no new features, fixes from the corpus, final optional-tool documentation and Fred's acceptance of daily use | Planned |
 
 ## Out of scope
@@ -186,8 +212,8 @@ a token, so terminal parity needs a new number too.
 
 ## Keyboard slice · [P06](plans/P06-async-and-commands.md)
 
-0.6.1 is KB26. It follows this repository's own 0.5.x and 0.6.0 work, which
-continues in the meantime.
+KB26 landed in 0.6.4. The remaining help and terminal checks are
+proposed for 0.6.14 and 0.6.16.
 
 ## How a milestone is done
 

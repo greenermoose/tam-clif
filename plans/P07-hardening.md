@@ -33,10 +33,13 @@ Production-ready daily-driver terminal mail client for Tamlinux.
   - Fuzz/sanitizer coverage on RFC 5322, MIME and Maildir parsers plus
     published cold-start and large-Maildir benchmarks.
   - Adversarial fixtures for CRLF, charset, attachment and MIME edge
-    cases. (omamail #5)
+    cases. Include remote images and tracking URLs. Verify default
+    read paths make no remote requests. (omamail #5, Hylki)
 - **1.0.0:**
-  - No new features: fixes from the corpus, final documentation and
-    daily-driver acceptance.
+  - Fixes from the corpus, final documentation and daily-driver
+    acceptance. Complete the editable Outbox and conversations spanning
+    Inbox, Sent and Archive in [P15](P15-outbox-and-local-views.md), then
+    repeat regression checks.
   - Optional external tools are documented and never required for core
     use; `notmuch`, SQLite and Xapian never become hard dependencies.
     (notmuch, alot, Sup, meli #5)
@@ -60,8 +63,9 @@ Production-ready daily-driver terminal mail client for Tamlinux.
   actions do not appear in that view.
 - **0.7.4:** full unit, fuzz and sanitizer suites pass; adversarial
   fixtures and benchmarks are recorded in the repository.
-- **1.0.0:** optional external tools are documented and never required
-  for core use; Fred accepts daily use.
+- **1.0.0:** the editable Outbox and cross-folder conversation acceptance
+  checks in P15 pass. Optional external tools are documented and never
+  required for core use. Fred accepts daily use.
 
 ## Dependencies
 

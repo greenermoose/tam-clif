@@ -1,7 +1,7 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.7 done; sending waits until after 0.6.0
-- **Versions:** 0.5.0–0.5.7; sending takes the next free number after 0.6.0
+- **Status:** 0.5.9 done; first interactive submission proposed for 0.6.11
+- **Versions:** 0.5.0–0.5.9 and proposed 0.6.11
 
 ## Goal
 
@@ -32,7 +32,7 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - A made-up IMAP and SMTP server for tests, so download, marks and
     sending can be tested without a real account
     ([README](../tests/mail-server/README-mail-server)).
-- **Sending, after 0.6.0** (was 0.5.7; Tamlinux 0.9 puts download first):
+- **0.6.11 (proposed, after the 0.6.10 marks and moves trial):**
   - Outgoing submission via `tam_exec` (`msmtp`/`sendmail`) paired with
     `tam-ring access <account>` for OAuth2 credentials or app passwords.
   - Secrets via password command or `tam-ring`; never on `argv`, in logs,
@@ -40,11 +40,16 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - Bounded `msmtp` stderr, one-line status per failure and
     `copy_to_sent` behavior from `accounts.ini`
     ([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)).
-- **Not settled** (was 0.5.8; the Tamlinux 0.9 goals say no script can
-  send mail, so the work on sending must correct this):
-  - Sendmail-compatible submission so scripts and cron can use the same
-    sanitizer, credential path and status reporting as the TUI.
-    (s-nail #1)
+  - Show the configured From and submission account at confirmation.
+    Resolve sender, credential reference and Sent destination together.
+    Preserve that identity through draft reopen. If a selected identity
+    is unavailable, require a new explicit choice before sending.
+    Hylki extends the roles and account hooks found in Alpine and NeoMutt.
+  - Save a recoverable draft before starting the background send. Keep
+    it on a definite failure. Surface uncertain delivery if the child
+    stops after submission may have started. If submission succeeds
+    and the Sent copy fails, report both outcomes and offer to repair
+    the copy without sending again.
 
 ## Acceptance
 
@@ -57,11 +62,12 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   unsafe attachment paths never reach submission.
 - **0.5.7:** the server's own tests pass, and the real `mbsync` syncs with it
   both ways and one way.
-- **Sending:** end-to-end compose/reply/draft/send tests pass against a mock
-  submission script; secrets do not appear in `argv`, logs or config.
-- **Not settled:** a noninteractive sendmail-style invocation uses the same mock
-  path and reports success or credential failure the same way. Fred tries
-  the build before the phase is done.
+- **0.6.11:** mock submission covers draft reopen, account switches,
+  credential failure, timeout after possible acceptance, and Sent-copy
+  failure after successful submission. Check that identity and transport
+  agree, recovery never silently resubmits, and captured arguments and
+  diagnostics contain no secret.
+  Fred tries the build before the phase is done.
 
 ## Dependencies
 
@@ -77,6 +83,12 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   before code lands.
 
 ## Open points
+
+- Script and cron submission would need a separate decision on send
+  permissions. The first milestone is interactive. (s-nail #1)
+- Configured aliases, per-alias routes and matching a plus-address on
+  replies need a policy for which From values each route can send.
+- [P15](P15-outbox-and-local-views.md) proposes a persistent Outbox.
 
 - First-run setup wizard and provider detection. (nmail #1, alpine #2,
   Himalaya #4, Matcha #1)
