@@ -8,6 +8,8 @@ Updated: 2026-12-28, with W44
 
 STATE
 
+  0.6.6 on dev (W45): Meta+G opens the guide; needs libtam 0.64.0.
+
   0.6.5 on dev (W44): Gmail signs in with a token from tam-ring instead of
   an app password, through our own plug-in for mbsync. "tam-clif-fetch
   check gmail" tries it without downloading. Not installed, not tried with

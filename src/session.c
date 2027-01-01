@@ -2997,6 +2997,7 @@ int clif_session_run(const struct clif_config *cfg,
 		clif_session_free(&s);
 		return 0;
 	}
+	(void)tam_tty_guide_watch(&s.tty); /* Meta+G reads as Ctrl+G */
 
 	if (!snapshot || snapshot->account_count == 0) {
 		demo = demo_snapshot;
