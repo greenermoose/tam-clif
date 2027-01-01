@@ -4,10 +4,11 @@
 `libtam`, inspired by `aerc` and designed for both modern terminals and
 bare Linux virtual consoles (`TERM=linux`).
 
-- **Current version:** `0.6.5` (branch `dev`)
+- **Current version:** `0.6.8` (branch `dev`)
 - **Progress:** PH01, PH02, PH03 and PH04 done. PH05 in progress
   (0.5.8 done: download-only `mbsync` setup; 0.5.9 done: a download timer;
-  0.6.5 done: Gmail with a token instead of an app password).
+  0.6.5 done: Gmail with a token instead of an app password;
+  0.6.8 done: a download goes back for mail the server refused).
   PH06 in progress (0.6.0 done: `Ctrl+U` and filters run in the background;
   0.6.4 done: KB26 shared binding format via `libtam-actions` and `--binds`);
   sending comes after

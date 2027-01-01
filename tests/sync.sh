@@ -167,6 +167,19 @@ for name in gmail yahoo; do
 	same "$name: INBOX after the drop" 3 "$(count "$near")"
 	subjects_once "$name: after the drop"
 
+	# One message refused in a run that reaches its end, then a good run.
+	fresh "$name"
+	if sync_mail --fault refuse:FETCH:3; then
+		fail "$name: a refused message was not reported"
+	fi
+	unchanged "$name: refused message"
+	same "$name: INBOX with one refused" 2 "$(count "$near")"
+	same "$name: Work after a refusal" 1 "$(count "$near/.Work")"
+	sync_mail || fail "$name: run after the refused message"
+	unchanged "$name: run after the refused message"
+	same "$name: INBOX after the refused message" 3 "$(count "$near")"
+	subjects_once "$name: after the refused message"
+
 	# A refused sign-in, then a good one.
 	fresh "$name"
 	echo wrong-password > "$SECRET_FILE"

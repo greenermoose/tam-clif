@@ -1,9 +1,11 @@
 # Download-only mail for tam-clif. mbsync (the isync package) reads this.
 # See README-examples before the first run.
 #
-# Nothing here can change the mail server: "Sync PullNew" only copies new
-# mail to this machine, and nothing is created, removed or expunged on
-# either side except local folders for new server folders.
+# Nothing here can change the mail server: "Sync Pull New Old" only
+# copies mail to this machine, and nothing is created, removed or expunged
+# on either side except local folders for new server folders. "Old" goes
+# back for mail the server refused to send the last time. Without it, that
+# mail is skipped for good.
 #
 # Change: you@gmail.com and you@yahoo.com. Leave out an account you do not
 # have. The name after "tam-ring access" is your [account.NAME] in tam-ring.
@@ -35,7 +37,7 @@ Near :gmail-near:
 # "All Mail" repeats every message. Gmail accounts set to some languages
 # or countries name it differently, such as "[Google Mail]/All Mail".
 Patterns * !"[Gmail]/All Mail"
-Sync PullNew
+Sync Pull New Old
 Create Near
 Remove None
 Expunge None
@@ -51,6 +53,9 @@ TLSType IMAPS
 User you@yahoo.com
 PassCmd "tam-ring access yahoo"
 AuthMechs LOGIN
+# Ask for one message at a time. Yahoo cut off a large first download that
+# asked for all of them at once.
+PipelineDepth 1
 
 IMAPStore yahoo-far
 Account yahoo
@@ -63,7 +68,7 @@ Channel yahoo
 Far :yahoo-far:
 Near :yahoo-near:
 Patterns *
-Sync PullNew
+Sync Pull New Old
 Create Near
 Remove None
 Expunge None

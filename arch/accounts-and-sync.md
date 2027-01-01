@@ -51,11 +51,22 @@ Rejected:
 
 Mail goes in three steps: download only, then marks and moves, then
 sending. Step one is [examples/mbsyncrc](../examples/mbsyncrc): `Sync
-PullNew`, `Create Near`, `Remove None`, `Expunge None`. `tests/sync.sh`
+Pull New Old`, `Create Near`, `Remove None`, `Expunge None`. `tests/sync.sh`
 runs it against the made-up server and checks that no command changes
 mail there, that a deletion on the server neither erases nor marks the
 local copy, and that a lost connection or refused sign-in loses and
 doubles nothing. The two-way sync below is step two.
+
+`Old` is needed (0.6.8). When a server refuses single messages but the run
+reaches its end, `mbsync` 1.5.1 notes the folder as done up to its newest
+message, and `PullNew` never asks for the refused ones again. Yahoo refused
+messages this way on 2027-01-01, in the first download from a real account,
+after `mbsync` had asked for the whole inbox at once. The example therefore
+also sets `PipelineDepth 1` for Yahoo, as `mbsync`'s author
+[suggests](https://sourceforge.net/p/isync/mailman/message/36754532/).
+Another Yahoo user was still
+[cut off with it](https://sourceforge.net/p/isync/bugs/87/), so a large
+mailbox may take several runs.
 
 ## The pipeline
 

@@ -1,8 +1,8 @@
 README-EXAMPLES
 
 Settings for download-only mail: mbsync fetches new mail from Gmail and
-Yahoo, and tam-clif reads it. Nothing changes the mail server. None of
-this has been used with a real account yet.
+Yahoo, and tam-clif reads it. Nothing changes the mail server. Yahoo
+sign-in has worked with a real account; Gmail has not been tried.
 
   mbsyncrc       for mbsync, in the isync package
   accounts.ini   for tam-clif
@@ -57,10 +57,16 @@ DOWNLOADING NOW AND THEN
 
 WHAT IT DOES AND DOES NOT DO
 
-  "Sync PullNew" copies mail that is new on the server. Reading,
+  "Sync Pull New Old" copies mail that is not here yet. Reading,
   flagging or deleting it here stays here, and deleting it on the server
   or in webmail leaves your copy. Read and flag marks changed elsewhere
   after the download do not arrive.
+
+  A server may stop part way through a large first download: Yahoo did,
+  saying "Service is temporarily not available". Wait a while and run the
+  same command again. "Old" makes it go back for the messages that were
+  refused; with "PullNew" alone they can be skipped for good while later
+  runs report success.
 
   A folder with a dot in its name cannot be stored this way. mbsync
   reports it, downloads the others and ends with an error. Leave it out
