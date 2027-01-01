@@ -3,10 +3,14 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2026-12-28, with W44
+Updated: 2027-01-01, with W46
 
 
 STATE
+
+  0.6.7 on dev (W46): the build uses the libtam in
+  LIBTAM_PREFIX when you name it, then PKG_CONFIG_PATH, then ~/.local.
+  Before, ~/.local always won. The program is unchanged.
 
   0.6.6 on dev (W45): Meta+G opens the guide; needs libtam 0.64.0.
 
