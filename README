@@ -29,9 +29,11 @@ Follows the tam-idol 1.8.1 standard.
 DESIGN PHILOSOPHY
 
 - Zero Bloat, Pure C17 + libtam:
-  Links statically against libtam.a (tam_str, tam_fs, tam_path, tam_exec,
-  tam_ini, tam_tty, tam_key, tam_uni). No Go runtime, no Python, no
-  ncurses, no GLib, and no OpenSSL build dependency in the core binary.
+  Links statically against libtam-tui.a, libtam-actions.a,
+  libtam-keymap.a and libtam.a (tam_tui, tam_str, tam_fs, tam_path,
+  tam_exec, tam_ini, tam_tty, tam_key, tam_uni). No Go runtime, no
+  Python, no ncurses, no GLib, and no OpenSSL build dependency in the
+  core binary.
 
 - Compose with Unix Mail Tools:
   Rather than embedding a full TLS/IMAP/SMTP stack in the TUI binary,
@@ -46,9 +48,10 @@ DESIGN PHILOSOPHY
   asynchronously off the UI loop so navigation never freezes.
 
 - First-Class Linux VT & Modern Terminal Support:
-  Built on tam_tty, tam_key, and tam_uni for clean rendering on bare
-  Linux VTs (TERM=linux, 8/16 colors) as well as modern terminal emulators
-  (foot, synchronized frames, 256/truecolor).
+  Built on libtam-tui (tam_tui, tam_tty, tam_key, tam_uni) for clean
+  rendering on bare Linux VTs (TERM=linux, 8/16 colors) as well as modern
+  terminal emulators (foot, synchronized frames, 256/truecolor, mouse
+  and shared Guide).
 
 
 KEY IDEAS ADOPTED FROM AERC
@@ -93,7 +96,8 @@ BUILD PREREQUISITES (PLANNED)
 
 - C17 compiler (gcc or clang)
 - POSIX libc (glibc or musl) and GNU Make
-- libtam 0.64.0 or later, with libtam-tui (libtam.a, libtam-tui.a)
+- libtam 0.64.1 or later, with libtam-tui (libtam.a, libtam-tui.a,
+  libtam-actions.a, libtam-keymap.a)
 
 See ROADMAP.md for the milestone breakdown from v0.1.0 to v1.0.0.
 

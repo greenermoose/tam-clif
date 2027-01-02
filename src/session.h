@@ -13,6 +13,7 @@
 #include <tam.h>
 #include <tam_key.h>
 #include <tam_tty.h>
+#include <tam_tui.h>
 
 #include "actions.h"
 #include "compose.h"
@@ -23,6 +24,7 @@
 #include "sidebar.h"
 #include "sync.h"
 #include "thread.h"
+#include "ui.h"
 #include "view.h"
 
 enum clif_key_action {
@@ -88,6 +90,14 @@ struct clif_session {
 	unsigned filter_serial; /* the view and part `filter` works for */
 	size_t filter_part;
 	char job_note[CLIF_SYNC_NOTE_MAX]; /* shown in the status line */
+	/* Shared libtam-tui state (NULL in headless key-only unit tests). */
+	tam_tui_t *tui;
+	tam_tui_actions_t *tui_actions;
+	tam_tui_list_t folders_list;
+	tam_tui_list_t messages_list;
+	tam_tui_view_t tui_view;
+	enum clif_prompt_kind prompt_kind;
+	bool prompt_open;
 };
 
 /* Choose glyph and color settings from config, terminal and environment.
@@ -116,6 +126,30 @@ enum clif_context clif_session_context(const struct clif_session *s);
  * the background work for CLIF_KEY_SYNC and CLIF_KEY_BREAK. */
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev);
+
+/* Dispatch an already-resolved intent (used by both clif_session_key and
+ * libtam-tui event handling). */
+enum clif_key_action clif_session_dispatch_intent(struct clif_session *s,
+                                                  enum clif_intent intent,
+                                                  const tam_key_event_t *ev);
+
+/* Switch active account tab (0-based index). 1 when changed, 0 when same,
+ * -1 on invalid index or OOM. */
+int clif_session_switch_account(struct clif_session *s, size_t index);
+
+/* Helpers shared with src/ui.c for libtam-tui rendering and prompts. */
+void clif_session_ensure_viewport(struct clif_session *s,
+                                  const struct clif_mailbox *box);
+void clif_session_describe_visible(struct clif_session *s);
+void clif_session_append_status(const struct clif_session *s, char *status,
+                                size_t size);
+void clif_session_prompt_changed(struct clif_session *s);
+void clif_session_prompt_submit(struct clif_session *s,
+                                enum clif_pane cancel_focus);
+void clif_session_prompt_cancel(struct clif_session *s,
+                                enum clif_pane cancel_focus);
+void clif_session_start_sync(struct clif_session *s);
+void clif_session_cancel_work(struct clif_session *s);
 
 /* Run the interactive session on stdin/stdout, borrowing the snapshot.
  * An empty or NULL snapshot selects the demo. Owned account snapshots may

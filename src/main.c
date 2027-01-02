@@ -11,6 +11,7 @@
 #endif
 
 #include "accounts.h"
+#include "binds.h"
 #include "config.h"
 #include "intent.h"
 #include "session.h"
@@ -48,15 +49,11 @@ int main(int argc, char **argv)
 	}
 
 	if (want_binds) {
-		struct clif_keymap km;
 		char err[300] = "";
-		int rc;
+		tam_tui_actions_t *actions = clif_binds_new(true, err, sizeof err);
+		int rc = actions ? clif_binds_print(actions, stdout) : -1;
 
-		clif_keymap_init(&km);
-		rc = clif_keymap_load_default(&km, NULL, err, sizeof err);
-		if (rc == 0)
-			rc = clif_keymap_print_binds(&km, stdout);
-		clif_keymap_free(&km);
+		tam_tui_actions_free(actions);
 		if (rc < 0) {
 			fprintf(stderr, "tam-clif: %s\n",
 			        err[0] ? err : "cannot print bindings");

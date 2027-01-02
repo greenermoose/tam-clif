@@ -10,6 +10,7 @@
 #include "session.h"
 
 #include "accounts.h"
+#include "binds.h"
 #include "draft.h"
 #include "header.h"
 #include "maildir.h"
@@ -141,6 +142,14 @@ void clif_session_free(struct clif_session *s)
 	clif_sync_stop(&s->sync);
 	tam_loop_free(s->loop);
 	s->loop = NULL;
+	if (s->tui) {
+		tam_tui_close(s->tui);
+		s->tui = NULL;
+	}
+	if (s->tui_actions) {
+		tam_tui_actions_free(s->tui_actions);
+		s->tui_actions = NULL;
+	}
 	clif_thread_free(&s->threads);
 	clif_view_close(&s->view);
 	clif_search_free(&s->search);
@@ -154,9 +163,7 @@ void clif_session_free(struct clif_session *s)
 
 static int view_cols(const struct clif_session *s)
 {
-	int cols = s->layout.panes[CLIF_PANE_MESSAGES].cols - 2;
-
-	return cols > 1 ? cols : 1;
+	return clif_ui_view_cols(s);
 }
 
 /* Open the cursor message in the embedded pager. */
@@ -219,9 +226,7 @@ static void close_view(struct clif_session *s)
 /* Rows the message pane shows, for a page step and visible describe. */
 static size_t shown_rows(const struct clif_session *s)
 {
-	int rows = s->layout.panes[CLIF_PANE_MESSAGES].rows - 2;
-
-	return rows > 1 ? (size_t)rows : 1;
+	return clif_ui_shown_rows(s);
 }
 
 static long page_rows(const struct clif_session *s)
@@ -1535,6 +1540,25 @@ static void apply_prompt(struct clif_session *s)
 			} else {
 				char note[64];
 
+				if (s->tui != NULL && account &&
+				    s->sidebar.folders[0] < account->mailbox_count) {
+					bool keep = false;
+
+					for (size_t i = 0; i < s->sidebar.folder_count; i++) {
+						size_t idx = s->sidebar.folders[i];
+						if (idx < account->mailbox_count &&
+						    s->state.folder_id &&
+						    strcmp(account->mailboxes[idx].id,
+						           s->state.folder_id) == 0) {
+							keep = true;
+							break;
+						}
+					}
+					if (!keep)
+						(void)clif_state_set_folder(
+							&s->state, s->snapshot,
+							account->mailboxes[s->sidebar.folders[0]].id);
+				}
 				snprintf(note, sizeof note, "folders: %zu",
 				         s->sidebar.folder_count);
 				search_note(s, note);
@@ -2051,13 +2075,19 @@ static enum clif_key_action open_compose_kind(struct clif_session *s,
 static enum clif_key_action run_editor(struct clif_session *s)
 {
 	const char *editor = clif_draft_editor(s->cfg->compose.editor);
-	bool raw = s->tty.raw;
+	bool tui_active = s->tui != NULL;
+	bool raw = !tui_active && s->tty.raw;
 	int rc;
 
-	if (raw)
+	if (tui_active)
+		(void)tam_tui_suspend(s->tui);
+	else if (raw)
 		(void)tam_tty_suspend(&s->tty);
 	rc = clif_draft_edit(editor, &s->compose.body);
-	if (raw) {
+	if (tui_active) {
+		(void)tam_tui_resume(s->tui);
+		s->need_draw = true;
+	} else if (raw) {
 		(void)tam_tty_resume(&s->tty);
 		s->need_draw = true;
 		s->clear_screen = true;
@@ -2170,6 +2200,74 @@ static enum clif_key_action detach_attachment(struct clif_session *s)
 	return CLIF_KEY_COMPOSE;
 }
 
+int clif_session_switch_account(struct clif_session *s, size_t index)
+{
+	const struct clif_account *cur;
+
+	if (!s || !s->snapshot || index >= s->snapshot->account_count)
+		return -1;
+	cur = clif_state_account(&s->state, s->snapshot);
+	if (cur == &s->snapshot->accounts[index])
+		return 0;
+	free(s->state.account_id);
+	s->state.account_id = strdup(s->snapshot->accounts[index].id);
+	if (!s->state.account_id)
+		return -1;
+	free(s->state.mailbox_id);
+	s->state.mailbox_id = NULL;
+	free(s->state.folder_id);
+	s->state.folder_id = NULL;
+	free(s->state.cursor_key);
+	s->state.cursor_key = NULL;
+	for (size_t i = 0; i < s->state.mark_count; i++)
+		free(s->state.marks[i]);
+	free(s->state.marks);
+	s->state.marks = NULL;
+	s->state.mark_count = 0;
+	for (size_t i = 0; i < s->state.thread_toggle_count; i++)
+		free(s->state.thread_toggles[i]);
+	free(s->state.thread_toggles);
+	s->state.thread_toggles = NULL;
+	s->state.thread_toggle_count = 0;
+	s->state.viewport_top = 0;
+	s->folders_list = (tam_tui_list_t){ 0 };
+	s->messages_list = (tam_tui_list_t){ 0 };
+	s->tui_view = (tam_tui_view_t){ 0 };
+	close_view(s);
+	clif_search_clear(&s->search);
+	clif_sidebar_clear(&s->sidebar);
+	clif_actions_clear(&s->actions);
+	if (clif_state_reconcile(&s->state, s->snapshot) < 0)
+		return -1;
+	{
+		const struct clif_account *acc =
+			clif_state_account(&s->state, s->snapshot);
+		if (acc && acc->maildir && s->state.mailbox_id) {
+			(void)clif_accounts_refresh_mailbox(
+				s->snapshot, acc->id, s->state.mailbox_id);
+			(void)clif_state_reconcile(&s->state, s->snapshot);
+		}
+	}
+	(void)clif_session_refresh_threads(s);
+	describe_visible(s);
+	s->need_draw = true;
+	return 1;
+}
+
+static size_t active_account_index(const struct clif_session *s)
+{
+	const struct clif_account *cur;
+
+	if (!s || !s->snapshot)
+		return 0;
+	cur = clif_state_account(&s->state, s->snapshot);
+	for (size_t i = 0; i < s->snapshot->account_count; i++) {
+		if (&s->snapshot->accounts[i] == cur)
+			return i;
+	}
+	return 0;
+}
+
 enum clif_key_action clif_session_key(struct clif_session *s,
                                       const tam_key_event_t *ev)
 {
@@ -2211,6 +2309,20 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 	/* Active prompt input mode eats every key first. */
 	if (s->search.typing)
 		return prompt_key(s, ev, intent);
+
+	return clif_session_dispatch_intent(s, intent, ev);
+}
+
+enum clif_key_action clif_session_dispatch_intent(struct clif_session *s,
+                                                  enum clif_intent intent,
+                                                  const tam_key_event_t *ev)
+{
+	enum clif_context ctx;
+
+	(void)ev;
+	if (!s)
+		return CLIF_KEY_NONE;
+	ctx = clif_session_context(s);
 
 	/* With a draft open, plain a/d in the list mean attach/detach. An
 	 * empty-draft check keeps archive/delete unchanged otherwise. */
@@ -2314,6 +2426,35 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		s->need_draw = true;
 		return CLIF_KEY_FOCUS_PREV;
 
+	case CLIF_INTENT_TAB_1:
+	case CLIF_INTENT_TAB_2:
+	case CLIF_INTENT_TAB_3:
+	case CLIF_INTENT_TAB_4:
+	case CLIF_INTENT_TAB_5:
+	case CLIF_INTENT_TAB_6:
+	case CLIF_INTENT_TAB_7:
+	case CLIF_INTENT_TAB_8:
+	case CLIF_INTENT_TAB_9:
+	case CLIF_INTENT_TAB_0:
+		if (s->snapshot) {
+			size_t idx = intent == CLIF_INTENT_TAB_0
+				? 9 : (size_t)(intent - CLIF_INTENT_TAB_1);
+			(void)clif_session_switch_account(s, idx);
+		}
+		return CLIF_KEY_SWITCH;
+
+	case CLIF_INTENT_TAB_PREV:
+	case CLIF_INTENT_TAB_NEXT:
+		if (s->snapshot && s->snapshot->account_count > 1) {
+			size_t cur = active_account_index(s);
+			size_t n = s->snapshot->account_count;
+			size_t next = intent == CLIF_INTENT_TAB_NEXT
+				? (cur + 1) % n
+				: (cur + n - 1) % n;
+			(void)clif_session_switch_account(s, next);
+		}
+		return CLIF_KEY_SWITCH;
+
 	case CLIF_INTENT_CLOSE:
 		/* The draft opened last, so it closes first. */
 		if (s->compose_open) {
@@ -2347,6 +2488,11 @@ enum clif_key_action clif_session_key(struct clif_session *s,
 		}
 		/* fall through */
 	case CLIF_INTENT_OPEN:
+		if (s->state.focus == CLIF_PANE_FOLDERS && s->snapshot) {
+			if (switch_folder(s) == 0)
+				s->need_draw = true;
+			return CLIF_KEY_SWITCH;
+		}
 		if (s->state.focus == CLIF_PANE_MESSAGES && s->snapshot &&
 		    !s->view.open) {
 			if (open_message(s) == 0)
@@ -2807,26 +2953,6 @@ static void cancel_work(struct clif_session *s)
 	clif_sync_cancel(&s->sync);
 }
 
-static void handle_event(struct clif_session *s, const tam_key_event_t *ev)
-{
-	switch (clif_session_key(s, ev)) {
-	case CLIF_KEY_PAUSE:
-		(void)tam_tty_job_stop(&s->tty);
-		(void)tam_tty_resume(&s->tty);
-		s->need_draw = true;
-		s->clear_screen = true;
-		break;
-	case CLIF_KEY_SYNC:
-		start_sync(s);
-		break;
-	case CLIF_KEY_BREAK:
-		cancel_work(s);
-		break;
-	default:
-		break;
-	}
-}
-
 static void on_tty(int fd, unsigned events, void *data)
 {
 	struct clif_session *s = data;
@@ -2836,16 +2962,61 @@ static void on_tty(int fd, unsigned events, void *data)
 	s->tty_ready = true;
 }
 
-static int tty_sink(void *ctx, const char *buf, size_t len)
+void clif_session_ensure_viewport(struct clif_session *s,
+                                  const struct clif_mailbox *box)
 {
-	struct clif_session *s = ctx;
+	ensure_viewport(s, box);
+}
 
-	return tam_tty_write(&s->tty, buf, len);
+void clif_session_describe_visible(struct clif_session *s)
+{
+	describe_visible(s);
+}
+
+void clif_session_prompt_changed(struct clif_session *s)
+{
+	prompt_refreshed(s);
+}
+
+void clif_session_prompt_submit(struct clif_session *s,
+                                enum clif_pane cancel_focus)
+{
+	apply_prompt(s);
+	if (s->search.typing)
+		stop_typing(s);
+	if (s->state.focus == CLIF_PANE_PROMPT)
+		s->state.focus = cancel_focus;
+}
+
+void clif_session_prompt_cancel(struct clif_session *s,
+                                enum clif_pane cancel_focus)
+{
+	struct clif_search *se = &s->search;
+
+	if (se->attach) {
+		search_note(s, "attach cancelled");
+	} else if (se->sidebar) {
+		se->sidebar = false;
+	} else if (!se->command) {
+		clif_search_clear_search(se);
+	}
+	stop_typing(s);
+	s->state.focus = cancel_focus;
+}
+
+void clif_session_start_sync(struct clif_session *s)
+{
+	start_sync(s);
+}
+
+void clif_session_cancel_work(struct clif_session *s)
+{
+	cancel_work(s);
 }
 
 /* Append the search, filter and note segments to the status line. */
-static void append_search_status(const struct clif_session *s, char *status,
-                                 size_t size)
+void clif_session_append_status(const struct clif_session *s, char *status,
+                                size_t size)
 {
 	const struct clif_search *se = &s->search;
 	size_t used = strlen(status);
@@ -2911,65 +3082,40 @@ static void append_search_status(const struct clif_session *s, char *status,
 		snprintf(status + used, size - used, " -- %.100s", se->note);
 }
 
-static int draw(struct clif_session *s, const struct clif_snapshot *snapshot)
+static tam_tui_colors_t tui_colors_for(const char *term, const char *no_color,
+                                       int tty_colors)
 {
-	const struct clif_account *account =
-		clif_state_account(&s->state, snapshot);
-	const struct clif_mailbox *box =
-		clif_state_mailbox(&s->state, account);
-	struct clif_msg_filter view_filter = { s->search.rows,
-	                                       s->search.row_count };
-	struct clif_msg_filter virtual_filter = { s->sidebar.vrows,
-	                                          s->sidebar.vrow_count };
-	const struct clif_msg_filter *filter =
-		s->search.filter_active ? &view_filter :
-		clif_sidebar_view_active(&s->sidebar) ? &virtual_filter :
-		NULL;
-	struct clif_folder_filter folder_view = { s->sidebar.folders,
-	                                          s->sidebar.folder_count };
-	const struct clif_folder_filter *folder_filter =
-		s->sidebar.filter_active ? &folder_view : NULL;
-	char status[512];
-	int len;
+	bool no_color_set = no_color != NULL && no_color[0] != '\0';
+	bool dumb = term != NULL && strcasecmp(term, "dumb") == 0;
+	bool console = term != NULL && strcasecmp(term, "linux") == 0;
 
-	if (s->view.open && s->view.filter_status[0])
-		len = snprintf(status, sizeof status,
-		               "tam-clif %s  %dx%d  %s/%s  %s",
-		               TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
-		               s->display.ascii ? "ASCII" : "UTF-8",
-		               s->display.color ? "color" : "plain",
-		               s->view.filter_status);
-	else
-		len = snprintf(status, sizeof status,
-		               "tam-clif %s  %dx%d  %s/%s",
-		               TAM_CLIF_VERSION, s->layout.rows, s->layout.cols,
-		               s->display.ascii ? "ASCII" : "UTF-8",
-		               s->display.color ? "color" : "plain");
+	if (no_color_set || dumb || tty_colors == 0)
+		return TAM_TUI_COLORS_NONE;
+	if (console)
+		return TAM_TUI_COLORS_8;
+	return TAM_TUI_COLORS_AUTO;
+}
 
-	if (len < 0 || (size_t)len >= sizeof status)
-		return -1;
-	append_search_status(s, status, sizeof status);
-	if (s->job_note[0]) {
-		size_t used = strlen(status);
+static tam_tui_chars_t tui_chars_for(const struct clif_config *cfg,
+                                     const char *term, const char *no_color)
+{
+	bool no_color_set = no_color != NULL && no_color[0] != '\0';
+	bool plain_term = term != NULL &&
+		(strcasecmp(term, "linux") == 0 || strcasecmp(term, "dumb") == 0);
 
-		snprintf(status + used, sizeof status - used, " -- %s",
-		         s->job_note);
+	if (cfg) {
+		if (cfg->ui.ascii == CLIF_ASCII_YES)
+			return TAM_TUI_CHARS_ASCII;
+		if (cfg->ui.ascii == CLIF_ASCII_NO)
+			return TAM_TUI_CHARS_UNICODE;
 	}
+	return (plain_term || no_color_set) ?
+		TAM_TUI_CHARS_ASCII : TAM_TUI_CHARS_AUTO;
+}
 
-	ensure_viewport(s, box);
-	describe_visible(s);
-
-	bool framed = s->display.sync_output &&
-		tam_tty_frame_begin(&s->tty) == 0;
-	if (s->clear_screen && tam_tty_write(&s->tty, "\033[2J", 4) < 0)
-		return -1;
-	if (clif_layout_draw(&s->layout, &s->display, &s->state,
-	                     snapshot, &s->view, &s->threads, filter,
-	                     folder_filter, status, tty_sink, s) < 0)
-		return -1;
-	if (framed && tam_tty_frame_end(&s->tty) < 0)
-		return -1;
-	return 0;
+static void dispatch_tui_events(struct clif_session *s, const tam_tui_event_t *ev)
+{
+	clif_ui_event(s, ev);
 }
 
 int clif_session_run(const struct clif_config *cfg,
@@ -2978,12 +3124,15 @@ int clif_session_run(const struct clif_config *cfg,
 	struct clif_session s;
 	unsigned char buf[512];
 	uint64_t fed = 0;
-	int status = 0, resize_fd;
+	int status = 0, resize_fd, keys_fd = -1;
+	const char *term = getenv("TERM");
+	const char *no_color = getenv("NO_COLOR");
 	/* Demo is const; flag toggles no-op without a maildir path. */
 	static struct clif_snapshot demo = { 0 };
 
-	clif_session_init(&s, cfg, getenv("TERM"), getenv("NO_COLOR"));
-	if (clif_keymap_load_default(&s.keymap, NULL, err, errlen) < 0) {
+	clif_session_init(&s, cfg, term, no_color);
+	s.tui_actions = clif_binds_new(true, err, errlen);
+	if (!s.tui_actions) {
 		clif_session_free(&s);
 		return -1;
 	}
@@ -2997,7 +3146,6 @@ int clif_session_run(const struct clif_config *cfg,
 		clif_session_free(&s);
 		return 0;
 	}
-	(void)tam_tty_guide_watch(&s.tty); /* Meta+G reads as Ctrl+G */
 
 	if (!snapshot || snapshot->account_count == 0) {
 		demo = demo_snapshot;
@@ -3007,48 +3155,67 @@ int clif_session_run(const struct clif_config *cfg,
 	if (clif_state_reconcile(&s.state, snapshot) < 0) {
 		set_err(err, errlen, "cannot initialize mailbox state: out of memory");
 		tam_tty_close(&s.tty);
+		clif_session_free(&s);
 		return -1;
 	}
 	(void)clif_session_refresh_threads(&s);
 
-	s.display = clif_display_detect(cfg, getenv("TERM"), getenv("NO_COLOR"),
+	s.display = clif_display_detect(cfg, term, no_color,
 	                                s.tty.colors, s.tty.sync_output);
+	resize_fd = tam_tty_watch_resize(&s.tty);
+	const tam_tui_options_t topt = {
+		.tty = &s.tty,
+		.colors = tui_colors_for(term, no_color, s.tty.colors),
+		.chars = tui_chars_for(cfg, term, no_color),
+	};
+	s.tui = tam_tui_open(&topt);
+	if (!s.tui) {
+		set_err(err, errlen, "cannot set up the terminal: %s",
+		        strerror(errno));
+		tam_tty_close(&s.tty);
+		clif_session_free(&s);
+		return -1;
+	}
+	tam_tui_guide_set(s.tui, "tam-clif");
+	tam_tui_use(s.tui, s.tui_actions, clif_ui_view_name(&s.state, &s.view));
+
+	keys_fd = tam_tui_keys_watch(s.tui_actions);
+	if (keys_fd >= 0)
+		tam_tty_watch_fd(&s.tty, keys_fd);
+
 	s.loop = tam_loop_new();
 	s.view.defer_filters = true;
-	if (!s.loop || tam_tty_install_restore(&s.tty) < 0 ||
-	    (resize_fd = tam_tty_watch_resize(&s.tty)) < 0 ||
+	if (!s.loop || resize_fd < 0 ||
 	    tam_loop_watch(s.loop, STDIN_FILENO, TAM_FD_READ, on_tty, &s) < 0 ||
 	    tam_loop_watch(s.loop, resize_fd, TAM_FD_READ, on_tty, &s) < 0 ||
-	    tam_tty_alt_screen(&s.tty, true) < 0 ||
-	    tam_tty_cursor_visible(&s.tty, false) < 0 ||
-	    tam_tty_raw(&s.tty, true) < 0) {
-		set_err(err, errlen, "cannot set up the terminal: %s",
+	    (keys_fd >= 0 &&
+	     tam_loop_watch(s.loop, keys_fd, TAM_FD_READ, on_tty, &s) < 0) ||
+	    (s.tty.guide_fd >= 0 &&
+	     tam_loop_watch(s.loop, s.tty.guide_fd, TAM_FD_READ, on_tty, &s) < 0)) {
+		set_err(err, errlen, "cannot set up the event loop: %s",
 		        strerror(errno));
 		status = -1;
 		goto done;
 	}
-	(void)tam_tty_size(&s.tty, &s.tty.rows, &s.tty.cols);
-	clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols, cfg);
 
 	while (s.running) {
-		tam_key_event_t ev;
+		tam_tui_event_t ev;
 		int n;
 
 		service_filter(&s);
 		if (s.need_draw) {
-			if (draw(&s, snapshot) < 0) {
+			if (clif_ui_draw(&s) < 0) {
 				set_err(err, errlen, "cannot draw the screen");
 				status = -1;
 				break;
 			}
 			s.need_draw = false;
-			s.clear_screen = false;
 		}
 
 		/* A lone Escape is complete after 50 ms of silence. */
 		int wait = -1;
 
-		if (tam_key_pending(&s.keys) > 0) {
+		if (tam_tui_waiting(s.tui)) {
 			uint64_t quiet = tam_loop_now_ms(NULL) - fed;
 
 			wait = quiet < 50 ? (int)(50 - quiet) : 0;
@@ -3062,10 +3229,10 @@ int clif_session_run(const struct clif_config *cfg,
 		}
 		n = s.tty_ready ? tam_tty_read(&s.tty, buf, sizeof buf, 0) : 0;
 		if (n == 0) {
-			if (tam_key_pending(&s.keys) > 0 &&
+			if (tam_tui_waiting(s.tui) &&
 			    tam_loop_now_ms(NULL) - fed >= 50) {
-				while (tam_key_timeout(&s.keys, &ev) == 1) {
-					handle_event(&s, &ev);
+				while (tam_tui_timeout(s.tui, &ev) == 1) {
+					dispatch_tui_events(&s, &ev);
 					if (!s.running)
 						break;
 				}
@@ -3075,15 +3242,34 @@ int clif_session_run(const struct clif_config *cfg,
 		if (n == TAM_TTY_EOF)
 			break;
 		if (n == TAM_TTY_RESIZED) {
-			clif_layout_compute(&s.layout, s.tty.rows, s.tty.cols,
-			                    cfg);
+			(void)tam_tui_resize(s.tui, s.tty.rows, s.tty.cols);
 			if (s.view.open)
 				(void)clif_view_rebuild(&s.view, cfg,
 				                        view_cols(&s));
 			else
 				describe_visible(&s);
 			s.need_draw = true;
-			s.clear_screen = true;
+			continue;
+		}
+		if (n == TAM_TTY_WOKEN) {
+			if (keys_fd >= 0 &&
+			    tam_tui_keys_signaled(s.tui_actions, keys_fd)) {
+				char kerr[160] = "";
+
+				if (tam_tui_actions_reload(s.tui_actions, kerr,
+				                           sizeof kerr) < 0) {
+					snprintf(s.search.note,
+					         sizeof s.search.note,
+					         "%.120s",
+					         kerr[0] ? kerr :
+					         "key reload failed");
+				} else {
+					snprintf(s.search.note,
+					         sizeof s.search.note,
+					         "reloaded keys");
+				}
+				s.need_draw = true;
+			}
 			continue;
 		}
 		if (n < 0) {
@@ -3098,12 +3284,12 @@ int clif_session_run(const struct clif_config *cfg,
 		size_t off = 0;
 		fed = tam_loop_now_ms(NULL);
 		while (off < (size_t)n && s.running) {
-			int took = tam_key_feed(&s.keys, buf + off, (size_t)n - off);
+			int took = tam_tui_feed(s.tui, buf + off, (size_t)n - off);
 			if (took <= 0)
 				break;
 			off += (size_t)took;
-			while (tam_key_next(&s.keys, &ev) == 1) {
-				handle_event(&s, &ev);
+			while (tam_tui_next(s.tui, &ev) == 1) {
+				dispatch_tui_events(&s, &ev);
 				if (!s.running)
 					break;
 			}
@@ -3111,9 +3297,12 @@ int clif_session_run(const struct clif_config *cfg,
 	}
 
 done:
-	(void)tam_tty_cursor_visible(&s.tty, true);
-	(void)tam_tty_alt_screen(&s.tty, false);
-	tam_tty_close(&s.tty);
+	if (keys_fd >= 0) {
+		tam_tty_watch_fd(&s.tty, -1);
+		if (s.loop)
+			tam_loop_unwatch(s.loop, keys_fd);
+		close(keys_fd);
+	}
 	clif_session_free(&s);
 	return status;
 }

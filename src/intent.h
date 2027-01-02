@@ -77,6 +77,7 @@ enum clif_intent {
 	CLIF_INTENT_TAB_PREV,
 	CLIF_INTENT_TAB_NEXT,
 	CLIF_INTENT_CANCEL_MODE,
+	CLIF_INTENT_RELOAD_KEYS,
 
 	/* [messages] and [view] */
 	CLIF_INTENT_LINE_UP,
@@ -141,7 +142,10 @@ enum clif_intent {
 struct clif_intent_spec {
 	enum clif_intent intent;
 	const char *name;
+	const char *title;
 	unsigned allowed_contexts;
+	unsigned hint_contexts;
+	unsigned menu_contexts;
 };
 
 struct clif_binding {

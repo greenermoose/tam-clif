@@ -1,0 +1,49 @@
+W50 SHARED LIBTAM-TUI INTERFACE
+
+Date: 2027-01-02
+AI harness: agy 1.6.7
+AI model: gemini-hydrogen-high
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Do the next work slice for Tamlinux 0.9"
+  Fred approved moving tam-clif onto libtam-tui as version 0.6.10
+  (shifting proposed 0.6.10-0.6.16 to 0.6.11-0.6.17) and aliasing
+  Ctrl+N / compose cleanly as "new" for shared --binds checks.
+
+DONE
+
+  - Added src/binds.c and src/ui.c and rewrote src/layout.c onto
+    libtam-tui (>= 0.64.1): tam_tui_title, tam_tui_tabs,
+    tam_tui_split, tam_tui_list_draw, tam_tui_view_draw,
+    tam_tui_buttons, tam_tui_status, tam_tui_prompt, tam_tui_menu,
+    tam_tui_help, tam_tui_guide_set and tam_tui_guide_context.
+  - Replaced all private ANSI box/tab/prompt/guide drawing with
+    libtam-tui screen diffing while preserving clif_session_key() and
+    tam_loop background mbsync and [filters] workers.
+  - Added mouse selection, scroll wheel, clickable tab/viewer buttons
+    and status hints, live key reload (tam_tui_keys_watch/signal),
+    and per-account Maildir refresh on tab switch.
+  - Canonicalized CLIF_INTENT_COMPOSE action id as "new" (keeping
+    "compose" as alias) and updated --binds to emit through
+    tam_tui_actions_binds().
+  - Added tests/test_ui.c (K95 keyboard navigation, clicking every
+    visible control, modern / tam-balm / TERM=linux modes) and
+    updated test_layout, test_session, test_async, tests/cli.sh.
+  - Bumped VERSION to 0.6.10 and shifted proposed PH05/PH06 versions
+    in ROADMAP.md and plans/ to 0.6.11-0.6.17.
+  - Ran make clean && make test (plain + ASan/UBSan), check-keys.lua
+    (repo and --binds), idol-check, and check-prefixes.lua --only
+    tam-clif; all passed.
+
+FAILED
+
+  - None after final edits; running on dev only (not installed to
+    Fred's ~/.local).
+
+HANDOFF
+
+  0.6.10 is on dev with tam-clif moved onto libtam-tui. Continue with
+  0.6.11 (opt-in marks/moves trial with fake server) or 0.6.12 (first
+  interactive submission), after Fred tests 0.6.10.

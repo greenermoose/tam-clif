@@ -42,8 +42,8 @@ PKG_CONFIG ?= pkg-config
 VERSION := $(shell tr -d '[:space:]' < VERSION)
 
 # libtam and libtam-tui, linked statically (libtam ships archives).
-# 0.64.0 or later: the shared Guide.
-LIBTAM_MIN = 0.64.0
+# 0.64.1 or later: the shared Guide and TUI.
+LIBTAM_MIN = 0.64.1
 # Where libtam is: LIBTAM_PREFIX when you name it, then PKG_CONFIG_PATH, then
 # the development install in ~/.local.
 ifneq ($(LIBTAM_PREFIX),)
@@ -68,15 +68,15 @@ override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Werror -Wshadow -Wvla \
 	-D_DEFAULT_SOURCE -D_POSIX_C_SOURCE=200809L -DTAM_CLIF_VERSION='"$(VERSION)"' \
 	-Isrc $(LIBTAM_CFLAGS) -ffile-prefix-map=$(CURDIR)=. -MMD -MP
 
-CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/compose.c src/config.c src/draft.c src/filter.c \
+CORE_SRCS = src/accounts.c src/actions.c src/attach.c src/binds.c src/compose.c src/config.c src/draft.c src/filter.c \
 	src/header.c src/intent.c src/layout.c src/maildir.c src/mime.c \
 	src/raw.c src/search.c src/session.c src/sidebar.c src/state.c \
-	src/sync.c src/text.c src/thread.c src/view.c
+	src/sync.c src/text.c src/thread.c src/ui.c src/view.c
 CORE_OBJS = $(patsubst src/%.c,$(B)/%.o,$(CORE_SRCS))
 MAIN_OBJ = $(B)/main.o
 TEST_NAMES = test_actions test_attach test_compose test_config test_draft test_filter test_header test_intent \
 	test_layout test_mail_server test_maildir test_mime test_raw test_search test_session \
-	test_sidebar test_state test_text test_thread test_version test_view test_xoauth2
+	test_sidebar test_state test_text test_thread test_ui test_version test_view test_xoauth2
 TEST_BINS = $(addprefix $(B)/tests/,$(TEST_NAMES))
 
 # The mail timer, and a copy with a 200 ms "minute" for tests/fetch.sh.
@@ -104,8 +104,8 @@ all:
 _all:
 	@$(RUN_STAGE) "Build tam-clif" $(MAKE) $(PAR) --no-print-directory $(B)/tam-clif $(FETCH) $(PLUGIN)
 
-# These four print the version.
-$(addprefix $(B)/,main.o layout.o session.o fetch.o): VERSION
+# These five print the version.
+$(addprefix $(B)/,main.o layout.o session.o ui.o fetch.o): VERSION
 
 $(B)/%.o: src/%.c Makefile
 	@mkdir -p $(@D)

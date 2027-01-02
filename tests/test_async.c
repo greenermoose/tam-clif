@@ -20,18 +20,142 @@
 #include <unistd.h>
 
 #define WAIT_MS 20000
+#define SCR_ROWS 40
+#define SCR_COLS 160
 
 static char work[256];
 static char seen[1 << 20];
 static size_t seen_len;
+static char scr[SCR_ROWS][SCR_COLS];
+static int scr_row, scr_col;
+static enum { SCR_TEXT, SCR_ESC, SCR_CSI, SCR_OSC, SCR_OSC_ESC } scr_st;
+static int scr_par[8], scr_np;
+static bool scr_have_num;
 static int master = -1, events = -1, gate = -1;
 static pid_t clif;
+
+static void scr_clear(void)
+{
+	memset(scr, ' ', sizeof scr);
+	scr_row = 0;
+	scr_col = 0;
+}
+
+static void scr_feed(const char *bytes, size_t len)
+{
+	for (size_t i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)bytes[i];
+
+		switch (scr_st) {
+		case SCR_TEXT:
+			if (c == '\033') {
+				scr_st = SCR_ESC;
+			} else if (c == '\r') {
+				scr_col = 0;
+			} else if (c == '\n') {
+				if (scr_row + 1 < SCR_ROWS)
+					scr_row++;
+			} else if (c >= 0x20 && c != 0x7f) {
+				if ((c & 0xc0) != 0x80 && scr_row >= 0 &&
+				    scr_row < SCR_ROWS && scr_col >= 0 &&
+				    scr_col < SCR_COLS) {
+					scr[scr_row][scr_col] =
+						c < 0x7f ? (char)c : ' ';
+					scr_col++;
+				}
+			}
+			break;
+		case SCR_ESC:
+			if (c == '[') {
+				scr_st = SCR_CSI;
+				scr_np = 0;
+				scr_par[0] = 0;
+				scr_have_num = false;
+			} else if (c == ']') {
+				scr_st = SCR_OSC;
+			} else {
+				scr_st = SCR_TEXT;
+			}
+			break;
+		case SCR_CSI:
+			if (c >= '0' && c <= '9') {
+				if (scr_np < 8)
+					scr_par[scr_np] = scr_par[scr_np] * 10 + (c - '0');
+				scr_have_num = true;
+			} else if (c == ';') {
+				if (scr_np < 7) {
+					scr_np++;
+					scr_par[scr_np] = 0;
+				}
+				scr_have_num = false;
+			} else if (c >= 0x20 && c <= 0x3f) {
+				/* intermediate/private bytes such as '?' */
+			} else {
+				int count = (scr_np > 0 || scr_have_num) ? scr_np + 1 : 0;
+
+				if (c == 'H' || c == 'f') {
+					int r = (count >= 1 && scr_par[0] > 0) ? scr_par[0] - 1 : 0;
+					int col = (count >= 2 && scr_par[1] > 0) ? scr_par[1] - 1 : 0;
+
+					if (r >= SCR_ROWS) r = SCR_ROWS - 1;
+					if (col >= SCR_COLS) col = SCR_COLS - 1;
+					scr_row = r;
+					scr_col = col;
+				} else if (c == 'J' && count >= 1 && scr_par[0] == 2) {
+					scr_clear();
+				} else if (c == 'K' && (count == 0 || scr_par[0] == 0)) {
+					if (scr_row >= 0 && scr_row < SCR_ROWS && scr_col >= 0) {
+						for (int k = scr_col; k < SCR_COLS; k++)
+							scr[scr_row][k] = ' ';
+					}
+				} else if (c == 'h' && count >= 1 && scr_par[0] == 1049) {
+					scr_clear();
+				}
+				scr_st = SCR_TEXT;
+			}
+			break;
+		case SCR_OSC:
+			if (c == '\007')
+				scr_st = SCR_TEXT;
+			else if (c == '\033')
+				scr_st = SCR_OSC_ESC;
+			break;
+		case SCR_OSC_ESC:
+			scr_st = (c == '\\') ? SCR_TEXT : SCR_OSC;
+			break;
+		}
+	}
+}
+
+static bool scr_has(const char *want)
+{
+	size_t wlen = strlen(want);
+
+	for (int r = 0; r < SCR_ROWS; r++) {
+		if (memmem(scr[r], SCR_COLS, want, wlen) != NULL)
+			return true;
+	}
+	return false;
+}
 
 static void die(const char *what)
 {
 	fprintf(stderr, "async test FAILED: %s\n", what);
-	if (seen_len > 2000)
-		fprintf(stderr, "%s\n", seen + seen_len - 2000);
+	if (seen_len > 0) {
+		size_t start = seen_len > 800 ? seen_len - 800 : 0;
+
+		for (size_t i = start; i < seen_len; i++) {
+			unsigned char c = (unsigned char)seen[i];
+
+			if (c == '\033')
+				fputs("\\e", stderr);
+			else if (c < 0x20 || c >= 0x7f)
+				fprintf(stderr, "\\x%02x", c);
+			else
+				fputc(c, stderr);
+		}
+		fputc('\n', stderr);
+	}
 	if (clif > 0)
 		kill(clif, SIGKILL);
 	exit(1);
@@ -64,12 +188,12 @@ static long now_ms(void)
 	return t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* Read until the output since the last key holds `want`. */
+/* Read until the output or screen since the last key holds `want`. */
 static void expect(const char *want)
 {
 	long end = now_ms() + WAIT_MS;
 
-	while (!memmem(seen, seen_len, want, strlen(want))) {
+	while (!memmem(seen, seen_len, want, strlen(want)) && !scr_has(want)) {
 		struct pollfd p = { .fd = master, .events = POLLIN };
 		long left = end - now_ms();
 		ssize_t n;
@@ -81,6 +205,7 @@ static void expect(const char *want)
 		n = read(master, seen + seen_len, sizeof seen - 1 - seen_len);
 		if (n <= 0)
 			die(want);
+		scr_feed(seen + seen_len, (size_t)n);
 		seen_len += (size_t)n;
 		seen[seen_len] = '\0';
 	}
@@ -90,9 +215,10 @@ static void key(const char *bytes)
 {
 	/* Forget what was drawn before this key. */
 	struct pollfd p = { .fd = master, .events = POLLIN };
+	ssize_t r;
 
-	while (poll(&p, 1, 0) > 0 && read(master, seen, 4096) > 0)
-		;
+	while (poll(&p, 1, 0) > 0 && (r = read(master, seen, 4096)) > 0)
+		scr_feed(seen, (size_t)r);
 	seen_len = 0;
 	if (write(master, bytes, strlen(bytes)) != (ssize_t)strlen(bytes))
 		die("write");
@@ -250,7 +376,8 @@ int main(int argc, char **argv)
 	expect("[filtering...]");
 	child = started("filter");
 	key("/hel");
-	expect("/hel");
+	expect("Find:");
+	expect("hel");
 	key("\r");
 	expect("[filtering...]");
 	release();
@@ -277,8 +404,10 @@ int main(int argc, char **argv)
 	expect("downloading mail");
 	child = started("mbsync");
 	key("/abc");
-	expect("/abc");
-	key("\x1c"); /* in the prompt this ends the prompt, not the download */
+	expect("Find:");
+	expect("abc");
+	key("\033"); /* in the prompt Esc ends the prompt, not the download */
+	usleep(70000);
 	key("\x15");
 	expect("downloading mail");
 	release();

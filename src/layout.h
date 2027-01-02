@@ -18,6 +18,8 @@
 #include "view.h"
 
 struct clif_display; /* defined in session.h */
+struct clif_sidebar;
+struct clif_search;
 
 struct clif_rect {
 	int row; /* 1-based */

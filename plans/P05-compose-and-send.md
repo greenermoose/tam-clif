@@ -1,7 +1,7 @@
 # P5: Composition, templates, and sending
 
-- **Status:** 0.5.9 done; first interactive submission proposed for 0.6.11
-- **Versions:** 0.5.0–0.5.9 and proposed 0.6.11
+- **Status:** 0.5.9 done; first interactive submission proposed for 0.6.12
+- **Versions:** 0.5.0–0.5.9 and proposed 0.6.12
 
 ## Goal
 
@@ -32,7 +32,7 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   - A made-up IMAP and SMTP server for tests, so download, marks and
     sending can be tested without a real account
     ([README](../tests/mail-server/README-mail-server)).
-- **0.6.11 (proposed, after the 0.6.10 marks and moves trial):**
+- **0.6.12 (proposed, after the 0.6.11 marks and moves trial):**
   - Outgoing submission via `tam_exec` (`msmtp`/`sendmail`) paired with
     `tam-ring access <account>` for OAuth2 credentials or app passwords.
   - Secrets via password command or `tam-ring`; never on `argv`, in logs,
@@ -62,7 +62,7 @@ Full compose/reply/forward loop integrated with `$EDITOR`, `msmtp`,
   unsafe attachment paths never reach submission.
 - **0.5.7:** the server's own tests pass, and the real `mbsync` syncs with it
   both ways and one way.
-- **0.6.11:** mock submission covers draft reopen, account switches,
+- **0.6.12:** mock submission covers draft reopen, account switches,
   credential failure, timeout after possible acceptance, and Sent-copy
   failure after successful submission. Check that identity and transport
   agree, recovery never silently resubmits, and captured arguments and

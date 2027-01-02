@@ -1,7 +1,7 @@
 # P6: Async workers, ex-commands, and custom keybinds
 
-- **Status:** in progress (0.6.0 done 2026-12-26; KB26 done in 0.6.4 on 2026-12-27)
-- **Versions:** 0.6.0–0.6.16 (0.6.11 is in P05)
+- **Status:** in progress (0.6.0 done 2026-12-26; KB26 done in 0.6.4 on 2026-12-27; NB51 done in 0.6.10 on 2027-01-02)
+- **Versions:** 0.6.0–0.6.17 (0.6.12 is in P05)
 
 ## Goal
 
@@ -31,7 +31,15 @@ interactive commands discoverable.
   - Load context-aware bindings in the shared libtam-actions format.
     Dispatch through the PH04 intent table and expose effective bindings
     with `--binds`.
-- **0.6.10 (proposed, before P05 submission):**
+- **0.6.10 (done 2027-01-02, NB51):**
+  - Move `tam-clif`'s entire terminal interface onto `libtam-tui`: shared
+    screen/title/tabs/split panes/lists/pager/buttons/status bar, shared
+    prompts (`Find`, `Find back`, `Folders`, `:`, `Attach`), shared Commands
+    menu (`Ctrl+E`), mouse click and wheel interaction, live key reload
+    (`tam_tui_keys_watch`/`reload`), and shared Guide (`g`, `Ctrl+G`, `Meta+G`).
+  - Keep `tam_loop` non-blocking background workers (`mbsync` download and
+    `[filters]`) and `clif_session_key()` behavior intact.
+- **0.6.11 (proposed, before P05 submission):**
   - Validate an opt-in marks and moves profile with the fake server.
     Check what the selected mbsync version actually supports. Keep the
     shipped download examples pull-only until separate rollout review.
@@ -40,7 +48,7 @@ interactive commands discoverable.
     the source or a verified destination copy and report what happened.
     Keep expunge outside this milestone. Hylki's provider fixes reinforce
     the case for exercising failures at the transfer boundary.
-- **0.6.12 (proposed):**
+- **0.6.13 (proposed):**
   - Provider template blocks for `.mbsyncrc`, `msmtprc` and
     `accounts.ini`. Scheduled downloads are `tam-clif-fetch` (0.5.9), so
     no systemd units are shipped. The download-only Gmail and Yahoo
@@ -52,23 +60,23 @@ interactive commands discoverable.
     stay open; no embedded scripting runtime. (alot #3, NeoMutt #3,
     considered)
 
-- **0.6.13 (proposed):**
+- **0.6.14 (proposed):**
   - `:` ex-command parser with tab-completion and history
     (`:check-mail`, `:cf`, `:filter`, `:pipe`, `:save`, `:compose`,
     account switching).
   - Uniform verb/object/flag command grammar for ex-commands and any
     scripting surface. (Himalaya #1) Route commands through the same
     intent table and context guards as keybindings.
-- **0.6.14 (proposed):**
+- **0.6.15 (proposed):**
   - On-screen help bar listing available commands on every screen.
     (alpine #1)
   - Audit the existing guide overlay against effective key bindings.
     Check its shortcuts and any new bindings for VT collisions.
-- **0.6.15 (proposed):**
+- **0.6.16 (proposed):**
   - Multi-account tabs and per-account isolation (aerc, meli, NeoMutt
     sidebar): `Alt+1`–`Alt+0`, `Alt+P` / `Alt+N`, independent folder,
     cursor, search and draft state, and per-account sync status.
-- **0.6.16 (proposed):**
+- **0.6.17 (proposed):**
   - Terminal parity completion: `NO_COLOR`, ASCII-only rendering,
     synchronized output, 256/truecolor and OSC-8 hyperlinks only where
     the terminal supports them; no inline image rendering. (meli #1)
@@ -87,21 +95,25 @@ its contents and coverage.
 - **0.6.4 (done, KB26):** `binds.ini` loads strict context sections; unknown keys,
   repeated keys, Meta chords and reserved chords fail with file and line;
   valid overrides call the expected intents.
-- **0.6.10:** fake-server traces and Maildir checks prove the opt-in
+- **0.6.10 (done 2027-01-02, NB51):** `test_ui` exercises K95 keyboard
+  navigation, clicking every visible control, and modern/`tam-balm`/`TERM=linux`
+  display modes; `make test` (plain and ASan/UBSan), `check-keys.lua` (repo
+  and `--binds`), and `idol-check` pass.
+- **0.6.11:** fake-server traces and Maildir checks prove the opt-in
   profile converges after interruption, preserves mail on rejection,
   and leaves the download-only profile free of server writes.
-- **0.6.12 (proposed):** template blocks contain placeholders only; fake `mbsync`
+- **0.6.13 (proposed):** template blocks contain placeholders only; fake `mbsync`
   and fake submission failures distinguish credentials, transient failures
   and unsupported operations when the tool provides enough evidence.
   Fred tries the build before the phase is done.
-- **0.6.13 (proposed):** ex-command parsing, completion, history and the documented
+- **0.6.14 (proposed):** ex-command parsing, completion, history and the documented
   commands pass tests; context guards prevent actions in the wrong mode.
-- **0.6.14 (proposed):** the help bar is visible and accurate on every screen and
+- **0.6.15 (proposed):** the help bar is visible and accurate on every screen and
   every context; a key-binding audit checks reserved chords and the
   existing guide shortcuts on both terminal types.
-- **0.6.15 (proposed):** two synthetic accounts keep independent state through tab
+- **0.6.16 (proposed):** two synthetic accounts keep independent state through tab
   switches and syncs.
-- **0.6.16 (proposed):** a modern-terminal versus `TERM=linux` matrix confirms
+- **0.6.17 (proposed):** a modern-terminal versus `TERM=linux` matrix confirms
   colors, ASCII fallback, synchronized output and conditional OSC-8/OSC-52
   with no inline images.
 
@@ -137,7 +149,7 @@ next free one and keep the KB number.
 `libtam` (static); external `mbsync` invoked via non-blocking child
 process. `Ctrl+U` runs `tam-clif-fetch once ACCOUNT` with a deadline.
 The same helper owns scheduled sync
-([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)). Provider diagnostics in 0.6.12 distinguish temporary and
+([arch/accounts-and-sync.md](../arch/accounts-and-sync.md)). Provider diagnostics in 0.6.13 distinguish temporary and
 credential failures.
 
 ## Risks

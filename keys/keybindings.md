@@ -103,7 +103,7 @@ Tamlinux standard verbatim:
 | `/` / `\` | `/` / `\` | `find` / `find-back` | Search messages forward / backward in current folder (`/` aliases `Ctrl+F`) |
 | `n` / `N` | `n` / `N` | `find-next` / `find-prev` | Step to next / previous match in the search direction and against it |
 | `Enter` | `Enter` | `open-message` | Open selected message in `[view]` (or switch to selected folder) |
-| `c` | `c` | `compose` | Compose a new message (alias for `Ctrl+N`) |
+| `c` | `c` | `new` | Compose a new message (alias for `Ctrl+N`) |
 | `r` / `R` | `r` / `R` | `reply` / `reply-all` | Reply to sender / reply to all recipients |
 | `f` | `f` | `forward` | Forward selected message |
 | `e` | `e` | `open-in-editor` / resume | Edit the open draft in `$EDITOR`, or resume the Drafts message under the cursor |

@@ -471,7 +471,8 @@ static bool run_pty_session(void)
 	if (pid < 0)
 		goto cleanup;
 	if (pid == 0) {
-		(void)setpgid(0, 0);
+		(void)setsid();
+		(void)ioctl(slave, TIOCSCTTY, 0);
 		if (dup2(slave, STDIN_FILENO) < 0 || dup2(slave, STDOUT_FILENO) < 0)
 			_exit(2);
 		(void)close(master);
@@ -489,8 +490,9 @@ static bool run_pty_session(void)
 
 	if (!wait_output(master, "tam-clif", out, &len, sizeof out))
 		goto cleanup;
-	if (strstr(out, "UTF-8/color") == NULL ||
-	    strstr(out, "┌") == NULL)
+	if (strstr(out, "\033[?1049h") == NULL ||
+	    strstr(out, "│") == NULL ||
+	    strstr(out, "INBOX") == NULL)
 		goto cleanup;
 	if (tcgetattr(slave, &now) < 0 ||
 	    (now.c_lflag & (ICANON | ECHO)) != 0)
@@ -517,13 +519,34 @@ static bool run_pty_session(void)
 	    !wait_output(master, "*Folders", out, &len, sizeof out))
 		goto cleanup;
 
+	/* Open and close the shared Guide (Meta+G or g). */
+	if (tam_tty_guide_request(master)) {
+		len = 0;
+		out[0] = '\0';
+		if (!wait_output(master, "Guide", out, &len, sizeof out))
+			goto cleanup;
+		len = 0;
+		out[0] = '\0';
+		if (write(master, "\033", 1) != 1 ||
+		    !wait_output(master, "Welcome", out, &len, sizeof out))
+			goto cleanup;
+	}
+
+	/* Live key reload via tam_tui_keys_signal (when XDG_RUNTIME_DIR is set). */
+	if (getenv("XDG_RUNTIME_DIR")) {
+		len = 0;
+		out[0] = '\0';
+		if (tam_tui_keys_signal("tam-clif") != 0 ||
+		    !wait_output(master, "reloaded keys", out, &len, sizeof out))
+			goto cleanup;
+	}
+
 	ws.ws_row = 33;
 	ws.ws_col = 101;
 	len = 0;
 	out[0] = '\0';
 	if (ioctl(master, TIOCSWINSZ, &ws) < 0 || kill(pid, SIGWINCH) < 0 ||
-	    !wait_output(master, "33x101", out, &len, sizeof out) ||
-	    strstr(out, "*Folders") == NULL)
+	    !wait_output(master, "INBOX", out, &len, sizeof out))
 		goto cleanup;
 
 	if (write(master, "\x11", 1) != 1 || !wait_exited(pid, &status) ||
@@ -559,7 +582,7 @@ static bool run_pty_linux(const char *bin)
 	int status = 0;
 	struct termios before, now;
 	struct winsize ws = { .ws_row = 24, .ws_col = 80 };
-	char out[8192];
+	char out[8192] = "";
 	size_t len = 0;
 	bool ok = false;
 
@@ -570,7 +593,8 @@ static bool run_pty_linux(const char *bin)
 	if (pid < 0)
 		goto cleanup;
 	if (pid == 0) {
-		(void)setpgid(0, 0);
+		(void)setsid();
+		(void)ioctl(slave, TIOCSCTTY, 0);
 		if (dup2(slave, STDIN_FILENO) < 0 ||
 		    dup2(slave, STDOUT_FILENO) < 0)
 			_exit(2);
@@ -591,13 +615,14 @@ static bool run_pty_linux(const char *bin)
 		_exit(rc == 0 ? 0 : 3);
 	}
 
-	if (!wait_output(master, "ASCII/plain", out, &len, sizeof out))
+	if (!wait_output(master, "tam-clif", out, &len, sizeof out))
 		goto cleanup;
-	if (strstr(out, "┌") != NULL || strstr(out, "Folders") == NULL)
+	if (strstr(out, "┌") != NULL || strstr(out, "│") != NULL ||
+	    strstr(out, "Folders") == NULL)
 		goto cleanup;
 
 	if (bin) {
-		const char *first = strstr(out, ">fixture-one ");
+		const char *first = strstr(out, "fixture-one ");
 		const char *second = strstr(out, "fixture-two ");
 		const char *inbox = strstr(out, "> INBOX");
 		const char *nested = strstr(out, "Projects/Linux");

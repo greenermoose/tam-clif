@@ -2,8 +2,10 @@
 /*
  * Unit tests for the 0.1.3 four-pane compositor.
  */
+#include "binds.h"
 #include "layout.h"
 #include "session.h"
+#include "ui.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -68,7 +70,7 @@ static void test_geometry(void)
 	CHECK(l.help_bar);
 	CHECK(rect_is(&l.panes[CLIF_PANE_TABS], 1, 1, 1, 80));
 	CHECK(rect_is(&l.panes[CLIF_PANE_FOLDERS], 2, 1, 21, 24));
-	CHECK(rect_is(&l.panes[CLIF_PANE_MESSAGES], 2, 25, 21, 56));
+	CHECK(rect_is(&l.panes[CLIF_PANE_MESSAGES], 2, 26, 21, 55));
 	CHECK(rect_is(&l.panes[CLIF_PANE_PROMPT], 23, 1, 2, 80));
 
 	cfg.ui.help_bar = false;
@@ -77,10 +79,57 @@ static void test_geometry(void)
 	CHECK(rect_is(&l.panes[CLIF_PANE_FOLDERS], 2, 1, 22, 24));
 
 	clif_layout_compute(&l, 10, 20, &cfg);
-	CHECK(l.panes[CLIF_PANE_FOLDERS].cols +
+	CHECK(l.panes[CLIF_PANE_FOLDERS].cols + 1 +
 	      l.panes[CLIF_PANE_MESSAGES].cols == 20);
 	CHECK(l.panes[CLIF_PANE_MESSAGES].cols >= 8);
 	clif_config_free(&cfg);
+}
+
+static bool cell_has(tam_tui_t *tui, const char *needle)
+{
+	tam_tui_rect_t sc = tam_tui_screen(tui);
+	char line[1024];
+
+	for (int r = 0; r < sc.rows; r++) {
+		size_t len = 0;
+		tam_tui_cell_t c;
+
+		line[0] = '\0';
+		for (int col = 0; tam_tui_cell(tui, r, col, &c) && len + 1 < sizeof line; col++)
+			len += (size_t)snprintf(line + len, sizeof line - len, "%s", c.text);
+		if (strstr(line, needle) != NULL)
+			return true;
+	}
+	return false;
+}
+
+static void render_to_tui(const struct clif_config *cfg,
+                          const struct clif_display *d,
+                          const struct clif_state *state,
+                          const struct clif_snapshot *snapshot,
+                          const struct clif_thread_tree *tree,
+                          const char *status, tam_tui_t **out_tui)
+{
+	tam_tui_options_t topt = {
+		.rows = 24,
+		.cols = 80,
+		.colors = d->color ? TAM_TUI_COLORS_256 : TAM_TUI_COLORS_NONE,
+		.chars = d->ascii ? TAM_TUI_CHARS_ASCII : TAM_TUI_CHARS_UNICODE,
+	};
+	tam_tui_t *tui = tam_tui_open(&topt);
+	char err[128] = "";
+	tam_tui_actions_t *actions = clif_binds_new(false, err, sizeof err);
+	tam_tui_list_t fl = { 0 }, ml = { 0 };
+	tam_tui_view_t tv = { 0 };
+
+	CHECK(tui != NULL && actions != NULL);
+	tam_tui_use(tui, actions, clif_ui_view_name(state, NULL));
+	if (state->guide)
+		clif_ui_open_guide(tui, state, NULL);
+	CHECK(clif_ui_render(tui, actions, cfg, state, snapshot, NULL, tree,
+	                     NULL, NULL, NULL, NULL, status, &fl, &ml, &tv) == 0);
+	tam_tui_actions_free(actions);
+	*out_tui = tui;
 }
 
 static void test_render(void)
@@ -89,6 +138,7 @@ static void test_render(void)
 	struct clif_display d;
 	struct clif_layout l;
 	struct capture cap;
+	tam_tui_t *tui = NULL;
 	const char *status = "STATUS-LINE";
 	const struct clif_message messages[] = {{ "a", "Example message" }};
 	const struct clif_mailbox boxes[] = {{ "inbox", "INBOX", messages, 1 }};
@@ -112,9 +162,11 @@ static void test_render(void)
 	CHECK(strstr(cap.buf, "Folders") != NULL);
 	CHECK(strstr(cap.buf, "Messages") != NULL);
 	CHECK(strstr(cap.buf, "> INBOX") != NULL);
-	CHECK(strstr(cap.buf, ">* Example message") != NULL);
 	CHECK(strstr(cap.buf, "┌") == NULL);
-	CHECK(strstr(cap.buf, "\033[1;36m") == NULL);
+
+	render_to_tui(&cfg, &d, &state, &snapshot, NULL, status, &tui);
+	CHECK(cell_has(tui, ">*Example message"));
+	tam_tui_close(tui);
 
 	capture_reset(&cap);
 	d.ascii = false;
@@ -122,9 +174,7 @@ static void test_render(void)
 	clif_state_focus(&state, 1);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, status, capture_sink, &cap) == 0);
 	CHECK(strstr(cap.buf, "*Folders") != NULL);
-	CHECK(strstr(cap.buf, "┌") != NULL);
 	CHECK(strstr(cap.buf, "│") != NULL);
-	CHECK(strstr(cap.buf, "\033[1;36m") != NULL);
 	CHECK(strstr(cap.buf, status) != NULL);
 
 	clif_state_focus(&state, 2);
@@ -135,7 +185,7 @@ static void test_render(void)
 	clif_state_focus(&state, 1);
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, status, capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, "\033[7m") != NULL);
+	CHECK(strstr(cap.buf, "7m") != NULL);
 
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, status, fail_sink, NULL) == -1);
 
@@ -165,6 +215,7 @@ static void test_scroll(void)
 	struct clif_display d = { true, false, false };
 	struct clif_layout l;
 	struct capture cap;
+	tam_tui_t *tui = NULL;
 
 	CHECK(clif_config_init(&cfg) == 0);
 	clif_layout_compute(&l, 24, 80, &cfg);
@@ -173,31 +224,29 @@ static void test_scroll(void)
 
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, ">  Row 00 label") != NULL);
+	CHECK(strstr(cap.buf, "> Row 00 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 39 label") == NULL);
-	CHECK(strstr(cap.buf, "Up/Down move") != NULL);
 
 	CHECK(clif_state_set_cursor(&state, &snapshot, "m39") == 0);
 	clif_state_ensure_viewport(&state, &boxes[0],
 	                           (size_t)(l.panes[CLIF_PANE_MESSAGES].rows - 2));
 	capture_reset(&cap);
 	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, ">  Row 39 label") != NULL);
+	CHECK(strstr(cap.buf, "> Row 39 label") != NULL);
 	CHECK(strstr(cap.buf, "Row 00 label") == NULL);
 	CHECK(state.viewport_top > 0);
 
 	state.focus = CLIF_PANE_FOLDERS;
-	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, "Up/Down folder") != NULL);
-	/* Keys start the bottom row; the name and version end it. */
-	CHECK(strstr(cap.buf, " g Guide  q Quit  Up/Down folder") != NULL);
-	CHECK(strstr(cap.buf, "tam-clif v" TAM_CLIF_VERSION " ") != NULL);
+	render_to_tui(&cfg, &d, &state, &snapshot, NULL, "S", &tui);
+	CHECK(cell_has(tui, "g Guide"));
+	CHECK(cell_has(tui, "tam-clif v" TAM_CLIF_VERSION));
+	tam_tui_close(tui);
+
 	state.guide = true;
-	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, NULL, NULL, NULL, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, "tam-clif guide") != NULL);
-	CHECK(strstr(cap.buf, "g close guide") != NULL);
+	render_to_tui(&cfg, &d, &state, &snapshot, NULL, "S", &tui);
+	CHECK(cell_has(tui, "Guide"));
+	CHECK(cell_has(tui, "Mail folders"));
+	tam_tui_close(tui);
 	state.guide = false;
 	clif_state_free(&state);
 	clif_config_free(&cfg);
@@ -222,6 +271,7 @@ static void test_threaded_render(void)
 	struct clif_display d = { false, false, false };
 	struct clif_layout l;
 	struct capture cap;
+	tam_tui_t *tui = NULL;
 
 	CHECK(clif_config_init(&cfg) == 0);
 	clif_layout_compute(&l, 24, 80, &cfg);
@@ -230,9 +280,9 @@ static void test_threaded_render(void)
 	CHECK(clif_thread_project(&tree, &boxes[0], &state, false) == 0);
 
 	/* UTF-8 expanded connector */
-	capture_reset(&cap);
-	CHECK(clif_layout_draw(&l, &d, &state, &snapshot, NULL, &tree, NULL, NULL, "S", capture_sink, &cap) == 0);
-	CHECK(strstr(cap.buf, "└─ Reply msg") != NULL);
+	render_to_tui(&cfg, &d, &state, &snapshot, &tree, "S", &tui);
+	CHECK(cell_has(tui, "└─ Reply msg"));
+	tam_tui_close(tui);
 
 	/* ASCII expanded connector */
 	d.ascii = true;

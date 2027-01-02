@@ -24,8 +24,8 @@ esac
 
 # --binds prints effective bindings as four tab-separated fields.
 "$bin" --binds >"$work/binds"
-grep -Fq "$(printf 'default\tCtrl+q\tquit\tQuit')" "$work/binds"
-grep -Fq "$(printf 'messages\tj\tline-down\tLine down')" "$work/binds"
+grep -Fq "$(printf 'default\tCtrl+Q\tquit\tQuit')" "$work/binds"
+grep -Fq "$(printf 'messages\tj\tline-down\tMove down')" "$work/binds"
 
 # Invalid shared actions file fails both --binds and startup with file and line.
 act="$XDG_CONFIG_HOME/tamlinux/actions"
