@@ -1,0 +1,40 @@
+W51 FIRST REAL MAIL (DOCUMENTS ONLY)
+
+Date: 2027-01-02
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: the one that adds this record
+
+GUIDANCE
+
+  Fred wants tam-clif working with Gmail, Yahoo and Zoho, one step at a
+  time.
+
+WHAT FRED TESTED
+
+  - 0.6.9 (7521a1a), Yahoo with an app password: one run of
+    "tam-clif-fetch once yahoo" finished his mail, carrying on by itself
+    each time Yahoo ended the connection. 10,642 messages, 9,109 of them
+    in the inbox.
+  - 0.6.9, Gmail with OAuth2 through tam-ring 0.4.12 and our own plug-in
+    for mbsync: "check gmail" listed his folders, and "once gmail" saved
+    32 messages. His Google client is in Personal mode, type Desktop app.
+  - 0.6.10 (4d421b0), installed with fred-install: told to switch accounts
+    and open messages in both, he answered "It works".
+
+FOUND
+
+  - 0.6.9 listed Alt+1 and the other account keys but did nothing with
+    them. 0.6.10 switches accounts.
+  - No test covers switching accounts. Tried by hand on made-up mail, with
+    9,100 messages in the second account: Alt+2 and Alt+n switch, and a
+    message opens.
+
+CHECKED
+
+  - make check on 0.6.10 before it was installed.
+
+NOT CHECKED
+
+  - Ctrl+U and the mail timer with his real accounts.
+  - Zoho, and sending.

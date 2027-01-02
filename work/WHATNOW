@@ -3,22 +3,27 @@ WHATNOW
 What tam-clif is doing and what comes next. Read this first.
 Revise it at the end of every session (work/README-work).
 
-Updated: 2027-01-02, with W50
+Updated: 2027-01-02, with W51
 
 
 STATE
+
+  W51 (documents only): Fred reads his real Yahoo and Gmail in 0.6.10,
+  which is installed in ~/.local. Gmail signs in with OAuth2. Next for
+  mail is Zoho, then sending. Switching accounts still needs a test, and
+  examples/mbsyncrc could name Yahoo's server for downloads,
+  export.imap.mail.yahoo.com.
 
   0.6.10 on dev (W50): tam-clif runs on the shared libtam-tui
   interface (0.64.1+): tabs, split panes, virtualized folder/message
   lists, message viewer buttons, prompts, Commands menu (Ctrl+E), mouse
   clicks/wheel, live key reload, and shared Guide (g, Ctrl+G, Meta+G)
-  with non-blocking mbsync and filter workers preserved on tam_loop. Not
-  installed in ~/.local. Next for mail trials remain 0.6.9 fetch testing
-  and 0.6.11 marks/moves before first send (0.6.12).
+  with non-blocking mbsync and filter workers preserved on tam_loop. Next
+  in code is 0.6.11 marks/moves, before first send (0.6.12).
 
   0.6.9 on dev (W48): "tam-clif-fetch once" carries on by itself when the
-  connection is cut, as Yahoo does every five minutes. Fred has 913 of
-  about 9,100 messages in his Yahoo inbox. Next is his run with it.
+  connection is cut, as Yahoo does every five minutes. Fred's run
+  with it finished his Yahoo mail (W51).
 
   0.6.8 on dev (W47): the example mbsync settings go back for mail the
   server refused, and ask Yahoo for one message at a time. The program is
