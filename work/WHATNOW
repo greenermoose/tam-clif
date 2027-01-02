@@ -9,8 +9,10 @@ Updated: 2027-01-02, with W51
 STATE
 
   W51 (documents only): Fred reads his real Yahoo and Gmail in 0.6.10,
-  which is installed in ~/.local. Gmail signs in with OAuth2. Next for
-  mail is Zoho, then sending. Switching accounts still needs a test, and
+  which is installed in ~/.local. Gmail signs in with OAuth2. His Zoho
+  mail is downloaded too. The timer is off: he has been offered
+  "tam-clif-fetch on" and the login line for init.lua, and has not
+  decided. After that comes sending. Switching accounts still needs a test, and
   examples/mbsyncrc could name Yahoo's server for downloads,
   export.imap.mail.yahoo.com.
 

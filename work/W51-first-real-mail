@@ -21,6 +21,10 @@ WHAT FRED TESTED
     32 messages. His Google client is in Personal mode, type Desktop app.
   - 0.6.10 (4d421b0), installed with fred-install: told to switch accounts
     and open messages in both, he answered "It works".
+  - 0.6.10, Zoho with an app password and imappro.zoho.com: "check zoho"
+    listed his folders, and "once zoho" saved 6,727 messages. Before that,
+    Zoho refused with "You are yet to enable IMAP": IMAP Access was ticked
+    on its settings page but not saved.
 
 FOUND
 
@@ -37,4 +41,4 @@ CHECKED
 NOT CHECKED
 
   - Ctrl+U and the mail timer with his real accounts.
-  - Zoho, and sending.
+  - Reading the Zoho mail in tam-clif, and sending.
